@@ -86,6 +86,7 @@ type StatsView struct {
 	SummaryLabel  string
 	BacklogLabel  string
 	UsageLabel    string
+	FailedLabel   string
 }
 
 type SourceRow struct {
@@ -180,6 +181,7 @@ type LeadDetail struct {
 	RatingStatus    string
 	RatingLabel     string
 	RatingError     string
+	RatingRaw       string
 	RatingModel     string
 	RatedAtLabel    string
 	Tokens          int
@@ -372,6 +374,11 @@ func buildStats(stats domain.Stats) StatsView {
 	v.ActiveLabel = fmt.Sprintf("%d active", stats.Active)
 	v.SummaryLabel = fmt.Sprintf("%d total · %d on the board · %d in the backlog", stats.Total, stats.Active, stats.Backlog)
 	v.BacklogLabel = leadsLabel(stats.Backlog)
+	if stats.FailedRatings == 1 {
+		v.FailedLabel = "1 rating failed."
+	} else {
+		v.FailedLabel = fmt.Sprintf("%d ratings failed.", stats.FailedRatings)
+	}
 	switch {
 	case v.CostLabel != "" && v.TokensLabel != "":
 		v.UsageLabel = v.CostLabel + " · " + v.TokensLabel
@@ -488,6 +495,7 @@ func buildDetail(lead domain.Lead) LeadDetail {
 		RatingStatus:   lead.RatingStatus,
 		RatingLabel:    prev.RatingLabel,
 		RatingError:    lead.RatingError,
+		RatingRaw:      truncate(lead.RatingRaw, 4000),
 		RatingModel:    lead.RatingModel,
 		RatedAtLabel:   syncedLabel(lead.RatedAt),
 		Tokens:         lead.PromptTokens + lead.CompletionTokens,
@@ -676,6 +684,13 @@ func skillGroupsLabel(n int) string {
 		return "1 skill group"
 	}
 	return fmt.Sprintf("%d skill groups", n)
+}
+
+func truncate(value string, limit int) string {
+	if len(value) <= limit {
+		return value
+	}
+	return value[:limit] + "\n[truncated]"
 }
 
 func scoreValue(score *int) int {

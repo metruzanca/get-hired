@@ -815,6 +815,12 @@ view App(model Model) {
 		if model.Settings.RatingLastError != "" {
 			<div class="banner banner-error">Rating worker: { model.Settings.RatingLastError }</div>
 		}
+		if model.Stats.Failed > 0 {
+			<div class="banner banner-warn">
+				<span>{ model.Stats.FailedLabel }</span>
+				<button type="button" class="btn" onclick={ RetryFailedClicked{} }>Retry failed</button>
+			</div>
+		}
 		if model.Stats.Running > 0 {
 			<div class="banner banner-ok">{ model.Stats.ProgressLabel }</div>
 		}
@@ -1228,6 +1234,9 @@ view App(model Model) {
 						<div class="section">
 							<h3>Rating failed</h3>
 							<p class="error-text">{ model.Detail.RatingError }</p>
+							if model.Detail.RatingRaw != "" {
+								<pre class="raw-response">{ model.Detail.RatingRaw }</pre>
+							}
 						</div>
 					}
 					if model.Detail.RatingMetaLabel != "" {

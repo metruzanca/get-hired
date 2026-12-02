@@ -125,11 +125,12 @@ func (s *Store) CompleteRating(
 	return tx.Commit()
 }
 
-// FailRating records a rating failure on the lead.
-func (s *Store) FailRating(ctx context.Context, id int64, message string) error {
+// FailRating records a rating failure on the lead. Raw is the model output
+// when there was one, so the drawer can show what went wrong.
+func (s *Store) FailRating(ctx context.Context, id int64, message, raw string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_error = ?, updated_at = ? WHERE id = ?`,
-		domain.RatingError, message, dbTime(time.Now()), id,
+		`UPDATE leads SET rating_status = ?, rating_error = ?, rating_raw = ?, updated_at = ? WHERE id = ?`,
+		domain.RatingError, message, raw, dbTime(time.Now()), id,
 	)
 	return err
 }

@@ -208,14 +208,19 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 		if len(msg) > 500 {
 			msg = msg[:500]
 		}
-		_ = w.store.FailRating(context.Background(), lead.ID, msg)
+		raw := ""
+		var respErr *openrouter.ResponseError
+		if errors.As(err, &respErr) {
+			raw = respErr.Raw
+		}
+		_ = w.store.FailRating(context.Background(), lead.ID, msg, raw)
 		_ = w.store.SetRatingError(context.Background(), "last rating failed: "+msg)
 		log.Printf("rating: lead %d failed: %v", lead.ID, err)
 		return true, nil
 	}
 
 	if err := w.store.CompleteRating(ctx, lead.ID, res.Rating, res.Raw, cfg.OpenRouterModel, res.Usage, cfg.AutoPromote, cfg.Threshold); err != nil {
-		_ = w.store.FailRating(context.Background(), lead.ID, "save rating: "+err.Error())
+		_ = w.store.FailRating(context.Background(), lead.ID, "save rating: "+err.Error(), "")
 		return true, err
 	}
 	_ = w.store.SetRatingError(context.Background(), "")

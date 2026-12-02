@@ -193,3 +193,24 @@ func TestWakeClearsFatal(t *testing.T) {
 		t.Fatal("expected running after wake")
 	}
 }
+
+func TestDrainStoresRawResponseOnFailure(t *testing.T) {
+	st, lead, fake, w := workerTest(t)
+	fake.err = &openrouter.ResponseError{
+		Message:         "OpenRouter returned an empty response",
+		Raw:             "partial model output",
+		FinishReason:    "length",
+		ReasoningTokens: 900,
+	}
+	ctx := context.Background()
+	if err := w.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetLead(ctx, lead.ID)
+	if got.RatingStatus != domain.RatingError {
+		t.Fatalf("status = %q", got.RatingStatus)
+	}
+	if got.RatingRaw != "partial model output" {
+		t.Fatalf("raw = %q", got.RatingRaw)
+	}
+}

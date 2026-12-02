@@ -224,7 +224,7 @@ func TestFailAndResetRatings(t *testing.T) {
 	if !ok {
 		t.Fatal("no lead claimed")
 	}
-	if err := st.FailRating(ctx, claimed.ID, "boom"); err != nil {
+	if err := st.FailRating(ctx, claimed.ID, "boom", "raw"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := st.GetLead(ctx, lead.ID)

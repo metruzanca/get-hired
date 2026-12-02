@@ -65,7 +65,7 @@ func (c *Client) Rate(ctx context.Context, in RateInput) (RateResult, error) {
 		Model:       c.Model,
 		Messages:    []chatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}},
 		Temperature: 0.1,
-		MaxTokens:   900,
+		MaxTokens:   4096,
 		ResponseFormat: &responseFormat{
 			Type: "json_schema",
 			JSONSchema: &jsonSchema{
@@ -76,29 +76,76 @@ func (c *Client) Rate(ctx context.Context, in RateInput) (RateResult, error) {
 		},
 	}
 
+	resp, err := c.callWithSchemaFallback(ctx, body)
+	if err != nil {
+		return RateResult{}, err
+	}
+	result, parseErr := parseChatResponse(resp)
+	if parseErr == nil {
+		return result, nil
+	}
+
+	// Reasoning models can spend the entire output budget on hidden reasoning
+	// and return no content. Retry once with more room and reasoning disabled.
+	// The retry is also the safety net for a truncated JSON object.
+	retry := body
+	retry.MaxTokens = 8192
+	retry.Reasoning = &reasoning{Enabled: false}
+	resp, err = c.callWithSchemaFallback(ctx, retry)
+	if err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && (apiErr.Status == 400 || apiErr.Status == 422) && reasoningRejected(apiErr.Message) {
+			retry.Reasoning = nil
+			resp, err = c.callWithSchemaFallback(ctx, retry)
+		}
+	}
+	if err == nil {
+		if retried, retryErr := parseChatResponse(resp); retryErr == nil {
+			return retried, nil
+		}
+	}
+	return RateResult{}, parseErr
+}
+
+// callWithSchemaFallback retries without a response format when a provider
+// rejects structured outputs.
+func (c *Client) callWithSchemaFallback(ctx context.Context, body chatRequest) (chatResponse, error) {
 	resp, err := c.call(ctx, body)
 	if err != nil {
 		var apiErr *APIError
 		if errors.As(err, &apiErr) && (apiErr.Status == 400 || apiErr.Status == 422) && schemaRejected(apiErr.Message) {
-			// Some providers do not support structured outputs. Ask for plain
-			// JSON instead and parse defensively.
 			body.ResponseFormat = nil
-			resp, err = c.call(ctx, body)
+			return c.call(ctx, body)
 		}
 	}
-	if err != nil {
-		return RateResult{}, err
-	}
+	return resp, err
+}
+
+func parseChatResponse(resp chatResponse) (RateResult, error) {
 	if len(resp.Choices) == 0 {
-		return RateResult{}, errors.New("OpenRouter returned no choices")
+		return RateResult{}, &ResponseError{Message: "OpenRouter returned no choices"}
 	}
-	raw := resp.Choices[0].Message.Content
+	choice := resp.Choices[0]
+	raw := choice.Message.Content
+	reasoningTokens := resp.Usage.CompletionTokensDetails.ReasoningTokens
 	if strings.TrimSpace(raw) == "" {
-		return RateResult{}, errors.New("OpenRouter returned an empty response")
+		return RateResult{}, &ResponseError{
+			Message: fmt.Sprintf("OpenRouter returned an empty response (finish=%s, reasoning tokens=%d)",
+				firstReason(choice.FinishReason), reasoningTokens),
+			Raw:             raw,
+			FinishReason:    choice.FinishReason,
+			ReasoningTokens: reasoningTokens,
+		}
 	}
 	rating, err := parseRating(raw)
 	if err != nil {
-		return RateResult{}, err
+		return RateResult{}, &ResponseError{
+			Message: fmt.Sprintf("%v (finish=%s, reasoning tokens=%d)",
+				err, firstReason(choice.FinishReason), reasoningTokens),
+			Raw:             raw,
+			FinishReason:    choice.FinishReason,
+			ReasoningTokens: reasoningTokens,
+		}
 	}
 	return RateResult{
 		Rating: rating,
@@ -109,6 +156,13 @@ func (c *Client) Rate(ctx context.Context, in RateInput) (RateResult, error) {
 			CostUSD:          resp.Usage.Cost,
 		},
 	}, nil
+}
+
+func firstReason(reason string) string {
+	if strings.TrimSpace(reason) == "" {
+		return "unknown"
+	}
+	return reason
 }
 
 // KeyInfo is the result of checking the configured key.
@@ -243,6 +297,17 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("OpenRouter returned status %d: %s", e.Status, e.Message)
 }
 
+// ResponseError means the model returned no usable JSON. Raw keeps the
+// response so it can be stored for debugging.
+type ResponseError struct {
+	Message         string
+	Raw             string
+	FinishReason    string
+	ReasoningTokens int
+}
+
+func (e *ResponseError) Error() string { return e.Message }
+
 // RateLimitError asks the worker to pause before trying again.
 type RateLimitError struct {
 	RetryAfter time.Duration
@@ -286,6 +351,16 @@ func retryAfter(resp *http.Response, fallback time.Duration) time.Duration {
 	return fallback
 }
 
+func reasoningRejected(message string) bool {
+	m := strings.ToLower(message)
+	for _, needle := range []string{"reasoning", "unsupported parameter"} {
+		if strings.Contains(m, needle) {
+			return true
+		}
+	}
+	return false
+}
+
 func schemaRejected(message string) bool {
 	m := strings.ToLower(message)
 	for _, needle := range []string{"response_format", "structured", "json_schema", "json schema"} {
@@ -304,6 +379,11 @@ type chatRequest struct {
 	Temperature    float64         `json:"temperature,omitempty"`
 	MaxTokens      int             `json:"max_tokens,omitempty"`
 	ResponseFormat *responseFormat `json:"response_format,omitempty"`
+	Reasoning      *reasoning      `json:"reasoning,omitempty"`
+}
+
+type reasoning struct {
+	Enabled bool `json:"enabled"`
 }
 
 type chatMessage struct {
@@ -325,13 +405,19 @@ type jsonSchema struct {
 type chatResponse struct {
 	Choices []struct {
 		Message struct {
-			Content string `json:"content"`
+			Content   string `json:"content"`
+			Reasoning string `json:"reasoning"`
 		} `json:"message"`
+		FinishReason       string `json:"finish_reason"`
+		NativeFinishReason string `json:"native_finish_reason"`
 	} `json:"choices"`
 	Usage struct {
-		PromptTokens     int     `json:"prompt_tokens"`
-		CompletionTokens int     `json:"completion_tokens"`
-		Cost             float64 `json:"cost"`
+		PromptTokens            int     `json:"prompt_tokens"`
+		CompletionTokens        int     `json:"completion_tokens"`
+		Cost                    float64 `json:"cost"`
+		CompletionTokensDetails struct {
+			ReasoningTokens int `json:"reasoning_tokens"`
+		} `json:"completion_tokens_details"`
 	} `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`

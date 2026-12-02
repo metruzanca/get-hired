@@ -3,6 +3,7 @@ package openrouter
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -159,4 +160,106 @@ func TestCheckKey(t *testing.T) {
 func strconvQuote(s string) string {
 	data, _ := json.Marshal(s)
 	return string(data)
+}
+
+func TestRateRetriesEmptyReasoningResponse(t *testing.T) {
+	calls := 0
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var req chatRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		if calls == 1 {
+			if req.MaxTokens != 4096 {
+				t.Errorf("first max_tokens = %d", req.MaxTokens)
+			}
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":""},"finish_reason":"length"}],"usage":{"completion_tokens":900,"completion_tokens_details":{"reasoning_tokens":900}}}`))
+			return
+		}
+		if req.MaxTokens != 8192 {
+			t.Errorf("retry max_tokens = %d", req.MaxTokens)
+		}
+		if req.Reasoning == nil || req.Reasoning.Enabled {
+			t.Errorf("retry reasoning = %+v", req.Reasoning)
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + strconvQuote(goodRating) + `},"finish_reason":"stop"}]}`))
+	})
+	res, err := c.Rate(context.Background(), RateInput{ResumeJSON: `{"basics":{"name":"Ada"}}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d", calls)
+	}
+	if res.Rating.Score != 82 {
+		t.Fatalf("score = %d", res.Rating.Score)
+	}
+}
+
+func TestRateRetriesTruncatedJSON(t *testing.T) {
+	calls := 0
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"is_job_posting\": true, \"score\": 82"},"finish_reason":"length"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + strconvQuote(goodRating) + `},"finish_reason":"stop"}]}`))
+	})
+	if _, err := c.Rate(context.Background(), RateInput{ResumeJSON: `{"basics":{"name":"Ada"}}`}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d", calls)
+	}
+}
+
+func TestRateReturnsResponseErrorAfterRetry(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":""},"finish_reason":"length"}],"usage":{"completion_tokens_details":{"reasoning_tokens":900}}}`))
+	})
+	_, err := c.Rate(context.Background(), RateInput{ResumeJSON: `{"basics":{"name":"Ada"}}`})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	var respErr *ResponseError
+	if !errors.As(err, &respErr) {
+		t.Fatalf("error = %v", err)
+	}
+	if respErr.FinishReason != "length" || respErr.ReasoningTokens != 900 {
+		t.Fatalf("response error = %+v", respErr)
+	}
+}
+
+func TestRateDropsReasoningWhenRejected(t *testing.T) {
+	calls := 0
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var req chatRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		switch calls {
+		case 1:
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":""},"finish_reason":"length"}]}`))
+		case 2:
+			if req.Reasoning == nil {
+				t.Error("second call should try to disable reasoning")
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"reasoning is not supported by this model"}}`))
+		default:
+			if req.Reasoning != nil {
+				t.Errorf("third call should omit reasoning, got %+v", req.Reasoning)
+			}
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + strconvQuote(goodRating) + `},"finish_reason":"stop"}]}`))
+		}
+	})
+	if _, err := c.Rate(context.Background(), RateInput{ResumeJSON: `{"basics":{"name":"Ada"}}`}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 3 {
+		t.Fatalf("calls = %d", calls)
+	}
 }

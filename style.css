@@ -411,8 +411,9 @@ label.check {
 	color: var(--danger);
 }
 
-.banner a {
-	margin-left: 0.25rem;
+.banner a,
+.banner .btn {
+	margin-left: 0.5rem;
 }
 
 /* ---- pages ---- */
@@ -1039,6 +1040,20 @@ label.check {
 
 .red-flags li {
 	color: var(--danger);
+}
+
+.raw-response {
+	white-space: pre-wrap;
+	word-break: break-word;
+	font-family: var(--mono);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	background: var(--surface-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	padding: 0.7rem;
+	max-height: 18rem;
+	overflow-y: auto;
 }
 
 .post-body {
