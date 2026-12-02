@@ -157,7 +157,7 @@ func main() {
 		log.Printf("seed HN source: %v", err)
 	}
 
-	addr := env("GH_ADDR", "0.0.0.0:8080")
+	addr := env("GH_ADDR", "0.0.0.0:8787")
 	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
 		addr = "0.0.0.0:" + port
 	}
@@ -178,6 +178,9 @@ func main() {
 	}))
 
 	if err := s.Run(context.Background()); err != nil {
+		if strings.Contains(err.Error(), "address already in use") {
+			log.Fatalf("%v\nset GH_ADDR to another address, for example GH_ADDR=0.0.0.0:8788", err)
+		}
 		log.Fatal(err)
 	}
 }
