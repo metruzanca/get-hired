@@ -48,11 +48,11 @@ type grpcLeadsServer struct {
 func (s *grpcLeadsServer) Meta(context.Context, *pb.MetaRequest) (*pb.MetaResponse, error) {
 	m := s.impl.Meta()
 	return &pb.MetaResponse{
-		Name:        m.Name,
-		ApiVersion:  m.APIVersion,
-		Summary:     m.Summary,
-		SourceHint:  m.SourceHint,
-		SourceLabel: m.SourceLabel,
+		Name:       m.Name,
+		ApiVersion: m.APIVersion,
+		Summary:    m.Summary,
+		Title:      m.Title,
+		Sources:    toPBSources(m.Sources),
 	}, nil
 }
 
@@ -127,12 +127,28 @@ func (c *grpcLeadsClient) Meta() Meta {
 		return Meta{}
 	}
 	return Meta{
-		Name:        resp.Name,
-		APIVersion:  resp.ApiVersion,
-		Summary:     resp.Summary,
-		SourceHint:  resp.SourceHint,
-		SourceLabel: resp.SourceLabel,
+		Name:       resp.Name,
+		APIVersion: resp.ApiVersion,
+		Title:      resp.Title,
+		Summary:    resp.Summary,
+		Sources:    fromPBSources(resp.Sources),
 	}
+}
+
+func toPBSources(sources []Source) []*pb.Source {
+	out := make([]*pb.Source, 0, len(sources))
+	for _, s := range sources {
+		out = append(out, &pb.Source{Title: s.Title, Url: s.URL})
+	}
+	return out
+}
+
+func fromPBSources(sources []*pb.Source) []Source {
+	out := make([]Source, 0, len(sources))
+	for _, s := range sources {
+		out = append(out, Source{Title: s.Title, URL: s.Url})
+	}
+	return out
 }
 
 func (c *grpcLeadsClient) Fetch(ctx context.Context, req FetchRequest, h Host) (FetchResult, error) {

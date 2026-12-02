@@ -29,14 +29,14 @@ var pluginLogger = hclog.New(&hclog.LoggerOptions{
 // Info describes one plugin directory entry, loaded or not. Load errors are
 // surfaced in the Sources page so a missing or stale binary is visible.
 type Info struct {
-	Name        string
-	Version     string
-	Summary     string
-	SourceHint  string
-	SourceLabel string
-	Path        string
-	Loaded      bool
-	Error       string
+	Name    string
+	Version string
+	Title   string
+	Summary string
+	Sources []pluginapi.Source
+	Path    string
+	Loaded  bool
+	Error   string
 }
 
 // Client is a loaded plugin with its own host service.
@@ -50,17 +50,24 @@ type Client struct {
 
 func (c *Client) Info() Info {
 	return Info{
-		Name:        c.meta.Name,
-		Version:     c.meta.APIVersion,
-		Summary:     c.meta.Summary,
-		SourceHint:  c.meta.SourceHint,
-		SourceLabel: c.meta.SourceLabel,
-		Path:        c.path,
-		Loaded:      true,
+		Name:    c.meta.Name,
+		Version: c.meta.APIVersion,
+		Title:   c.meta.Title,
+		Summary: c.meta.Summary,
+		Sources: c.Sources(),
+		Path:    c.path,
+		Loaded:  true,
 	}
 }
 
 func (c *Client) Name() string { return c.meta.Name }
+
+// Sources returns the source URLs the plugin declared, in declaration order.
+func (c *Client) Sources() []pluginapi.Source {
+	out := make([]pluginapi.Source, len(c.meta.Sources))
+	copy(out, c.meta.Sources)
+	return out
+}
 
 // Fetch asks the plugin for every page of leads for one source URL.
 func (c *Client) Fetch(ctx context.Context, sourceURL string) (pluginapi.FetchResult, error) {

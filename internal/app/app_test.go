@@ -9,6 +9,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
+	"github.com/metruzanca/get-hired/pluginapi"
 )
 
 func testApp(t *testing.T) (*App, *store.Store) {
@@ -111,14 +112,46 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 	}
 }
 
-func TestAddSourceRejectsUnknownPlugin(t *testing.T) {
-	a, _ := testApp(t)
-	err := a.AddSource(context.Background(), SourceInput{
-		Plugin: "missing",
-		URL:    "https://example.com",
-	})
-	if err == nil {
-		t.Fatal("expected an error")
+func TestEnsureSourcesSeedsDeclaredSources(t *testing.T) {
+	a, st := testApp(t)
+	ctx := context.Background()
+	info := pluginhost.Info{
+		Name:  "hn",
+		Title: "Hacker News",
+		Sources: []pluginapi.Source{
+			{Title: "Who is hiring?", URL: "https://example.com/hiring"},
+			{Title: "Bad", URL: "not-a-url"},
+		},
+	}
+	if err := a.ensureSources(ctx, []pluginhost.Info{info}); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := st.ListSources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sources) != 1 {
+		t.Fatalf("sources = %#v", sources)
+	}
+	if sources[0].Label != "Who is hiring?" || sources[0].URL != "https://example.com/hiring" {
+		t.Fatalf("source = %+v", sources[0])
+	}
+	if err := st.SetSourceEnabled(ctx, sources[0].ID, false); err != nil {
+		t.Fatal(err)
+	}
+	info.Sources[0].Title = "Hiring"
+	if err := a.ensureSources(ctx, []pluginhost.Info{info}); err != nil {
+		t.Fatal(err)
+	}
+	sources, err = st.ListSources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sources) != 1 {
+		t.Fatalf("sources after reseed = %#v", sources)
+	}
+	if sources[0].Label != "Hiring" || sources[0].Enabled {
+		t.Fatalf("source after reseed = %+v", sources[0])
 	}
 }
 

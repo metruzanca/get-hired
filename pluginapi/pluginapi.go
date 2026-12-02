@@ -10,7 +10,7 @@ import (
 
 // APIVersion is the plugin API version. The host refuses a plugin whose
 // Meta().APIVersion differs.
-const APIVersion = "0.1"
+const APIVersion = "0.2"
 
 // Meta describes a plugin to the host.
 type Meta struct {
@@ -18,12 +18,21 @@ type Meta struct {
 	Name string
 	// APIVersion must equal APIVersion for the host to load the plugin.
 	APIVersion string
-	// Summary is one line shown in the source picker.
+	// Title is the display name for the plugin, for example "Hacker News".
+	Title string
+	// Summary is a short description shown on the Sources page.
 	Summary string
-	// SourceHint is an example source URL.
-	SourceHint string
-	// SourceLabel describes the kind of URL the plugin accepts.
-	SourceLabel string
+	// Sources are the sources this plugin declares. Each one becomes a row
+	// on the Sources page.
+	Sources []Source
+}
+
+// Source is one source URL a plugin declares.
+type Source struct {
+	// Title is the display label for the source.
+	Title string
+	// URL is the source URL the plugin fetches leads from.
+	URL string
 }
 
 // Lead is one job posting a plugin found.

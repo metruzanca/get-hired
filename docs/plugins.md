@@ -41,11 +41,13 @@ type Example struct{}
 
 func (Example) Meta() pluginapi.Meta {
 	return pluginapi.Meta{
-		Name:        "example",
-		APIVersion:  pluginapi.APIVersion,
-		Summary:     "Reads jobs from Example.",
-		SourceHint:  "https://example.com/jobs",
-		SourceLabel: "Example jobs page",
+		Name:       "example",
+		APIVersion: pluginapi.APIVersion,
+		Title:      "Example",
+		Summary:    "Reads jobs from Example.",
+		Sources: []pluginapi.Source{
+			{Title: "Example jobs", URL: "https://example.com/jobs"},
+		},
 	}
 }
 
@@ -95,7 +97,7 @@ re-sync.
 `pluginapi` is a nested module:
 
 ```go
-const APIVersion = "0.1"
+const APIVersion = "0.2"
 
 type Leads interface {
 	Meta() Meta
@@ -110,14 +112,17 @@ type Host interface {
 
 `Meta`:
 
-- `Name`: identifies the plugin and is stored on the source.
+- `Name`: identifies the plugin and is stored on each source row.
 - `APIVersion`: must equal `pluginapi.APIVersion`.
-- `Summary`: one line in the Sources page.
-- `SourceHint`: example URL shown in the add form.
-- `SourceLabel`: what kind of URL the plugin accepts.
+- `Title`: the plugin's display name, for example `Hacker News`.
+- `Summary`: a short description shown on the Sources page.
+- `Sources`: the sources the plugin reads. Each `pluginapi.Source` has a
+  `Title` and a `URL`. The host creates one source row per entry on startup.
+  A plugin can declare several sources, for example multiple searches or
+  subreddits, and adding them is a plugin-side change.
 
-`FetchRequest` carries `SourceURL` (the configured URL) and `PageURL` (the next
-page returned by the previous call, empty on the first).
+`FetchRequest` carries `SourceURL` (one of the URLs the plugin declared) and
+`PageURL` (the next page returned by the previous call, empty on the first).
 
 `FetchResult` carries the leads, a human `SourceTitle` (a thread title, a board
 name), and an optional `NextPageURL`. When `NextPageURL` is non-empty, the host
@@ -179,13 +184,18 @@ connection. This avoids a new broker server per fetch.
 
 ## The bundled Hacker News plugin
 
-`plugins/hn-whoishiring` accepts:
+The source is `Ask HN: Who is hiring?`. On the first business day of every
+month, around 11am Eastern, the `whoishiring` bot posts the thread and 600+
+companies drop remote engineering, product, ops, and marketing roles directly
+in the comments. Founders respond to your DMs themselves, and most of these
+posts never get syndicated to LinkedIn.
 
-- `https://news.ycombinator.com/submitted?id=whoishiring`: fetch the profile
-  submissions page, pick the newest title matching
-  `Ask HN: Who is hiring?`, then fetch that thread.
-- `https://news.ycombinator.com/item?id=<id>`: fetch that thread directly.
-- `https://news.ycombinator.com/user?id=whoishiring`: treated as the profile.
+`plugins/hn-whoishiring` declares one source,
+`https://news.ycombinator.com/submitted?id=whoishiring`. The plugin fetches that
+profile page, picks the newest submission title matching
+`Ask HN: Who is hiring?`, then fetches that thread. Its `Fetch` also accepts an
+item URL (`https://news.ycombinator.com/item?id=<id>`) or a user URL, but the
+bundled `Meta` declares only the profile source.
 
 For a thread it parses the HTML and keeps only top-level comments (`indent=0`).
 Each top-level comment becomes one lead. Nested replies, deleted comments, and

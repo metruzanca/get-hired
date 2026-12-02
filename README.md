@@ -22,10 +22,14 @@ matches in front of you while everything else waits in a searchable backlog.
   the board. Moving a lead out of New locks it active so later ratings cannot
   demote it.
 - **Pluggable sources** over `hashicorp/go-plugin` and gRPC. Plugins run out of
-  process, use a host-mediated HTTP client, and declare their API version.
+  process, use a host-mediated HTTP client, declare their API version, and
+  declare the sources they read.
 - **Bundled Hacker News plugin** that follows the newest
   `Ask HN: Who is hiring?` thread from the `whoishiring` profile and ingests
-  every top-level comment.
+  every top-level comment. The thread lands on the first business day of each
+  month around 11am Eastern, when 600+ companies post remote engineering,
+  product, ops, and marketing roles in the comments. Founders answer DMs
+  themselves, and most of these posts never reach LinkedIn.
 
 ## Requirements
 
@@ -56,9 +60,9 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
    [`resume.example.json`](resume.example.json) as a starting point.
 3. Add an OpenRouter API key and pick a model. The default is
    `deepseek/deepseek-v4.1-flash`.
-4. Open **Sources** and click **Sync** on the seeded Hacker News source.
+4. Open **Sources** and click **Sync** on the Hacker News source.
 
-A fresh database seeds the Hacker News source when the HN plugin is loaded.
+On startup, every loaded plugin's declared sources are added to the database.
 New leads start in the backlog and are rated in the background.
 
 ## How a sync works
@@ -73,11 +77,9 @@ New leads start in the backlog and are rated in the background.
    to the threshold.
 5. The UI polls a snapshot while ratings are in progress.
 
-The HN plugin accepts either the profile URL
-(`https://news.ycombinator.com/submitted?id=whoishiring`) or any HN item URL.
-With the profile URL it follows the newest hiring thread each time, so next
-month's thread is picked up automatically. Add a specific thread URL to ingest
-an older month, or add the freelancer thread as a second source.
+The HN plugin declares one source, the profile URL
+(`https://news.ycombinator.com/submitted?id=whoishiring`). It follows the newest
+hiring thread each time, so next month's thread is picked up automatically.
 
 ## Ratings
 

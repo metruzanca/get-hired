@@ -35,7 +35,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 
 ## Schema
 
-`sources` holds one configured plugin URL:
+`sources` holds one plugin-declared URL:
 
 - `plugin`, `url`, `label`, `enabled`
 - `last_synced_at`, `last_title`, `last_error`

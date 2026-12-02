@@ -56,7 +56,6 @@ type Model struct {
 	Stats        app.StatsView
 	Sources       []app.SourceRow
 	Plugins       []app.PluginRow
-	LoadedPlugins []app.PluginRow
 	PluginDir     string
 	PluginDirErr string
 	Settings     app.SettingsView
@@ -106,16 +105,7 @@ type Model struct {
 	TestRunning         bool
 	TestResult          app.KeyTest
 
-	NewSourcePlugin     string
-	NewSourceURL        string
-	NewSourceLabel      string
-	SourceError         string
-	SourceAdding        bool
-	SelectedPluginHint  string
-	SelectedPluginLabel string
-
-	ConfirmDeleteSourceID int64
-	ConfirmDeleteLeadID   int64
+	ConfirmDeleteLeadID int64
 	ConfirmRateAll        bool
 	DraggingID            int64
 }
@@ -181,19 +171,10 @@ type SettingsTestClicked struct{}
 type SettingsTestDone struct{ Result app.KeyTest }
 type SettingsTestFailed struct{ Message string }
 
-type NewSourcePluginChanged struct{ Name string }
-type NewSourceURLChanged struct{ Text string }
-type NewSourceLabelChanged struct{ Text string }
-type AddSourceClicked struct{}
-type SourceAdded struct{ Message string }
-type SourceFailed struct{ Message string }
 type SourceToggleClicked struct {
 	ID      int64
 	Enabled bool
 }
-type SourceDeleteClicked struct{ ID int64 }
-type SourceDeleteConfirmed struct{ ID int64 }
-type SourceDeleteCancelled struct{}
 
 type CompanySearchChanged struct{ Text string }
 type CompanyFilterChanged struct{ Filter string }
@@ -250,9 +231,7 @@ type Procedures interface {
 	ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
 	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
-	AddSource(ctx context.Context, plugin string, url string, label string) error
 	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
-	DeleteSource(ctx context.Context, id int64) error
 }
 
 // NewModel loads the initial page from the server.
@@ -277,7 +256,6 @@ func NewModel(a *app.App, path string) Model {
 	m.Stats = snap.Stats
 	m.Sources = snap.Sources
 	m.Plugins = snap.Plugins
-	m.LoadedPlugins = snap.LoadedPlugins
 	m.PluginDir = snap.PluginDir
 	m.PluginDirErr = snap.PluginDirErr
 	m.Settings = snap.Settings
@@ -286,13 +264,6 @@ func NewModel(a *app.App, path string) Model {
 	m.SettingsAutoPromote = snap.Settings.AutoPromote
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
 	m.SettingsPreferences = snap.Settings.Preferences
-	for _, p := range snap.LoadedPlugins {
-		if m.NewSourcePlugin == "" {
-			m.NewSourcePlugin = p.Name
-			m.SelectedPluginHint = "Example: " + p.SourceHint
-			m.SelectedPluginLabel = p.SourceLabel
-		}
-	}
 	return m
 }
 
@@ -389,7 +360,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Stats = msg.Data.Stats
 		m.Sources = msg.Data.Sources
 		m.Plugins = msg.Data.Plugins
-		m.LoadedPlugins = msg.Data.LoadedPlugins
 		m.PluginDir = msg.Data.PluginDir
 		m.PluginDirErr = msg.Data.PluginDirErr
 		m.Settings = msg.Data.Settings
@@ -399,21 +369,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.SettingsAutoPromote = msg.Data.Settings.AutoPromote
 			m.SettingsResumeJSON = msg.Data.Settings.ResumeJSON
 			m.SettingsPreferences = msg.Data.Settings.Preferences
-		}
-		if m.NewSourcePlugin == "" {
-			for _, p := range m.LoadedPlugins {
-				if m.NewSourcePlugin == "" {
-					m.NewSourcePlugin = p.Name
-				}
-			}
-		}
-		m.SelectedPluginHint = ""
-		m.SelectedPluginLabel = ""
-		for _, p := range m.LoadedPlugins {
-			if p.Name == m.NewSourcePlugin {
-				m.SelectedPluginHint = "Example: " + p.SourceHint
-				m.SelectedPluginLabel = p.SourceLabel
-			}
 		}
 		boardQ := strings.ToLower(strings.TrimSpace(m.BoardQuery))
 		if boardQ == "" {
@@ -1085,47 +1040,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.TestRunning = false
 		m.SettingsError = msg.Message
 
-	case NewSourcePluginChanged:
-		m.NewSourcePlugin = msg.Name
-		m.SourceError = ""
-		m.SelectedPluginHint = ""
-		m.SelectedPluginLabel = ""
-		for _, p := range m.LoadedPlugins {
-			if p.Name == msg.Name {
-				m.SelectedPluginHint = "Example: " + p.SourceHint
-				m.SelectedPluginLabel = p.SourceLabel
-			}
-		}
-	case NewSourceURLChanged:
-		m.NewSourceURL = msg.Text
-		m.SourceError = ""
-	case NewSourceLabelChanged:
-		m.NewSourceLabel = msg.Text
-		m.SourceError = ""
-	case AddSourceClicked:
-		plugin := m.NewSourcePlugin
-		url := m.NewSourceURL
-		label := m.NewSourceLabel
-		m.SourceAdding = true
-		m.SourceError = ""
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				if err := AddSource(plugin, url, label); err != nil {
-					return SourceFailed{Message: err.Error()}
-				}
-				return SourceAdded{Message: "Source added."}
-			},
-			loadSnapshot,
-		)
-	case SourceAdded:
-		m.SourceAdding = false
-		m.NewSourceURL = ""
-		m.NewSourceLabel = ""
-		m.Flash = msg.Message
-		m.ErrorMessage = ""
-	case SourceFailed:
-		m.SourceAdding = false
-		m.SourceError = msg.Message
 	case SourceToggleClicked:
 		id := msg.ID
 		enabled := msg.Enabled
@@ -1135,22 +1049,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				return ActionDone{Message: "Source updated."}
-			},
-			loadSnapshot,
-		)
-	case SourceDeleteClicked:
-		m.ConfirmDeleteSourceID = msg.ID
-	case SourceDeleteCancelled:
-		m.ConfirmDeleteSourceID = 0
-	case SourceDeleteConfirmed:
-		id := msg.ID
-		m.ConfirmDeleteSourceID = 0
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				if err := DeleteSource(id); err != nil {
-					return ActionFailed{Message: err.Error()}
-				}
-				return ActionDone{Message: "Source deleted."}
 			},
 			loadSnapshot,
 		)
@@ -1342,7 +1240,7 @@ view App(model Model) {
 				<div class="page-head">
 					<div>
 						<h1>Sources</h1>
-						<p class="meta">Plugins fetch leads from the sites you choose. Sync is manual unless you add your own scheduler.</p>
+						<p class="meta">Each loaded plugin declares the sources it reads. Sync is manual unless you add your own scheduler.</p>
 					</div>
 					<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>Sync all</button>
 				</div>
@@ -1352,9 +1250,9 @@ view App(model Model) {
 				}
 
 				<div class="panel">
-					<h2>Configured sources</h2>
+					<h2>Sources</h2>
 					if len(model.Sources) == 0 {
-						<p class="empty">No sources yet. Add one below.</p>
+						<p class="empty">No sources yet. A loaded plugin declares its sources; build one with <code>make plugins</code> and restart.</p>
 					}
 					for _, source := range model.Sources {
 						<div class="source-row" key={ source.Key }>
@@ -1374,13 +1272,6 @@ view App(model Model) {
 								if source.HasError {
 									<p class="error-text">{ source.LastError }</p>
 								}
-								if model.ConfirmDeleteSourceID == source.ID {
-									<div class="confirm">
-										<span>{ source.DeleteLabel }</span>
-										<button type="button" class="btn danger" onclick={ SourceDeleteConfirmed{ID: source.ID} }>Delete</button>
-										<button type="button" class="btn" onclick={ SourceDeleteCancelled{} }>Cancel</button>
-									</div>
-								}
 							</div>
 							<div class="source-actions">
 								<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
@@ -1389,54 +1280,8 @@ view App(model Model) {
 								} else {
 									<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: true} }>Enable</button>
 								}
-								<button type="button" class="btn" onclick={ SourceDeleteClicked{ID: source.ID} }>Delete</button>
 							</div>
 						</div>
-					}
-				</div>
-
-				<div class="panel">
-					<h2>Add a source</h2>
-					if len(model.Plugins) == 0 {
-						<p class="empty">No plugins loaded. Build the bundled plugin with <code>make plugins</code>, then restart.</p>
-					} else {
-						<div class="plugin-picker">
-							for _, p := range model.LoadedPlugins {
-								<label class="radio">
-									<input type="radio" name="source-plugin" checked={ model.NewSourcePlugin == p.Name } onchange={ NewSourcePluginChanged{Name: p.Name} } />
-									<span>{ p.Name }</span>
-									if p.Summary != "" {
-										<span class="meta">{ p.Summary }</span>
-									}
-								</label>
-							}
-						</div>
-						if model.SelectedPluginLabel != "" {
-							<p class="hint">{ model.SelectedPluginLabel }</p>
-						}
-						if model.SelectedPluginHint != "" {
-							<p class="hint">{ model.SelectedPluginHint }</p>
-						}
-						<div class="form-row">
-							<label>
-								<span>Source URL</span>
-								<input type="url" value={ model.NewSourceURL } oninput={ NewSourceURLChanged{Text: event.target.value} } placeholder="https://..." />
-							</label>
-							<label>
-								<span>Label (optional)</span>
-								<input type="text" value={ model.NewSourceLabel } oninput={ NewSourceLabelChanged{Text: event.target.value} } placeholder="Hacker News" />
-							</label>
-						</div>
-						if model.SourceError != "" {
-							<p class="error-text">{ model.SourceError }</p>
-						}
-						<button type="button" class="btn primary" onclick={ AddSourceClicked{} } disabled={ model.SourceAdding }>
-							if model.SourceAdding {
-								<span>Adding...</span>
-							} else {
-								<span>Add source</span>
-							}
-						</button>
 					}
 				</div>
 
@@ -1451,6 +1296,9 @@ view App(model Model) {
 							if p.Loaded {
 								<div>
 									<span class="source-label">{ p.Name }</span>
+									if p.Title != "" {
+										<span class="chip">{ p.Title }</span>
+									}
 									<span class="chip">{ p.Version }</span>
 									if p.Summary != "" {
 										<p class="meta">{ p.Summary }</p>

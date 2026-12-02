@@ -4,6 +4,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"strconv"
@@ -88,14 +89,14 @@ func (a *App) pluginRows() []PluginRow {
 	out := make([]PluginRow, 0, len(infos))
 	for _, info := range infos {
 		out = append(out, PluginRow{
-			Name:        info.Name,
-			Version:     info.Version,
-			Summary:     info.Summary,
-			SourceHint:  info.SourceHint,
-			SourceLabel: info.SourceLabel,
-			Path:        info.Path,
-			Loaded:      info.Loaded,
-			LoadError:   info.Error,
+			Name:      info.Name,
+			Version:   info.Version,
+			Title:     info.Title,
+			Summary:   info.Summary,
+			Sources:   info.Sources,
+			Path:      info.Path,
+			Loaded:    info.Loaded,
+			LoadError: info.Error,
 		})
 	}
 	return out
@@ -237,62 +238,64 @@ func cleanLinks(links []string) []string {
 	return out
 }
 
-const seedKey = "hn_source_seeded"
+// EnsurePluginSources creates a source row for every source a loaded plugin
+// declares. Existing rows keep their leads, enabled state, and sync history;
+// their label follows the plugin's declared title.
+func (a *App) EnsurePluginSources(ctx context.Context) error {
+	return a.ensureSources(ctx, a.Registry.Loaded())
+}
 
-// EnsureSeedSource configures the bundled HN source once on a fresh database.
-// The flag stays after the user deletes the source, so it does not come back.
-func (a *App) EnsureSeedSource(ctx context.Context) error {
-	if value, ok, err := a.Store.GetSetting(ctx, seedKey); err != nil {
-		return err
-	} else if ok && value == "1" {
-		return nil
-	}
+func (a *App) ensureSources(ctx context.Context, plugins []pluginhost.Info) error {
 	sources, err := a.Store.ListSources(ctx)
 	if err != nil {
 		return err
 	}
-	if len(sources) > 0 {
-		return a.Store.SetSetting(ctx, seedKey, "1")
+	type key struct {
+		plugin string
+		url    string
 	}
-	if _, ok := a.Registry.Get("hn-whoishiring"); !ok {
-		return nil
+	existing := make(map[key]domain.Source, len(sources))
+	for _, src := range sources {
+		existing[key{src.Plugin, src.URL}] = src
 	}
-	if _, err := a.Store.AddSource(ctx, "hn-whoishiring",
-		"https://news.ycombinator.com/submitted?id=whoishiring",
-		"Hacker News: Who is hiring?"); err != nil {
-		return err
+	for _, info := range plugins {
+		for _, declared := range info.Sources {
+			rawURL := strings.TrimSpace(declared.URL)
+			u, err := url.Parse(rawURL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+				log.Printf("plugin %s: skip source %q: not a full http(s) URL", info.Name, rawURL)
+				continue
+			}
+			label := strings.TrimSpace(declared.Title)
+			if label == "" {
+				label = strings.TrimSpace(info.Title)
+			}
+			if label == "" {
+				label = info.Name
+			}
+			k := key{info.Name, u.String()}
+			if current, ok := existing[k]; ok {
+				if current.Label != label {
+					if err := a.Store.UpdateSourceLabel(ctx, current.ID, label); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			src, err := a.Store.AddSource(ctx, info.Name, u.String(), label)
+			if err != nil {
+				return err
+			}
+			existing[k] = src
+		}
 	}
-	return a.Store.SetSetting(ctx, seedKey, "1")
+	return nil
 }
 
 // ---- sources ----
 
-func (a *App) AddSource(ctx context.Context, in SourceInput) error {
-	plugin := strings.TrimSpace(in.Plugin)
-	if plugin == "" {
-		return fmt.Errorf("pick a plugin")
-	}
-	if _, ok := a.Registry.Get(plugin); !ok {
-		return fmt.Errorf("plugin %q is not loaded", plugin)
-	}
-	u, err := url.Parse(strings.TrimSpace(in.URL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return fmt.Errorf("source URL must be a full http:// or https:// URL")
-	}
-	_, err = a.Store.AddSource(ctx, plugin, u.String(), strings.TrimSpace(in.Label))
-	return err
-}
-
 func (a *App) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
 	return a.Store.SetSourceEnabled(ctx, id, enabled)
-}
-
-func (a *App) DeleteSource(ctx context.Context, id int64) error {
-	return a.Store.DeleteSource(ctx, id)
-}
-
-func (a *App) UpdateSourceLabel(ctx context.Context, id int64, label string) error {
-	return a.Store.UpdateSourceLabel(ctx, id, label)
 }
 
 // ---- leads ----

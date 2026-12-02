@@ -20,11 +20,20 @@ type HackerNews struct{}
 
 func (HackerNews) Meta() pluginapi.Meta {
 	return pluginapi.Meta{
-		Name:        "hn-whoishiring",
-		APIVersion:  pluginapi.APIVersion,
-		Summary:     "Reads Hacker News Who is hiring threads.",
-		SourceHint:  "https://news.ycombinator.com/submitted?id=whoishiring",
-		SourceLabel: "Hacker News profile or thread URL",
+		Name:       "hn-whoishiring",
+		APIVersion: pluginapi.APIVersion,
+		Title:      "Hacker News",
+		Summary: "Hacker News \"Ask HN: Who is hiring?\". First business day of " +
+			"every month, around 11am Eastern. The whoishiring bot posts the " +
+			"thread and 600+ companies drop remote engineering, product, ops, " +
+			"and marketing roles directly in the comments. Founders respond to " +
+			"your DMs themselves. Most of these never get syndicated to LinkedIn.",
+		Sources: []pluginapi.Source{
+			{
+				Title: "Hacker News: Who is hiring?",
+				URL:   "https://news.ycombinator.com/submitted?id=whoishiring",
+			},
+		},
 	}
 }
 

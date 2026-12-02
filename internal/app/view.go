@@ -10,21 +10,21 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/resume"
 	"github.com/metruzanca/get-hired/internal/store"
+	"github.com/metruzanca/get-hired/pluginapi"
 )
 
 // Snapshot is everything the app needs to render one page.
 type Snapshot struct {
-	Board         []Column
-	Backlog       []LeadCard
-	Stats         StatsView
-	Sources       []SourceRow
-	Plugins       []PluginRow
-	LoadedPlugins []PluginRow
-	Companies     []CompanyRow
-	CompanyStats  CompanyStatsView
-	Settings      SettingsView
-	PluginDir     string
-	PluginDirErr  string
+	Board        []Column
+	Backlog      []LeadCard
+	Stats        StatsView
+	Sources      []SourceRow
+	Plugins      []PluginRow
+	Companies    []CompanyRow
+	CompanyStats CompanyStatsView
+	Settings     SettingsView
+	PluginDir    string
+	PluginDirErr string
 }
 
 type Column struct {
@@ -105,18 +105,17 @@ type SourceRow struct {
 	LeadCount       int
 	PluginLoaded    bool
 	SyncLabel       string
-	DeleteLabel     string
 }
 
 type PluginRow struct {
-	Name        string
-	Version     string
-	Summary     string
-	SourceHint  string
-	SourceLabel string
-	Path        string
-	Loaded      bool
-	LoadError   string
+	Name      string
+	Version   string
+	Title     string
+	Summary   string
+	Sources   []pluginapi.Source
+	Path      string
+	Loaded    bool
+	LoadError string
 }
 
 type SettingsView struct {
@@ -289,13 +288,6 @@ type SettingsInput struct {
 	Preferences string
 }
 
-// SourceInput is the add-source form payload.
-type SourceInput struct {
-	Plugin string
-	URL    string
-	Label  string
-}
-
 // SyncResult describes one source sync.
 type SyncResult struct {
 	SourceID    int64
@@ -340,14 +332,13 @@ func buildSnapshot(
 	keyFromEnv bool,
 ) Snapshot {
 	s := Snapshot{
-		Board:         buildColumns(board),
-		Backlog:       buildCards(backlog),
-		Stats:         buildStats(stats),
-		Sources:       buildSources(sources, plugins),
-		Plugins:       plugins,
-		LoadedPlugins: loadedPlugins(plugins),
-		PluginDir:     pluginDir,
-		PluginDirErr:  pluginDirErr,
+		Board:        buildColumns(board),
+		Backlog:      buildCards(backlog),
+		Stats:        buildStats(stats),
+		Sources:      buildSources(sources, plugins),
+		Plugins:      plugins,
+		PluginDir:    pluginDir,
+		PluginDirErr: pluginDirErr,
 	}
 	s.Settings = buildSettings(cfg, keyFromEnv)
 	s.Settings.RatingSummaryLabel = fmt.Sprintf("%d rated · %d queued · %d running · %d failed",
@@ -498,18 +489,7 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 			LeadCount:       src.LeadCount,
 			PluginLoaded:    loaded[src.Plugin],
 			SyncLabel:       fmt.Sprintf("%s · last sync %s", leadsLabel(src.LeadCount), syncedLabel(src.LastSyncedAt)),
-			DeleteLabel:     fmt.Sprintf("Delete this source and its %s?", leadsLabel(src.LeadCount)),
 		})
-	}
-	return out
-}
-
-func loadedPlugins(plugins []PluginRow) []PluginRow {
-	out := make([]PluginRow, 0, len(plugins))
-	for _, p := range plugins {
-		if p.Loaded {
-			out = append(out, p)
-		}
 	}
 	return out
 }

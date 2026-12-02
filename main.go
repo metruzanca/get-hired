@@ -120,16 +120,8 @@ func (p procedures) TestOpenRouter(ctx context.Context, key string, model string
 	return p.app.TestOpenRouter(ctx, app.SettingsInput{APIKey: key, Model: model})
 }
 
-func (p procedures) AddSource(ctx context.Context, plugin string, url string, label string) error {
-	return p.app.AddSource(ctx, app.SourceInput{Plugin: plugin, URL: url, Label: label})
-}
-
 func (p procedures) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
 	return p.app.SetSourceEnabled(ctx, id, enabled)
-}
-
-func (p procedures) DeleteSource(ctx context.Context, id int64) error {
-	return p.app.DeleteSource(ctx, id)
 }
 
 const extraHead = `<script>
@@ -179,8 +171,8 @@ func main() {
 	worker.Start(ctx)
 	defer worker.Stop()
 
-	if err := application.EnsureSeedSource(ctx); err != nil {
-		log.Printf("seed HN source: %v", err)
+	if err := application.EnsurePluginSources(ctx); err != nil {
+		log.Printf("ensure plugin sources: %v", err)
 	}
 
 	addr := env("GH_ADDR", "0.0.0.0:8080")

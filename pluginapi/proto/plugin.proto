@@ -26,12 +26,22 @@ message MetaResponse {
   string name = 1;
   // ApiVersion must equal the host's pluginapi.APIVersion.
   string api_version = 2;
-  // One line shown on the plugin's card and in the source picker.
+  // Summary is a short description shown on the Sources page.
   string summary = 3;
-  // Example source URL shown as the add-source placeholder.
-  string source_hint = 4;
-  // Human label for the kind of source this plugin accepts.
-  string source_label = 5;
+  reserved 4, 5;
+  reserved "source_hint", "source_label";
+  // Title is the display name for the plugin, for example "Hacker News".
+  string title = 6;
+  // Sources are the sources this plugin declares. Each one becomes a row on
+  // the Sources page.
+  repeated Source sources = 7;
+}
+
+message Source {
+  // Title is the display label for the source.
+  string title = 1;
+  // Url is the source URL the plugin fetches leads from.
+  string url = 2;
 }
 
 message FetchRequest {

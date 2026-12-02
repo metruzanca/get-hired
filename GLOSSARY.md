@@ -12,7 +12,7 @@ stage, priority, and rating.
 _Avoid_: job, card, item, opportunity
 
 **Source**:
-A configured plugin URL that leads are ingested from.
+A URL declared by a plugin that leads are ingested from.
 _Avoid_: feed, subscription, site
 
 **Plugin**:
