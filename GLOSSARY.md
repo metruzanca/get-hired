@@ -7,8 +7,8 @@ worth pursuing in view.
 ## Leads and sources
 
 **Lead**:
-A job opportunity captured from one source post, with its workflow stage,
-priority, and rating.
+A job opportunity captured from one source post, with its company, workflow
+stage, priority, and rating.
 _Avoid_: job, card, item, opportunity
 
 **Source**:
@@ -97,6 +97,11 @@ _Avoid_: Offered
 The terminal stage for leads the user is no longer pursuing, whatever the
 reason.
 _Avoid_: Rejected, Archived, Done
+
+**Open lead**:
+A lead in the Applied, Interviewing, or Offer stage. It is an application in
+progress, not merely a lead on the board.
+_Avoid_: Active lead, open application
 
 **Promote**:
 To move a lead from the backlog to the board.
