@@ -118,6 +118,12 @@ Rate limits reset the lead to pending, set a shared pause window, and surface
 the reason in Settings. Other 4xx errors stop the worker until settings change
 or a new sync wakes it. Per-lead failures mark only that lead as failed.
 
+The first model call allows 4096 output tokens. If the response has no content
+or the JSON is truncated, the client retries once with 8192 tokens and reasoning
+disabled. Reasoning models can otherwise spend the entire budget before writing
+any JSON. The raw response of a failure is stored on the lead and shown in the
+drawer, so a provider or prompt problem is visible without reading logs.
+
 `Wake` clears a fatal or paused state. The store resets rows left `running` by a
 crash on startup.
 

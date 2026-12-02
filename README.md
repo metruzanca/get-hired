@@ -89,6 +89,11 @@ Ratings run with bounded concurrency and retry transient upstream failures.
 OpenRouter rate limits pause the worker and surface the reason in the UI.
 Tokens and reported cost are stored per lead and totaled in Settings.
 
+Reasoning models can spend the whole output budget before writing JSON. The
+client starts with 4096 output tokens and retries once with 8192 and reasoning
+disabled when the model returns empty or truncated content. A failed rating
+keeps the raw model output so the lead drawer can show what went wrong.
+
 The default threshold is 65. Change it in Settings, then use **Re-rate all** if
 you want the new threshold applied to existing scores.
 
