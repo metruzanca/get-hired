@@ -69,12 +69,18 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	companies, err := a.Store.ListCompanies(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	plugins := a.pluginRows()
-	return buildSnapshot(
+	snap := buildSnapshot(
 		board, backlog, stats, sources, plugins,
 		a.Registry.Dir(), a.Registry.DirError(),
 		cfg, a.SettingsFromEnv(),
-	), nil
+	)
+	snap.Companies, snap.CompanyStats = buildCompanies(companies)
+	return snap, nil
 }
 
 func (a *App) pluginRows() []PluginRow {
@@ -309,6 +315,101 @@ func (a *App) SetPriority(ctx context.Context, id int64, priority string, locked
 
 func (a *App) DeleteLead(ctx context.Context, id int64) error {
 	return a.Store.DeleteLead(ctx, id)
+}
+
+// ---- companies ----
+
+func (a *App) GetCompany(ctx context.Context, id int64) (CompanyDetail, error) {
+	detail, err := a.Store.GetCompany(ctx, id)
+	if err != nil {
+		return CompanyDetail{}, err
+	}
+	return buildCompanyDetail(detail), nil
+}
+
+func (a *App) CreateCompany(ctx context.Context, name, website, notes, appliedOn string) (CompanyCreated, error) {
+	website, err := normalizeWebsite(website)
+	if err != nil {
+		return CompanyCreated{}, err
+	}
+	appliedOn, err = validateAppliedOn(appliedOn)
+	if err != nil {
+		return CompanyCreated{}, err
+	}
+	if len(notes) > 64<<10 {
+		return CompanyCreated{}, fmt.Errorf("company notes are larger than 64 KB")
+	}
+	res, err := a.Store.CreateCompany(ctx, store.CompanyInput{
+		Name:      strings.TrimSpace(name),
+		Website:   website,
+		Notes:     strings.TrimSpace(notes),
+		AppliedOn: appliedOn,
+	})
+	if err != nil {
+		return CompanyCreated{}, err
+	}
+	return CompanyCreated{ID: res.ID, Created: res.Created}, nil
+}
+
+func (a *App) SaveCompany(ctx context.Context, id int64, website, notes, appliedOn string) error {
+	website, err := normalizeWebsite(website)
+	if err != nil {
+		return err
+	}
+	appliedOn, err = validateAppliedOn(appliedOn)
+	if err != nil {
+		return err
+	}
+	if len(notes) > 64<<10 {
+		return fmt.Errorf("company notes are larger than 64 KB")
+	}
+	return a.Store.SaveCompany(ctx, id, website, strings.TrimSpace(notes), appliedOn)
+}
+
+func (a *App) RenameCompany(ctx context.Context, id int64, name string) (int64, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return 0, fmt.Errorf("company name is empty")
+	}
+	return a.Store.RenameCompany(ctx, id, name)
+}
+
+func (a *App) MarkCompanyApplied(ctx context.Context, id int64) (CompanyDetail, error) {
+	today := time.Now().Format("2006-01-02")
+	if err := a.Store.SetCompanyApplied(ctx, id, today); err != nil {
+		return CompanyDetail{}, err
+	}
+	return a.GetCompany(ctx, id)
+}
+
+func (a *App) ClearCompanyApplied(ctx context.Context, id int64) (CompanyDetail, error) {
+	if err := a.Store.SetCompanyApplied(ctx, id, ""); err != nil {
+		return CompanyDetail{}, err
+	}
+	return a.GetCompany(ctx, id)
+}
+
+func normalizeWebsite(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return "", fmt.Errorf("website must be a full http:// or https:// URL")
+	}
+	return u.String(), nil
+}
+
+func validateAppliedOn(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if _, err := time.Parse("2006-01-02", raw); err != nil {
+		return "", fmt.Errorf("applied date must use YYYY-MM-DD")
+	}
+	return raw, nil
 }
 
 // ---- rating ----

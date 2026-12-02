@@ -8,14 +8,18 @@ matches in front of you while everything else waits in a searchable backlog.
 
 - **Kanban board** with six stages: New, Shortlist, Applied, Interviewing,
   Offer, Closed.
-- **Backlog** for every ingested post. Low matches and non-job comments stay
-  here, sorted by score, so nothing is discarded and the board stays focused.
+- **Backlog** for every ingested post. Low match scores and non-job comments
+  stay here, sorted by score, so nothing is discarded and the board stays
+  focused.
+- **Companies tab** that groups leads from every source under one company,
+  keeps company notes and a company applied date, and supports search, manual
+  entries, and company merges.
 - **AI rating** with one structured OpenRouter call per post. The result
   includes a score, a short summary, strengths, gaps, red flags, and extracted
   company, role, location, salary, workplace, seniority, tech stack, and visa
   details.
 - **Automatic promotion.** A real job post at or above the threshold moves to
-  the board. Moving a lead out of Leads locks it active so later ratings cannot
+  the board. Moving a lead out of New locks it active so later ratings cannot
   demote it.
 - **Pluggable sources** over `hashicorp/go-plugin` and gRPC. Plugins run out of
   process, use a host-mediated HTTP client, and declare their API version.
@@ -65,7 +69,8 @@ New leads start in the backlog and are rated in the background.
 3. New leads are inserted and existing ones have their raw post fields
    refreshed. Stage, priority, and an existing rating are never reset.
 4. The rating worker claims pending leads, calls OpenRouter, stores the result,
-   and promotes or keeps the lead according to the threshold.
+   links a job posting to its company, and promotes or keeps the lead according
+   to the threshold.
 5. The UI polls a snapshot while ratings are in progress.
 
 The HN plugin accepts either the profile URL
@@ -96,6 +101,27 @@ keeps the raw model output so the lead drawer can show what went wrong.
 
 The default threshold is 65. Change it in Settings, then use **Re-rate all** if
 you want the new threshold applied to existing scores.
+
+## Companies
+
+Companies group leads across sources by a normalized name and company aliases.
+A company is created when a rating marks a post as a job and extracts a company
+name. Unrated leads and posts marked as not a job do not create companies.
+Existing rated leads are backfilled once on the schema 2 migration.
+
+A company carries notes, a website, and a company applied date. The applied date
+is manual and independent of lead stages. If a lead is in Applied, Interviewing,
+or Offer but the company has no applied date, the company detail suggests one.
+Moving a lead never sets or clears the company applied date.
+
+The Companies tab searches company names, company aliases, websites, and notes.
+It filters by all companies, companies with a company applied date, companies
+without one, or companies with an open lead. You can add a company manually for
+an application that happened before the app. Renaming a company to an existing
+name performs a company merge: leads, notes, the earliest applied date, and
+aliases move to the surviving company.
+
+See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
 
 ## Configuration
 
@@ -146,8 +172,10 @@ wire protocol, pagination, error types, and a minimal plugin.
 
 ## Data and privacy
 
-- The SQLite database holds sources, leads, settings, the resume copy, and
-  ratings.
+- The SQLite database holds sources, leads, companies, settings, the resume
+  copy, and ratings.
+- Company notes and the company applied date stay local. They are not sent to
+  OpenRouter.
 - The resume, matching preferences, and post text are sent to OpenRouter for
   rating. The app does not send anything else.
 - The API key is stored in SQLite unless you use `OPENROUTER_API_KEY`, which
@@ -184,7 +212,7 @@ internal/rating          background worker
 internal/app             app service and view models
 pluginapi                nested module: handshake, proto, gRPC wrapper
 plugins/hn-whoishiring   bundled Hacker News source
-docs/                    architecture, plugin authoring, and ADRs
+docs/                    architecture, companies, plugin authoring, and ADRs
 GLOSSARY.md              domain vocabulary
 ```
 
@@ -193,6 +221,9 @@ GLOSSARY.md              domain vocabulary
 - Single user, no authentication.
 - Sync is manual. There is no scheduler.
 - Plugins are trusted local executables. Only run plugins you built or reviewed.
+- Companies come only from rated job postings. If ratings are not configured,
+  the Companies tab stays empty until you add companies manually.
+- The company applied date is manual. A lead's Applied stage does not set it.
 - The board and backlog load into memory. Both are fine for the few hundred
   posts a monthly HN thread produces, not for a large continuous feed.
 - The gothic client subset has some sharp edges with local slice copies and

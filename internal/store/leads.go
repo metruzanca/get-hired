@@ -12,7 +12,7 @@ import (
 )
 
 const leadColumns = `
-	l.id, l.source_id, s.plugin, s.label, l.external_id, l.url, l.title,
+	l.id, l.source_id, l.company_id, s.plugin, s.label, l.external_id, l.url, l.title,
 	l.company, l.role, l.location, l.workplace, l.salary, l.body, l.author,
 	l.posted_at, l.links, l.stage, l.priority, l.priority_locked,
 	l.rating_status, l.rating_attempts, l.rating_error, l.score,
@@ -158,9 +158,9 @@ func scanLead(row scanner) (domain.Lead, error) {
 	var posted, rated, created, updated string
 	var links, tech string
 	var locked int
-	var score, isJob sql.NullInt64
+	var score, isJob, companyID sql.NullInt64
 	err := row.Scan(
-		&l.ID, &l.SourceID, &l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
+		&l.ID, &l.SourceID, &companyID, &l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
 		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
 		&posted, &links, &l.Stage, &l.Priority, &locked,
 		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &score,
@@ -172,6 +172,10 @@ func scanLead(row scanner) (domain.Lead, error) {
 		return domain.Lead{}, err
 	}
 	l.PostedAt = parseTime(posted)
+	l.CompanyID = 0
+	if companyID.Valid {
+		l.CompanyID = companyID.Int64
+	}
 	l.Links = unmarshalStrings(links)
 	l.PriorityLocked = locked != 0
 	l.Score = scanInt(score)

@@ -130,3 +130,41 @@ view BacklogRow(props BacklogRowProps) {
 		</div>
 	</article>
 }
+
+view CompanyRowView(props CompanyRowProps) {
+	<article class="company-row">
+		<div class="company-main">
+			<div class="company-title-row">
+				<button type="button" class="company-name" onclick={ CompanyClicked{ID: props.Company.ID} }>{ props.Company.Name }</button>
+				if props.Company.Applied {
+					<span class="chip chip-ok">{ props.Company.AppliedLabel }</span>
+				}
+				if props.Company.HasOpen {
+					<span class="chip chip-warn">{ props.Company.OpenLabel }</span>
+				}
+			</div>
+			<p class="meta">{ props.Company.LeadLabel }</p>
+			<p class="meta">{ props.Company.SeenLabel }</p>
+			if props.Company.HasWebsite {
+				<a class="company-site" href={ props.Company.Website } target="_blank" rel="noreferrer">{ props.Company.Website }<span class="external-mark">↗</span></a>
+			}
+			if props.Company.HasNotes {
+				<p class="company-notes">{ props.Company.NotesPreview }</p>
+			}
+		</div>
+		<div class="company-side">
+			<button type="button" class="btn" onclick={ CompanyClicked{ID: props.Company.ID} }>Open</button>
+		</div>
+	</article>
+}
+
+view CompanyLeadRowView(props CompanyLeadRowProps) {
+	<button type="button" class="company-lead" onclick={ CardClicked{ID: props.Lead.LeadID} }>
+		<span class="company-lead-stage">{ props.Lead.StageLabel }</span>
+		<span class="company-lead-main">
+			<span class="company-lead-title">{ props.Lead.DisplayTitle }</span>
+			<span class="meta">{ props.Lead.MetaLabel }</span>
+		</span>
+		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+	</button>
+}

@@ -25,7 +25,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 | `main` | Config, server, procedure adapters, plugin lifecycle |
 | `app.gth`, `components.gth` | Model, messages, update, views |
 | `internal/app` | Sync, settings, snapshots, view models |
-| `internal/store` | Schema, queries, migrations, rating state |
+| `internal/store` | Schema, queries, migrations, rating and company state |
 | `internal/pluginhost` | Plugin scan, go-plugin client, HTTP broker, cooldown |
 | `pluginapi` | Handshake, gRPC wrapper, shared wire types |
 | `plugins/hn-whoishiring` | Hacker News profile and thread parser |
@@ -51,12 +51,21 @@ internal/rating ---> internal/openrouter ---> OpenRouter
   `rating_summary`, `is_job_posting`, `rating_json`, `rating_raw`,
   `rating_model`, `rated_at`, `prompt_tokens`, `completion_tokens`, `cost_usd`
 
+`companies` holds one tracked company:
+
+- Identity: `name`, `normalized_name`, unique together
+- Profile: `website`, `notes`, `applied_on` (the company applied date)
+- Timestamps
+
+`company_aliases` maps alternative names to a company. `normalized_alias` is
+unique. `leads.company_id` links a rated job lead to a company.
+
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
 auto-promote, resume JSON, matching preferences, and the last worker error.
 
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
-When the schema changes, add a new numbered migration. Never edit the version 1
-statements after a database exists.
+Version 2 adds companies and company aliases. When the schema changes, add a
+new numbered migration. Never edit an earlier version after a database exists.
 
 ## Ingest
 
@@ -73,8 +82,37 @@ leads through `pluginhost.Client.Fetch`. The host loops plugin pages up to
 - Stage, priority, lock, and an existing rating are never reset by a sync.
 
 Each new lead is heuristic-split into company and role from the heading shape
-`Company | Role | ...`. The rating call may replace those fields with better
-extracted values.
+`Company | Role | ...`. That split is display text only. It never creates a
+company. The rating call may replace the company and role with better extracted
+values.
+
+## Companies
+
+A company is a normalized employer that groups leads from every source. It is
+created from a rating, not from a source heading.
+
+When `store.CompleteRating` receives a job posting with an extracted company, it
+normalizes the name and looks it up by `companies.normalized_name` or
+`company_aliases.normalized_alias` inside the same transaction. A match links
+the lead to that company. No match creates a company. A rating that marks the
+post as not a job unlinks the lead and leaves the company record alone.
+
+Normalization lowercases the name, turns `&` into `and`, removes punctuation,
+collapses whitespace, and strips trailing legal suffixes such as `Inc`, `LLC`,
+`Ltd`, `Corp`, and `GmbH`. `Acme, Inc.` and `Acme` are one company. `Acme Labs`
+remains separate.
+
+Existing rated job leads are backfilled once after the version 2 migration.
+Unrated leads are linked when their rating finishes.
+
+The company applied date is manual and independent of lead stages. A company
+remains after its last lead is deleted or unlinked, so notes and the applied
+date survive.
+
+A company merge occurs when a rename resolves to an existing company name or
+alias. Leads move to the surviving company, notes append, the earliest company
+applied date wins, the surviving website is kept when present, the old name and
+aliases become aliases, and the source company is removed.
 
 ## Stages and priorities
 
@@ -110,8 +148,8 @@ Promote and demote actions from the UI also lock the priority.
 1. Loads the current settings and checks for a key and resume.
 2. Claims one pending lead with an atomic update to `rating_status=running`.
 3. Calls `openrouter.Client.Rate` with the resume, preferences, and lead.
-4. Stores the result with `store.CompleteRating`, which also applies the
-   promotion rule.
+4. Stores the result with `store.CompleteRating`, which links the company and
+   applies the promotion rule.
 5. Repeats until no pending lead remains.
 
 Rate limits reset the lead to pending, set a shared pause window, and surface
@@ -130,7 +168,8 @@ crash on startup.
 ## Snapshots and the UI
 
 `app.Snapshot` returns everything one page needs: board columns, backlog cards,
-stats, sources, plugins, and a settings view that never contains the raw key.
+companies, stats, sources, plugins, and a settings view that never contains the
+raw key.
 The gothic `App` view is server rendered from `NewModel` and updated over RPC.
 
 The UI intentionally avoids two gothic client-subset traps:
@@ -145,8 +184,8 @@ The UI intentionally avoids two gothic client-subset traps:
 Board columns render explicitly (`model.Board[0]` through `model.Board[5]`)
 instead of through a loop. A pure component inside a keyed loop captures its
 props in the render closure, so reused nodes can keep stale text. Content-keyed
-cards and rows (`LeadCard.Key`, `SourceRow.Key`) force a fresh node when a
-record changes.
+cards, company rows, and source rows (`LeadCard.Key`, `CompanyRow.Key`,
+`SourceRow.Key`) force a fresh node when a record changes.
 
 ## Plugin host
 

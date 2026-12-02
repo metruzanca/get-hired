@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"log"
 	"net/http"
 	"os"
@@ -67,6 +69,30 @@ func (p procedures) RetryFailed(ctx context.Context) (int, error) {
 
 func (p procedures) DeleteLead(ctx context.Context, id int64) error {
 	return p.app.DeleteLead(ctx, id)
+}
+
+func (p procedures) GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error) {
+	return p.app.GetCompany(ctx, id)
+}
+
+func (p procedures) CreateCompany(ctx context.Context, name string, website string, notes string, appliedOn string) (app.CompanyCreated, error) {
+	return p.app.CreateCompany(ctx, name, website, notes, appliedOn)
+}
+
+func (p procedures) SaveCompany(ctx context.Context, id int64, website string, notes string, appliedOn string) error {
+	return p.app.SaveCompany(ctx, id, website, notes, appliedOn)
+}
+
+func (p procedures) RenameCompany(ctx context.Context, id int64, name string) (int64, error) {
+	return p.app.RenameCompany(ctx, id, name)
+}
+
+func (p procedures) MarkCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error) {
+	return p.app.MarkCompanyApplied(ctx, id)
+}
+
+func (p procedures) ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error) {
+	return p.app.ClearCompanyApplied(ctx, id)
 }
 
 func (p procedures) SaveSettings(
@@ -173,7 +199,7 @@ func main() {
 		SiteName:    "get hired",
 		Description: "A pluggable personal job board with AI match ratings.",
 		Icons:       []gothic.Icon{{Href: "/favicon.svg", Type: "image/svg+xml"}},
-		Styles:      []string{"/style.css"},
+		Styles:      []string{assetHref("/style.css", styleCSS)},
 		ExtraHead:   extraHead,
 	}))
 
@@ -183,6 +209,11 @@ func main() {
 		}
 		log.Fatal(err)
 	}
+}
+
+func assetHref(path string, data []byte) string {
+	sum := sha256.Sum256(data)
+	return path + "?v=" + hex.EncodeToString(sum[:6])
 }
 
 func env(key, fallback string) string {

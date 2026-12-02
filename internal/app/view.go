@@ -20,6 +20,8 @@ type Snapshot struct {
 	Sources       []SourceRow
 	Plugins       []PluginRow
 	LoadedPlugins []PluginRow
+	Companies     []CompanyRow
+	CompanyStats  CompanyStatsView
 	Settings      SettingsView
 	PluginDir     string
 	PluginDirErr  string
@@ -191,6 +193,89 @@ type LeadDetail struct {
 	RatingMetaLabel string
 	VisaLabel       string
 	IsJobPosting    bool
+}
+
+// CompanyRow is one company in the Companies tab.
+type CompanyRow struct {
+	Key            string
+	ID             int64
+	Name           string
+	Website        string
+	HasWebsite     bool
+	NotesPreview   string
+	HasNotes       bool
+	Applied        bool
+	AppliedLabel   string
+	LeadCount      int
+	SourceCount    int
+	OpenCount      int
+	HasOpen        bool
+	FirstSeenLabel string
+	LastSeenLabel  string
+	LeadLabel      string
+	SeenLabel      string
+	OpenLabel      string
+	SearchText     string
+	Aliases        []string
+	HasAliases     bool
+}
+
+// CompanyStatsView summarizes the company list.
+type CompanyStatsView struct {
+	Total        int
+	Applied      int
+	NotApplied   int
+	Open         int
+	SummaryLabel string
+}
+
+// CompanyLeadRow is one lead in a company's history.
+type CompanyLeadRow struct {
+	LeadID       int64
+	Title        string
+	DisplayTitle string
+	Company      string
+	Role         string
+	Stage        string
+	StageLabel   string
+	Source       string
+	PostedLabel  string
+	Score        int
+	HasScore     bool
+	ScoreClass   string
+	RatingStatus string
+	RatingLabel  string
+	MetaLabel    string
+}
+
+// CompanyDetail is the company drawer payload.
+type CompanyDetail struct {
+	ID             int64
+	Name           string
+	Website        string
+	HasWebsite     bool
+	Notes          string
+	AppliedOn      string
+	Applied        bool
+	AppliedLabel   string
+	CreatedLabel   string
+	FirstSeenLabel string
+	LastSeenLabel  string
+	LeadCount      int
+	SourceCount    int
+	OpenCount      int
+	HasOpen        bool
+	LeadLabel      string
+	SeenLabel      string
+	OpenLabel      string
+	Aliases        []string
+	Leads          []CompanyLeadRow
+}
+
+// CompanyCreated reports whether a manual company was new.
+type CompanyCreated struct {
+	ID      int64
+	Created bool
 }
 
 // SettingsInput is the settings form payload.
@@ -549,7 +634,20 @@ func verdictLabel(lead domain.Lead) string {
 	if json.Unmarshal([]byte(lead.RatingJSON), &rating) != nil {
 		return ""
 	}
-	return rating.Verdict
+	switch rating.Verdict {
+	case "strong_match":
+		return "Strong match"
+	case "good_match":
+		return "Good match"
+	case "possible":
+		return "Possible"
+	case "weak":
+		return "Weak"
+	case "not_a_job":
+		return "Not a job"
+	default:
+		return rating.Verdict
+	}
 }
 
 func ratingLabel(lead domain.Lead) string {
@@ -557,7 +655,7 @@ func ratingLabel(lead domain.Lead) string {
 	case domain.RatingPending:
 		return "Queued"
 	case domain.RatingRunning:
-		return "Rating"
+		return "In progress"
 	case domain.RatingError:
 		return "Failed"
 	case domain.RatingDone:
@@ -706,4 +804,176 @@ func shortSource(label string) string {
 		return strings.TrimSpace(label[:i])
 	}
 	return label
+}
+
+// ---- companies ----
+
+func buildCompanies(companies []domain.Company) ([]CompanyRow, CompanyStatsView) {
+	rows := make([]CompanyRow, 0, len(companies))
+	var stats CompanyStatsView
+	for _, company := range companies {
+		row := buildCompanyRow(company)
+		rows = append(rows, row)
+		stats.Total++
+		if row.Applied {
+			stats.Applied++
+		} else {
+			stats.NotApplied++
+		}
+		if row.HasOpen {
+			stats.Open++
+		}
+	}
+	stats.SummaryLabel = fmt.Sprintf("%d companies · %d applied · %d with open leads",
+		stats.Total, stats.Applied, stats.Open)
+	return rows, stats
+}
+
+func buildCompanyRow(company domain.Company) CompanyRow {
+	row := CompanyRow{
+		Key:            fmt.Sprintf("%d-%d-%s-%d", company.ID, company.UpdatedAt.UnixNano(), company.AppliedOn, company.LeadCount),
+		ID:             company.ID,
+		Name:           company.Name,
+		Website:        company.Website,
+		HasWebsite:     company.Website != "",
+		NotesPreview:   notesPreview(company.Notes),
+		HasNotes:       strings.TrimSpace(company.Notes) != "",
+		Applied:        company.AppliedOn != "",
+		AppliedLabel:   appliedDateLabel(company.AppliedOn),
+		LeadCount:      company.LeadCount,
+		SourceCount:    company.SourceCount,
+		OpenCount:      company.OpenCount,
+		HasOpen:        company.OpenCount > 0,
+		FirstSeenLabel: companySeenLabel(company.FirstSeen),
+		LastSeenLabel:  companySeenLabel(company.LastSeen),
+		LeadLabel:      leadsLabel(company.LeadCount) + " · " + sourcesLabel(company.SourceCount),
+		SeenLabel:      companySeenText(company.FirstSeen, company.LastSeen),
+		OpenLabel:      openLeadsLabel(company.OpenCount),
+		Aliases:        company.Aliases,
+		HasAliases:     len(company.Aliases) > 0,
+	}
+	row.SearchText = strings.ToLower(strings.Join(nonEmpty(
+		company.Name,
+		strings.Join(company.Aliases, " "),
+		company.Website,
+		company.Notes,
+	), " "))
+	return row
+}
+
+func buildCompanyDetail(detail domain.CompanyDetail) CompanyDetail {
+	row := buildCompanyRow(detail.Company)
+	out := CompanyDetail{
+		ID:             row.ID,
+		Name:           row.Name,
+		Website:        row.Website,
+		HasWebsite:     row.HasWebsite,
+		Notes:          detail.Notes,
+		AppliedOn:      detail.AppliedOn,
+		Applied:        row.Applied,
+		AppliedLabel:   row.AppliedLabel,
+		CreatedLabel:   companySeenLabel(detail.CreatedAt),
+		FirstSeenLabel: row.FirstSeenLabel,
+		LastSeenLabel:  row.LastSeenLabel,
+		LeadCount:      row.LeadCount,
+		SourceCount:    row.SourceCount,
+		OpenCount:      row.OpenCount,
+		HasOpen:        row.HasOpen,
+		LeadLabel:      row.LeadLabel,
+		SeenLabel:      row.SeenLabel,
+		OpenLabel:      row.OpenLabel,
+		Aliases:        row.Aliases,
+	}
+	for _, lead := range detail.Leads {
+		card := CompanyLeadRow{
+			LeadID:       lead.LeadID,
+			Title:        lead.Title,
+			DisplayTitle: firstNonEmpty(lead.Role, lead.Title),
+			Company:      lead.Company,
+			Role:         lead.Role,
+			Stage:        lead.Stage,
+			StageLabel:   domain.StageLabel(lead.Stage),
+			Source:       shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
+			PostedLabel:  ageLabel(lead.PostedAt),
+			RatingStatus: lead.RatingStatus,
+		}
+		if lead.Score != nil {
+			card.Score = *lead.Score
+			card.HasScore = true
+			card.ScoreClass = scoreClass(*lead.Score)
+		}
+		card.RatingLabel = companyLeadRatingLabel(lead)
+		card.MetaLabel = strings.Join(nonEmpty(card.Source, card.PostedLabel, card.RatingLabel), " · ")
+		out.Leads = append(out.Leads, card)
+	}
+	return out
+}
+
+func companyLeadRatingLabel(lead domain.CompanyLead) string {
+	switch lead.RatingStatus {
+	case domain.RatingPending:
+		return "Queued"
+	case domain.RatingRunning:
+		return "In progress"
+	case domain.RatingError:
+		return "Failed"
+	case domain.RatingDone:
+		return "Rated"
+	default:
+		return ""
+	}
+}
+
+func notesPreview(notes string) string {
+	text := strings.Join(strings.Fields(notes), " ")
+	if len(text) > 150 {
+		text = text[:150] + "..."
+	}
+	return text
+}
+
+func appliedDateLabel(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	t, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return "Applied"
+	}
+	return "Applied " + t.Format("Jan 2, 2006")
+}
+
+func companySeenLabel(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format("Jan 2, 2006")
+}
+
+func companySeenText(first, last time.Time) string {
+	if first.IsZero() && last.IsZero() {
+		return "No leads yet"
+	}
+	if first.IsZero() {
+		return "Last seen " + companySeenLabel(last)
+	}
+	if last.IsZero() {
+		return "First seen " + companySeenLabel(first)
+	}
+	return "First seen " + companySeenLabel(first) + " · Last seen " + companySeenLabel(last)
+}
+
+func sourcesLabel(n int) string {
+	if n == 1 {
+		return "1 source"
+	}
+	return fmt.Sprintf("%d sources", n)
+}
+
+func openLeadsLabel(n int) string {
+	if n == 1 {
+		return "1 open lead"
+	}
+	return fmt.Sprintf("%d open leads", n)
 }

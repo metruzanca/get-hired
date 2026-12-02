@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/metruzanca/get-hired/internal/domain"
@@ -100,6 +101,28 @@ func (s *Store) CompleteRating(
 		tech, now, id,
 	); err != nil {
 		return err
+	}
+
+	if rating.IsJobPosting {
+		if company := strings.TrimSpace(rating.Extracted.Company); company != "" {
+			companyID, err := ensureCompanyTx(ctx, tx, company)
+			if err != nil {
+				return err
+			}
+			if companyID > 0 {
+				if _, err := tx.ExecContext(ctx,
+					`UPDATE leads SET company_id = ? WHERE id = ?`, companyID, id,
+				); err != nil {
+					return err
+				}
+			}
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE leads SET company_id = NULL WHERE id = ?`, id,
+		); err != nil {
+			return err
+		}
 	}
 
 	if autoPromote {

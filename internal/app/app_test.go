@@ -144,3 +144,111 @@ func TestSyncAllReportsMissingPlugin(t *testing.T) {
 		t.Fatalf("errors = %#v", summary.Errors)
 	}
 }
+
+func TestCompanyCreateSaveAndApply(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	created, err := a.CreateCompany(ctx, "Acme, Inc.", "https://acme.example", "Met at a meetup.", "2026-01-15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !created.Created {
+		t.Fatal("expected a new company")
+	}
+	again, err := a.CreateCompany(ctx, "Acme", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Created || again.ID != created.ID {
+		t.Fatalf("again = %+v, created = %+v", again, created)
+	}
+
+	detail, err := a.GetCompany(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Name != "Acme, Inc." || detail.AppliedOn != "2026-01-15" || !detail.Applied {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if err := a.SaveCompany(ctx, created.ID, "https://acme.example/jobs", "Updated note.", ""); err != nil {
+		t.Fatal(err)
+	}
+	detail, _ = a.GetCompany(ctx, created.ID)
+	if detail.Notes != "Updated note." || detail.Applied || detail.Website != "https://acme.example/jobs" {
+		t.Fatalf("detail after save = %+v", detail)
+	}
+	detail, err = a.MarkCompanyApplied(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !detail.Applied || detail.AppliedOn == "" {
+		t.Fatalf("applied detail = %+v", detail)
+	}
+	detail, err = a.ClearCompanyApplied(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Applied || detail.AppliedOn != "" {
+		t.Fatalf("cleared detail = %+v", detail)
+	}
+}
+
+func TestCompanyValidation(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	if _, err := a.CreateCompany(ctx, "Acme", "not-a-url", "", ""); err == nil {
+		t.Fatal("expected a website error")
+	}
+	if _, err := a.CreateCompany(ctx, "Acme", "", "", "01/15/2026"); err == nil {
+		t.Fatal("expected a date error")
+	}
+}
+
+func TestCompanyRenameMerge(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	first, _ := a.CreateCompany(ctx, "Globex", "", "", "")
+	second, _ := a.CreateCompany(ctx, "Globex Labs", "", "", "")
+	result, err := a.RenameCompany(ctx, second.ID, "Globex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != first.ID {
+		t.Fatalf("result = %d, want %d", result, first.ID)
+	}
+	detail, err := a.GetCompany(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, alias := range detail.Aliases {
+		if alias == "Globex Labs" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("aliases = %#v", detail.Aliases)
+	}
+}
+
+func TestSnapshotIncludesCompanies(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	created, err := a.CreateCompany(ctx, "Acme", "", "A note.", "2026-01-15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := a.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Companies) != 1 || snap.Companies[0].ID != created.ID {
+		t.Fatalf("companies = %+v", snap.Companies)
+	}
+	if snap.CompanyStats.Total != 1 || snap.CompanyStats.Applied != 1 {
+		t.Fatalf("stats = %+v", snap.CompanyStats)
+	}
+	if snap.Companies[0].SearchText == "" {
+		t.Fatal("search text is empty")
+	}
+}

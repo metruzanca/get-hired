@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -68,7 +69,11 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	st := &Store{db: db}
+	if err := st.backfillCompanies(context.Background()); err != nil {
+		log.Printf("store: company backfill: %v", err)
+	}
+	return st, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -78,13 +83,23 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 1 {
+	if version > 2 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
-	if version >= 1 {
-		return nil
+	if version < 1 {
+		if err := migrateV1(db); err != nil {
+			return err
+		}
 	}
+	if version < 2 {
+		if err := migrateV2(db); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
+func migrateV1(db *sql.DB) error {
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS settings (
 			key TEXT PRIMARY KEY,
@@ -146,7 +161,7 @@ func migrate(db *sql.DB) error {
 	}
 	for _, stmt := range statements {
 		if _, err := db.Exec(stmt); err != nil {
-			return fmt.Errorf("migrate: %w\n%s", err, stmt)
+			return fmt.Errorf("migrate v1: %w\n%s", err, stmt)
 		}
 	}
 
@@ -175,6 +190,44 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 1"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV2(db *sql.DB) error {
+	statements := []string{
+		`CREATE TABLE IF NOT EXISTS companies (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			normalized_name TEXT NOT NULL UNIQUE,
+			website TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			applied_on TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS company_aliases (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+			alias TEXT NOT NULL,
+			normalized_alias TEXT NOT NULL UNIQUE,
+			created_at TEXT NOT NULL
+		)`,
+		`ALTER TABLE leads ADD COLUMN company_id INTEGER REFERENCES companies(id)`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_company ON leads(company_id)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v2: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 2"); err != nil {
 		return err
 	}
 	return tx.Commit()

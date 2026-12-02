@@ -31,6 +31,14 @@ type BacklogRowProps struct {
 	Lead app.LeadCard
 }
 
+type CompanyRowProps struct {
+	Company app.CompanyRow
+}
+
+type CompanyLeadRowProps struct {
+	Lead app.CompanyLeadRow
+}
+
 type Model struct {
 	Tab   string
 	ErrorMessage string
@@ -40,6 +48,11 @@ type Model struct {
 	Board        []app.Column
 	BacklogAll   []app.LeadCard
 	Backlog      []app.LeadCard
+	CompaniesAll []app.CompanyRow
+	Companies    []app.CompanyRow
+	CompanyStats app.CompanyStatsView
+	CompanyQuery string
+	CompanyFilter string
 	Stats        app.StatsView
 	Sources       []app.SourceRow
 	Plugins       []app.PluginRow
@@ -55,6 +68,27 @@ type Model struct {
 	DetailLoading bool
 	Detail        app.LeadDetail
 	StageOptions  []StageOption
+
+	CompanyOpen       bool
+	CompanyLoading    bool
+	CompanyDetail     app.CompanyDetail
+	CompanyWebsite    string
+	CompanyNotes      string
+	CompanyAppliedOn  string
+	CompanyMetaDirty  bool
+	CompanyMetaSaving bool
+	CompanyMetaError  string
+	CompanyRename     string
+	CompanyRenaming   bool
+	CompanyRenameError string
+
+	ShowAddCompany      bool
+	AddCompanyName      string
+	AddCompanyWebsite   string
+	AddCompanyNotes     string
+	AddCompanyAppliedOn string
+	AddCompanyError     string
+	AddCompanySaving    bool
 
 	Syncing     bool
 	SyncMessage string
@@ -161,6 +195,41 @@ type SourceDeleteClicked struct{ ID int64 }
 type SourceDeleteConfirmed struct{ ID int64 }
 type SourceDeleteCancelled struct{}
 
+type CompanySearchChanged struct{ Text string }
+type CompanyFilterChanged struct{ Filter string }
+type CompanyClicked struct{ ID int64 }
+type CompanyClosed struct{}
+type CompanyLoaded struct{ Detail app.CompanyDetail }
+type CompanyFailed struct {
+	ID      int64
+	Message string
+}
+type CompanyWebsiteChanged struct{ Text string }
+type CompanyNotesChanged struct{ Text string }
+type CompanyAppliedOnChanged struct{ Text string }
+type CompanySaveClicked struct{}
+type CompanyMetaSaved struct{ Detail app.CompanyDetail }
+type CompanySaveFailed struct{ Message string }
+type CompanyMarkAppliedClicked struct{}
+type CompanyClearAppliedClicked struct{}
+type CompanyAppliedDone struct{ Detail app.CompanyDetail }
+type CompanyAppliedFailed struct{ Message string }
+type CompanyRenameChanged struct{ Text string }
+type CompanyRenameClicked struct{}
+type CompanyRenamed struct{ Detail app.CompanyDetail }
+type CompanyRenameFailed struct{ Message string }
+type AddCompanyToggled struct{}
+type AddCompanyNameChanged struct{ Text string }
+type AddCompanyWebsiteChanged struct{ Text string }
+type AddCompanyNotesChanged struct{ Text string }
+type AddCompanyAppliedOnChanged struct{ Text string }
+type AddCompanySubmitted struct{}
+type AddCompanyDone struct {
+	Result app.CompanyCreated
+	Detail app.CompanyDetail
+}
+type AddCompanyFailed struct{ Message string }
+
 type Procedures interface {
 	gothic.RPCService
 	Snapshot(ctx context.Context) (app.Snapshot, error)
@@ -173,6 +242,12 @@ type Procedures interface {
 	RateAll(ctx context.Context) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeleteLead(ctx context.Context, id int64) error
+	GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error)
+	CreateCompany(ctx context.Context, name string, website string, notes string, appliedOn string) (app.CompanyCreated, error)
+	SaveCompany(ctx context.Context, id int64, website string, notes string, appliedOn string) error
+	RenameCompany(ctx context.Context, id int64, name string) (int64, error)
+	MarkCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
+	ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
 	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
 	AddSource(ctx context.Context, plugin string, url string, label string) error
@@ -183,8 +258,9 @@ type Procedures interface {
 // NewModel loads the initial page from the server.
 func NewModel(a *app.App, path string) Model {
 	m := Model{
-		Tab:          tabForPath(path),
-		StageOptions: allStageOptions(),
+		Tab:           tabForPath(path),
+		StageOptions:  allStageOptions(),
+		CompanyFilter: "all",
 	}
 	snap, err := a.Snapshot(context.Background())
 	if err != nil {
@@ -195,6 +271,9 @@ func NewModel(a *app.App, path string) Model {
 	m.Board = snap.Board
 	m.BacklogAll = snap.Backlog
 	m.Backlog = snap.Backlog
+	m.CompaniesAll = snap.Companies
+	m.Companies = snap.Companies
+	m.CompanyStats = snap.CompanyStats
 	m.Stats = snap.Stats
 	m.Sources = snap.Sources
 	m.Plugins = snap.Plugins
@@ -223,6 +302,8 @@ func tabForPath(path string) string {
 		return "backlog"
 	case "/sources":
 		return "sources"
+	case "/companies":
+		return "companies"
 	case "/settings":
 		return "settings"
 	default:
@@ -232,7 +313,7 @@ func tabForPath(path string) string {
 
 func allStageOptions() []StageOption {
 	return []StageOption{
-		{ID: "lead", Label: "Leads"},
+		{ID: "lead", Label: "New"},
 		{ID: "shortlist", Label: "Shortlist"},
 		{ID: "applied", Label: "Applied"},
 		{ID: "interviewing", Label: "Interviewing"},
@@ -258,9 +339,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case LocationChanged:
 		m.DetailOpen = false
 		m.DetailLoading = false
+		m.CompanyOpen = false
+		m.CompanyLoading = false
 		switch msg.Path {
 		case "/backlog":
 			m.Tab = "backlog"
+		case "/companies":
+			m.Tab = "companies"
 		case "/sources":
 			m.Tab = "sources"
 		case "/settings":
@@ -269,6 +354,19 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.Tab = "board"
 		}
 	case RefreshRequested:
+		if m.CompanyOpen && !m.CompanyLoading {
+			id := m.CompanyDetail.ID
+			return m, gothic.Sequence(
+				loadSnapshot,
+				func() gothic.Msg {
+					detail, err := GetCompany(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return CompanyLoaded{Detail: detail}
+				},
+			)
+		}
 		if m.DetailOpen && !m.DetailLoading {
 			id := m.Detail.ID
 			return m, gothic.Sequence(
@@ -286,6 +384,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case SnapshotLoaded:
 		m.BoardAll = msg.Data.Board
 		m.BacklogAll = msg.Data.Backlog
+		m.CompaniesAll = msg.Data.Companies
+		m.CompanyStats = msg.Data.CompanyStats
 		m.Stats = msg.Data.Stats
 		m.Sources = msg.Data.Sources
 		m.Plugins = msg.Data.Plugins
@@ -342,6 +442,23 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				}
 			}
 		}
+		companyQ := strings.ToLower(strings.TrimSpace(m.CompanyQuery))
+		m.Companies = nil
+		for _, company := range m.CompaniesAll {
+			if companyQ != "" && !strings.Contains(company.SearchText, companyQ) {
+				continue
+			}
+			if m.CompanyFilter == "applied" && !company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "not_applied" && company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "open" && !company.HasOpen {
+				continue
+			}
+			m.Companies = append(m.Companies, company)
+		}
 	case SnapshotFailed:
 		m.ErrorMessage = msg.Message
 	case BoardSearchChanged:
@@ -374,6 +491,44 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					m.Backlog = append(m.Backlog, lead)
 				}
 			}
+		}
+	case CompanySearchChanged:
+		m.CompanyQuery = msg.Text
+		companyQ := strings.ToLower(strings.TrimSpace(msg.Text))
+		m.Companies = nil
+		for _, company := range m.CompaniesAll {
+			if companyQ != "" && !strings.Contains(company.SearchText, companyQ) {
+				continue
+			}
+			if m.CompanyFilter == "applied" && !company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "not_applied" && company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "open" && !company.HasOpen {
+				continue
+			}
+			m.Companies = append(m.Companies, company)
+		}
+	case CompanyFilterChanged:
+		m.CompanyFilter = msg.Filter
+		companyQ := strings.ToLower(strings.TrimSpace(m.CompanyQuery))
+		m.Companies = nil
+		for _, company := range m.CompaniesAll {
+			if companyQ != "" && !strings.Contains(company.SearchText, companyQ) {
+				continue
+			}
+			if m.CompanyFilter == "applied" && !company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "not_applied" && company.Applied {
+				continue
+			}
+			if m.CompanyFilter == "open" && !company.HasOpen {
+				continue
+			}
+			m.Companies = append(m.Companies, company)
 		}
 
 	case SyncAllClicked:
@@ -422,6 +577,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 	case CardClicked:
 		id := msg.ID
+		m.CompanyOpen = false
+		m.CompanyLoading = false
 		m.DetailOpen = true
 		m.DetailLoading = true
 		m.Detail.ID = id
@@ -461,9 +618,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				if open && detailID == id {
-					detail, err := GetLead(id)
-					if err != nil {
-						return ActionFailed{Message: err.Error()}
+					detail, detailErr := GetLead(id)
+					if detailErr != nil {
+						return ActionFailed{Message: detailErr.Error()}
 					}
 					return DetailLoaded{Detail: detail}
 				}
@@ -483,9 +640,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				if open && detailID == id {
-					detail, err := GetLead(id)
-					if err != nil {
-						return ActionFailed{Message: err.Error()}
+					detail, detailErr := GetLead(id)
+					if detailErr != nil {
+						return ActionFailed{Message: detailErr.Error()}
 					}
 					return DetailLoaded{Detail: detail}
 				}
@@ -505,9 +662,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				if open && detailID == id {
-					detail, err := GetLead(id)
-					if err != nil {
-						return ActionFailed{Message: err.Error()}
+					detail, detailErr := GetLead(id)
+					if detailErr != nil {
+						return ActionFailed{Message: detailErr.Error()}
 					}
 					return DetailLoaded{Detail: detail}
 				}
@@ -536,9 +693,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				if open && detailID == id {
-					detail, err := GetLead(id)
-					if err != nil {
-						return ActionFailed{Message: err.Error()}
+					detail, detailErr := GetLead(id)
+					if detailErr != nil {
+						return ActionFailed{Message: detailErr.Error()}
 					}
 					return DetailLoaded{Detail: detail}
 				}
@@ -608,6 +765,236 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			},
 			loadSnapshot,
 		)
+	case CompanyClicked:
+		id := msg.ID
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.CompanyOpen = true
+		m.CompanyLoading = true
+		m.CompanyDetail.ID = id
+		m.CompanyMetaDirty = false
+		m.CompanyMetaError = ""
+		m.CompanyRenameError = ""
+		m.CompanyRename = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			detail, err := GetCompany(id)
+			if err != nil {
+				return CompanyFailed{ID: id, Message: err.Error()}
+			}
+			return CompanyLoaded{Detail: detail}
+		}
+	case CompanyClosed:
+		m.CompanyOpen = false
+		m.CompanyLoading = false
+		m.CompanyMetaDirty = false
+	case CompanyLoaded:
+		if msg.Detail.ID == m.CompanyDetail.ID {
+			m.CompanyDetail = msg.Detail
+			m.CompanyLoading = false
+			if !m.CompanyMetaDirty {
+				m.CompanyWebsite = msg.Detail.Website
+				m.CompanyNotes = msg.Detail.Notes
+				m.CompanyAppliedOn = msg.Detail.AppliedOn
+			}
+			if m.CompanyRename == "" {
+				m.CompanyRename = msg.Detail.Name
+			}
+		}
+	case CompanyFailed:
+		if msg.ID == m.CompanyDetail.ID {
+			m.CompanyOpen = false
+			m.CompanyLoading = false
+			m.ErrorMessage = msg.Message
+		}
+	case CompanyWebsiteChanged:
+		m.CompanyWebsite = msg.Text
+		m.CompanyMetaDirty = true
+		m.CompanyMetaError = ""
+	case CompanyNotesChanged:
+		m.CompanyNotes = msg.Text
+		m.CompanyMetaDirty = true
+		m.CompanyMetaError = ""
+	case CompanyAppliedOnChanged:
+		m.CompanyAppliedOn = msg.Text
+		m.CompanyMetaDirty = true
+		m.CompanyMetaError = ""
+	case CompanySaveClicked:
+		id := m.CompanyDetail.ID
+		website := m.CompanyWebsite
+		notes := m.CompanyNotes
+		appliedOn := m.CompanyAppliedOn
+		m.CompanyMetaSaving = true
+		m.CompanyMetaError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SaveCompany(id, website, notes, appliedOn); err != nil {
+					return CompanySaveFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetCompany(id)
+				if detailErr != nil {
+					return CompanySaveFailed{Message: detailErr.Error()}
+				}
+				return CompanyMetaSaved{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case CompanyMetaSaved:
+		m.CompanyMetaSaving = false
+		m.CompanyMetaDirty = false
+		m.CompanyDetail = msg.Detail
+		m.CompanyWebsite = msg.Detail.Website
+		m.CompanyNotes = msg.Detail.Notes
+		m.CompanyAppliedOn = msg.Detail.AppliedOn
+		if m.CompanyRename == "" {
+			m.CompanyRename = msg.Detail.Name
+		}
+		m.Flash = "Company saved."
+		m.ErrorMessage = ""
+	case CompanySaveFailed:
+		m.CompanyMetaSaving = false
+		m.CompanyMetaDirty = true
+		m.CompanyMetaError = msg.Message
+	case CompanyMarkAppliedClicked:
+		id := m.CompanyDetail.ID
+		m.CompanyMetaSaving = true
+		m.CompanyMetaError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, err := MarkCompanyApplied(id)
+				if err != nil {
+					return CompanyAppliedFailed{Message: err.Error()}
+				}
+				return CompanyAppliedDone{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case CompanyClearAppliedClicked:
+		id := m.CompanyDetail.ID
+		m.CompanyMetaSaving = true
+		m.CompanyMetaError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, err := ClearCompanyApplied(id)
+				if err != nil {
+					return CompanyAppliedFailed{Message: err.Error()}
+				}
+				return CompanyAppliedDone{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case CompanyAppliedDone:
+		m.CompanyMetaSaving = false
+		m.CompanyDetail = msg.Detail
+		m.CompanyAppliedOn = msg.Detail.AppliedOn
+		if !m.CompanyMetaDirty {
+			m.CompanyWebsite = msg.Detail.Website
+			m.CompanyNotes = msg.Detail.Notes
+		}
+		m.Flash = "Applied date updated."
+		m.ErrorMessage = ""
+	case CompanyAppliedFailed:
+		m.CompanyMetaSaving = false
+		m.CompanyMetaError = msg.Message
+	case CompanyRenameChanged:
+		m.CompanyRename = msg.Text
+		m.CompanyRenameError = ""
+	case CompanyRenameClicked:
+		id := m.CompanyDetail.ID
+		name := m.CompanyRename
+		m.CompanyRenaming = true
+		m.CompanyRenameError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				newID, err := RenameCompany(id, name)
+				if err != nil {
+					return CompanyRenameFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetCompany(newID)
+				if detailErr != nil {
+					return CompanyRenameFailed{Message: detailErr.Error()}
+				}
+				return CompanyRenamed{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case CompanyRenamed:
+		m.CompanyRenaming = false
+		m.CompanyDetail = msg.Detail
+		m.CompanyWebsite = msg.Detail.Website
+		m.CompanyNotes = msg.Detail.Notes
+		m.CompanyAppliedOn = msg.Detail.AppliedOn
+		m.CompanyRename = msg.Detail.Name
+		m.CompanyMetaDirty = false
+		m.Flash = "Company renamed or merged."
+		m.ErrorMessage = ""
+	case CompanyRenameFailed:
+		m.CompanyRenaming = false
+		m.CompanyRenameError = msg.Message
+	case AddCompanyToggled:
+		m.ShowAddCompany = !m.ShowAddCompany
+		m.AddCompanyError = ""
+	case AddCompanyNameChanged:
+		m.AddCompanyName = msg.Text
+		m.AddCompanyError = ""
+	case AddCompanyWebsiteChanged:
+		m.AddCompanyWebsite = msg.Text
+		m.AddCompanyError = ""
+	case AddCompanyNotesChanged:
+		m.AddCompanyNotes = msg.Text
+		m.AddCompanyError = ""
+	case AddCompanyAppliedOnChanged:
+		m.AddCompanyAppliedOn = msg.Text
+		m.AddCompanyError = ""
+	case AddCompanySubmitted:
+		name := m.AddCompanyName
+		website := m.AddCompanyWebsite
+		notes := m.AddCompanyNotes
+		appliedOn := m.AddCompanyAppliedOn
+		m.AddCompanySaving = true
+		m.AddCompanyError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				result, err := CreateCompany(name, website, notes, appliedOn)
+				if err != nil {
+					return AddCompanyFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetCompany(result.ID)
+				if detailErr != nil {
+					return AddCompanyFailed{Message: detailErr.Error()}
+				}
+				return AddCompanyDone{Result: result, Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case AddCompanyDone:
+		m.AddCompanySaving = false
+		m.ShowAddCompany = false
+		m.AddCompanyName = ""
+		m.AddCompanyWebsite = ""
+		m.AddCompanyNotes = ""
+		m.AddCompanyAppliedOn = ""
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.CompanyOpen = true
+		m.CompanyLoading = false
+		m.CompanyDetail = msg.Detail
+		m.CompanyWebsite = msg.Detail.Website
+		m.CompanyNotes = msg.Detail.Notes
+		m.CompanyAppliedOn = msg.Detail.AppliedOn
+		m.CompanyRename = msg.Detail.Name
+		m.CompanyMetaDirty = false
+		m.CompanyFilter = "all"
+		m.CompanyQuery = ""
+		if msg.Result.Created {
+			m.Flash = "Company added."
+		} else {
+			m.Flash = "Company already existed."
+		}
+		m.ErrorMessage = ""
+	case AddCompanyFailed:
+		m.AddCompanySaving = false
+		m.AddCompanyError = msg.Message
 	case ActionDone:
 		m.Flash = msg.Message
 		m.ErrorMessage = ""
@@ -783,6 +1170,7 @@ view App(model Model) {
 			<nav class="nav">
 				<a href="/" route class:active={ model.Tab == "board" }>Board</a>
 				<a href="/backlog" route class:active={ model.Tab == "backlog" }>Backlog <span class="nav-count">{ model.Stats.Backlog }</span></a>
+				<a href="/companies" route class:active={ model.Tab == "companies" }>Companies <span class="nav-count">{ model.CompanyStats.Total }</span></a>
 				<a href="/sources" route class:active={ model.Tab == "sources" }>Sources</a>
 				<a href="/settings" route class:active={ model.Tab == "settings" }>Settings</a>
 			</nav>
@@ -873,6 +1261,79 @@ view App(model Model) {
 				<div class="backlog">
 					for _, lead := range model.Backlog {
 						<BacklogRow key={ lead.Key } lead={ lead } />
+					}
+				</div>
+			</section>
+		} else if model.Tab == "companies" {
+			<section class="page">
+				<div class="page-head">
+					<div>
+						<h1>Companies</h1>
+						<p class="meta">{ model.CompanyStats.SummaryLabel }</p>
+					</div>
+					<div class="page-tools">
+						<button type="button" class="btn primary" onclick={ AddCompanyToggled{} }>Add company</button>
+					</div>
+				</div>
+
+				if model.ShowAddCompany {
+					<div class="panel">
+						<h2>Add a company</h2>
+						<p class="meta">Use this for applications that started before the app, or for a company with no ingested lead yet.</p>
+						<div class="form-row">
+							<label>
+								<span>Name</span>
+								<input type="text" value={ model.AddCompanyName } oninput={ AddCompanyNameChanged{Text: event.target.value} } placeholder="Acme" />
+							</label>
+							<label>
+								<span>Website</span>
+								<input type="url" value={ model.AddCompanyWebsite } oninput={ AddCompanyWebsiteChanged{Text: event.target.value} } placeholder="https://acme.example" />
+							</label>
+							<label>
+								<span>Applied on</span>
+								<input type="date" value={ model.AddCompanyAppliedOn } oninput={ AddCompanyAppliedOnChanged{Text: event.target.value} } />
+							</label>
+						</div>
+						<label>
+							<span>Notes</span>
+							<textarea rows="4" value={ model.AddCompanyNotes } oninput={ AddCompanyNotesChanged{Text: event.target.value} } placeholder="Why you applied, who you spoke with, anything to remember."></textarea>
+						</label>
+						if model.AddCompanyError != "" {
+							<p class="error-text">{ model.AddCompanyError }</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ AddCompanySubmitted{} } disabled={ model.AddCompanySaving }>
+								if model.AddCompanySaving {
+									<span>Adding...</span>
+								} else {
+									<span>Add company</span>
+								}
+							</button>
+							<button type="button" class="btn" onclick={ AddCompanyToggled{} }>Cancel</button>
+						</div>
+					</div>
+				}
+
+				<div class="company-tools">
+					<input class="search" type="search" placeholder="Search companies, notes, aliases" value={ model.CompanyQuery } oninput={ CompanySearchChanged{Text: event.target.value} } />
+					<div class="filter-chips">
+						<button type="button" class:active={ model.CompanyFilter == "all" } onclick={ CompanyFilterChanged{Filter: "all"} }>All</button>
+						<button type="button" class:active={ model.CompanyFilter == "applied" } onclick={ CompanyFilterChanged{Filter: "applied"} }>Applied</button>
+						<button type="button" class:active={ model.CompanyFilter == "not_applied" } onclick={ CompanyFilterChanged{Filter: "not_applied"} }>Not applied</button>
+						<button type="button" class:active={ model.CompanyFilter == "open" } onclick={ CompanyFilterChanged{Filter: "open"} }>Open leads</button>
+					</div>
+				</div>
+
+				if len(model.Companies) == 0 {
+					if model.CompanyStats.Total == 0 {
+						<p class="empty">No companies yet. Add one manually, or rate some leads and they will appear here.</p>
+					} else {
+						<p class="empty">No companies match this search or filter.</p>
+					}
+				}
+				<div class="company-list">
+					for _, company := range model.Companies {
+						<CompanyRowView key={ company.Key } company={ company } />
 					}
 				</div>
 			</section>
@@ -1165,6 +1626,9 @@ view App(model Model) {
 						if model.Detail.VisaLabel != "" {
 							<span class="chip">{ model.Detail.VisaLabel }</span>
 						}
+						if model.Detail.PriorityLocked {
+							<span class="chip">Priority locked</span>
+						}
 					</div>
 
 					<div class="stage-picker">
@@ -1172,6 +1636,10 @@ view App(model Model) {
 							<button type="button" class:active={ option.ID == model.Detail.Stage } onclick={ MoveClicked{ID: model.Detail.ID, Stage: option.ID} }>{ option.Label }</button>
 						}
 					</div>
+
+					if model.Detail.PriorityLocked {
+						<p class="hint">You set this lead's priority, so ratings will not move it.</p>
+					}
 
 					<div class="row-actions">
 						if model.Detail.Priority == "backlog" {
@@ -1193,7 +1661,7 @@ view App(model Model) {
 
 					if model.Detail.Summary != "" {
 						<div class="section">
-							<h3>Match</h3>
+							<h3>Rating</h3>
 							<p>{ model.Detail.Summary }</p>
 							if model.Detail.Verdict != "" {
 								<p class="meta">{ model.Detail.Verdict }</p>
@@ -1261,6 +1729,128 @@ view App(model Model) {
 
 					<div class="row-actions">
 						<a class="btn" href={ model.Detail.URL } target="_blank" rel="noreferrer">Open original ↗</a>
+					</div>
+				}
+			</aside>
+		}
+
+		if model.CompanyOpen {
+			<div class="drawer-backdrop" onclick={ CompanyClosed{} }></div>
+			<aside class="drawer">
+				<div class="drawer-head">
+					<span class="drawer-kicker">Company detail</span>
+					<button type="button" class="btn ghost" onclick={ CompanyClosed{} }>Close</button>
+				</div>
+				if model.CompanyLoading {
+					<p class="empty">Loading the company...</p>
+				} else {
+					<div class="drawer-title-row">
+						<div>
+							<h2>{ model.CompanyDetail.Name }</h2>
+							if model.CompanyDetail.AppliedLabel != "" {
+								<span class="chip chip-ok">{ model.CompanyDetail.AppliedLabel }</span>
+							}
+							if model.CompanyDetail.HasOpen {
+								<span class="chip chip-warn">{ model.CompanyDetail.OpenLabel }</span>
+							}
+						</div>
+					</div>
+					<p class="meta">{ model.CompanyDetail.LeadLabel }</p>
+					<p class="meta">{ model.CompanyDetail.SeenLabel }</p>
+					if model.CompanyDetail.HasWebsite {
+						<p><a href={ model.CompanyDetail.Website } target="_blank" rel="noreferrer">{ model.CompanyDetail.Website }<span class="external-mark">↗</span></a></p>
+					}
+
+					if model.CompanyDetail.HasOpen && !model.CompanyDetail.Applied {
+						<div class="banner banner-warn">
+							A lead is in Applied, Interviewing, or Offer. Mark the company applied if you submitted an application.
+							<div class="row-actions">
+								<button type="button" class="btn" onclick={ CompanyMarkAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Mark applied today</button>
+							</div>
+						</div>
+					}
+
+					<div class="row-actions">
+						if model.CompanyDetail.Applied {
+							<button type="button" class="btn" onclick={ CompanyClearAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Clear applied</button>
+						} else {
+							<button type="button" class="btn primary" onclick={ CompanyMarkAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Mark applied today</button>
+						}
+					</div>
+
+					<div class="section">
+						<h3>Notes and details</h3>
+						<div class="form-row">
+							<label>
+								<span>Website</span>
+								<input type="url" value={ model.CompanyWebsite } oninput={ CompanyWebsiteChanged{Text: event.target.value} } placeholder="https://acme.example" />
+							</label>
+							<label>
+								<span>Applied on</span>
+								<input type="date" value={ model.CompanyAppliedOn } oninput={ CompanyAppliedOnChanged{Text: event.target.value} } />
+							</label>
+						</div>
+						<label>
+							<span>Notes</span>
+							<textarea rows="6" value={ model.CompanyNotes } oninput={ CompanyNotesChanged{Text: event.target.value} } placeholder="Why you applied, who you spoke with, anything to remember."></textarea>
+						</label>
+						if model.CompanyMetaError != "" {
+							<p class="error-text">{ model.CompanyMetaError }</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ CompanySaveClicked{} } disabled={ model.CompanyMetaSaving }>
+								if model.CompanyMetaSaving {
+									<span>Saving...</span>
+								} else {
+									<span>Save company</span>
+								}
+							</button>
+							if model.CompanyMetaDirty {
+								<span class="meta">Unsaved changes.</span>
+							}
+						</div>
+					</div>
+
+					<div class="section">
+						<h3>Name and merge</h3>
+						<p class="meta">If the new name matches another company, the two are merged into one record.</p>
+						<label>
+							<span>Company name</span>
+							<input type="text" value={ model.CompanyRename } oninput={ CompanyRenameChanged{Text: event.target.value} } />
+						</label>
+						if model.CompanyRenameError != "" {
+							<p class="error-text">{ model.CompanyRenameError }</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn" onclick={ CompanyRenameClicked{} } disabled={ model.CompanyRenaming }>
+								if model.CompanyRenaming {
+									<span>Merging...</span>
+								} else {
+									<span>Rename or merge</span>
+								}
+							</button>
+						</div>
+					</div>
+
+					if len(model.CompanyDetail.Aliases) > 0 {
+						<div class="section">
+							<h3>Aliases</h3>
+							<div class="chips">
+								for _, alias := range model.CompanyDetail.Aliases {
+									<span class="chip">{ alias }</span>
+								}
+							</div>
+						</div>
+					}
+
+					<div class="section">
+						<h3>Lead history</h3>
+						if len(model.CompanyDetail.Leads) == 0 {
+							<p class="empty">No linked leads yet.</p>
+						}
+						for _, lead := range model.CompanyDetail.Leads {
+							<CompanyLeadRowView key={ lead.LeadID } lead={ lead } />
+						}
 					</div>
 				}
 			</aside>

@@ -151,3 +151,94 @@ func TestSettingsProcedure(t *testing.T) {
 		t.Fatalf("settings = %+v", snap.Settings)
 	}
 }
+
+func TestCompaniesPageAndProcedures(t *testing.T) {
+	a, _ := testApplication(t)
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	ts := gothicest.NewTestServer(t, s)
+
+	body := ts.Body(ts.Get("/companies"))
+	for _, want := range []string{"Companies", "Add company", "Search companies"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("companies page missing %q", want)
+		}
+	}
+
+	raw, err := ts.Call("CreateCompany", "Acme", "https://acme.example", "Met at a meetup.", "2026-01-15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created app.CompanyCreated
+	if err := json.Unmarshal(raw, &created); err != nil {
+		t.Fatal(err)
+	}
+	if !created.Created || created.ID == 0 {
+		t.Fatalf("created = %+v", created)
+	}
+	raw, err = ts.Call("GetCompany", created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail app.CompanyDetail
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Name != "Acme" || !detail.Applied || detail.AppliedOn != "2026-01-15" {
+		t.Fatalf("detail = %+v", detail)
+	}
+
+	if _, err := ts.Call("SaveCompany", created.ID, "", "Updated note.", ""); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = ts.Call("GetCompany", created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Notes != "Updated note." || detail.Applied {
+		t.Fatalf("detail after save = %+v", detail)
+	}
+
+	raw, err = ts.Call("MarkCompanyApplied", created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if !detail.Applied || detail.AppliedOn == "" {
+		t.Fatalf("detail after apply = %+v", detail)
+	}
+	if _, err := ts.Call("ClearCompanyApplied", created.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err = ts.Call("CreateCompany", "Acme Labs", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var second app.CompanyCreated
+	if err := json.Unmarshal(raw, &second); err != nil {
+		t.Fatal(err)
+	}
+	if !second.Created {
+		t.Fatal("second company was not new")
+	}
+	raw, err = ts.Call("RenameCompany", second.ID, "Acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mergedID int64
+	if err := json.Unmarshal(raw, &mergedID); err != nil {
+		t.Fatal(err)
+	}
+	if mergedID != created.ID {
+		t.Fatalf("merged id = %d, want %d", mergedID, created.ID)
+	}
+}

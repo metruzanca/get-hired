@@ -35,7 +35,7 @@ type StageInfo struct {
 
 // Stages is the kanban order.
 var Stages = []StageInfo{
-	{ID: StageLead, Label: "Leads"},
+	{ID: StageLead, Label: "New"},
 	{ID: StageShortlist, Label: "Shortlist"},
 	{ID: StageApplied, Label: "Applied"},
 	{ID: StageInterviewing, Label: "Interviewing"},
@@ -99,6 +99,7 @@ type Source struct {
 type Lead struct {
 	ID               int64
 	SourceID         int64
+	CompanyID        int64
 	SourcePlugin     string
 	SourceLabel      string
 	ExternalID       string
@@ -176,6 +177,45 @@ type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
 	CostUSD          float64
+}
+
+// Company is one tracked company, aggregated across sources and leads.
+type Company struct {
+	ID          int64
+	Name        string
+	Website     string
+	Notes       string
+	AppliedOn   string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	LeadCount   int
+	SourceCount int
+	OpenCount   int
+	FirstSeen   time.Time
+	LastSeen    time.Time
+	Aliases     []string
+}
+
+// CompanyLead is one lead in a company's history.
+type CompanyLead struct {
+	LeadID       int64
+	Title        string
+	Company      string
+	Role         string
+	Stage        string
+	SourcePlugin string
+	SourceLabel  string
+	PostedAt     time.Time
+	Score        *int
+	RatingStatus string
+	Priority     string
+	URL          string
+}
+
+// CompanyDetail is a company with its full lead history.
+type CompanyDetail struct {
+	Company
+	Leads []CompanyLead
 }
 
 // Stats summarizes the whole board for the header.
