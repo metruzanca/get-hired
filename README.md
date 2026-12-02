@@ -6,7 +6,7 @@ matches in front of you while everything else waits in a searchable backlog.
 
 ## What it does
 
-- **Kanban board** with six stages: Leads, Shortlist, Applied, Interviewing,
+- **Kanban board** with six stages: New, Shortlist, Applied, Interviewing,
   Offer, Closed.
 - **Backlog** for every ingested post. Low matches and non-job comments stay
   here, sorted by score, so nothing is discarded and the board stays focused.

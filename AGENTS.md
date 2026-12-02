@@ -37,12 +37,22 @@ artifacts and testing the newer client subset.
   not Hacker News.
 - Use the glossary terms. Add a new domain word to `GLOSSARY.md` in the same
   change that introduces it, not later.
+- Companies are created from rated job postings only. Never create a company
+  from the heuristic heading text.
+- Match companies by normalized name or company alias. Never match on the
+  display name alone.
+- Sync and rating never reset company notes, a company applied date, or a
+  company alias.
+- A company survives when its last lead is deleted, unlinked, or moves to
+  another company.
+- A company merge moves leads, appends notes, keeps the earliest applied date,
+  adds the old name as an alias, and removes the source company.
 - Bump `pluginapi.APIVersion` and rebuild the bundled plugin when the wire
   contract changes.
 - Schema changes need a new numbered migration in `internal/store/store.go`.
   Never edit the version 1 schema after a database exists.
 - Sync never resets stage, priority, lock, or an existing rating.
-- A lead that leaves the `lead` stage is user-owned: active and locked.
+- A lead that leaves the New stage (`lead`) is user-owned: active and locked.
 - Tests use made-up people, companies, and keys. Do not commit a real resume.
 
 ## Gothic client subset traps

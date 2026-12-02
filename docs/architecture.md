@@ -80,7 +80,7 @@ extracted values.
 
 Board stages:
 
-1. `lead`
+1. `lead` (New)
 2. `shortlist`
 3. `applied`
 4. `interviewing`
@@ -95,11 +95,11 @@ Priority is separate from stage:
 New leads start in the backlog. After a successful rating:
 
 - A job posting at or above the threshold becomes active when it is still in
-  the `lead` stage and the user has not locked it.
+  the New stage (`lead`) and the user has not locked it.
 - A non-job or below-threshold lead stays or returns to the backlog under the
   same conditions.
 
-Moving a lead to any stage other than `lead` sets `priority=active` and
+Moving a lead to any stage other than New (`lead`) sets `priority=active` and
 `priority_locked=1`. The user is pursuing it, so later ratings cannot demote it.
 Promote and demote actions from the UI also lock the priority.
 

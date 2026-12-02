@@ -72,9 +72,9 @@ _Avoid_: status, visibility
 A lead whose priority is active. It appears on the board.
 _Avoid_: visible, promoted
 
-**Leads stage**:
+**New**:
 The first stage, for active leads that have not been shortlisted.
-_Avoid_: New, Inbox
+_Avoid_: Leads, Inbox
 
 **Shortlist**:
 The stage for leads the user intends to apply to.
