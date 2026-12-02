@@ -1,0 +1,193 @@
+# get hired
+
+A pluggable personal job board. Source plugins ingest job posts, OpenRouter
+rates each one against a master resume, and the board keeps the strongest
+matches in front of you while everything else waits in a searchable backlog.
+
+## What it does
+
+- **Kanban board** with six stages: Leads, Shortlist, Applied, Interviewing,
+  Offer, Closed.
+- **Backlog** for every ingested post. Low matches and non-job comments stay
+  here, sorted by score, so nothing is discarded and the board stays focused.
+- **AI match rating** with one structured OpenRouter call per post. The result
+  includes a score, a short summary, strengths, gaps, red flags, and extracted
+  company, role, location, salary, workplace, seniority, tech stack, and visa
+  details.
+- **Automatic promotion.** A real job post at or above the threshold moves to
+  the board. Moving a lead out of Leads locks it active so later ratings cannot
+  demote it.
+- **Pluggable sources** over `hashicorp/go-plugin` and gRPC. Plugins run out of
+  process, use a host-mediated HTTP client, and declare their API version.
+- **Bundled Hacker News plugin** that follows the newest
+  `Ask HN: Who is hiring?` thread from the `whoishiring` profile and ingests
+  every top-level comment.
+
+## Requirements
+
+- Go 1.27 or newer.
+- The latest gothic checkout next to this repository:
+
+  ```
+  ~/dev/gothic
+  ~/dev/get-hired
+  ```
+
+  `go.mod` uses `replace github.com/metruzanca/gothic => ../gothic`. If your
+  checkout is elsewhere, update that line. The generated `.gth` artifacts are
+  committed, but `make generate` needs the checkout to regenerate them.
+
+## Quick start
+
+```sh
+make build
+./get-hired
+```
+
+Open <http://localhost:8080>. The app binds `0.0.0.0:8080` by default so a
+tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
+
+1. Open **Settings**.
+2. Paste your master resume as JSON Resume into the resume box, or copy
+   [`resume.example.json`](resume.example.json) as a starting point.
+3. Add an OpenRouter API key and pick a model. The default is
+   `deepseek/deepseek-v4.1-flash`.
+4. Open **Sources** and click **Sync** on the seeded Hacker News source.
+
+A fresh database seeds the Hacker News source when the HN plugin is loaded.
+New leads start in the backlog and are rated in the background.
+
+## How a sync works
+
+1. The host asks the source's plugin for every page of leads.
+2. The plugin uses `Host.Do` for HTTP, so the host applies its user agent,
+   timeout, response cap, and per-host rate-limit cooldown.
+3. New leads are inserted and existing ones have their raw post fields
+   refreshed. Stage, priority, and an existing rating are never reset.
+4. The rating worker claims pending leads, calls OpenRouter, stores the result,
+   and promotes or keeps the lead according to the threshold.
+5. The UI polls a snapshot while ratings are in progress.
+
+The HN plugin accepts either the profile URL
+(`https://news.ycombinator.com/submitted?id=whoishiring`) or any HN item URL.
+With the profile URL it follows the newest hiring thread each time, so next
+month's thread is picked up automatically. Add a specific thread URL to ingest
+an older month, or add the freelancer thread as a second source.
+
+## Match ratings
+
+The worker sends the full resume JSON, optional matching preferences, and the
+post to the selected model. The response is a JSON schema with these fields:
+
+- `is_job_posting` and a 0-100 `score`
+- `verdict` and a short `summary`
+- extracted `company`, `role`, `location`, `workplace`, `salary`, `seniority`,
+  `tech_stack`, and `visa`
+- up to four strengths, four gaps, and three red flags
+
+Ratings run with bounded concurrency and retry transient upstream failures.
+OpenRouter rate limits pause the worker and surface the reason in the UI.
+Tokens and reported cost are stored per lead and totaled in Settings.
+
+The default threshold is 65. Change it in Settings, then use **Re-rate all** if
+you want the new threshold applied to existing scores.
+
+## Configuration
+
+All variables are optional. See [`.env.example`](.env.example).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GH_DB` | `./data/get-hired.db` | SQLite database file |
+| `GH_ADDR` | `0.0.0.0:8080` | Listen address |
+| `PORT` | empty | Overrides the port in `GH_ADDR` |
+| `GH_PLUGINS_DIR` | `./plugins` | Directory scanned for plugin executables |
+| `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |
+| `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |
+| `GH_RATING_CONCURRENCY` | `3` | Concurrent rating calls |
+
+There is no authentication. Run it on a trusted machine and network, or put
+it behind your own proxy.
+
+## Plugins
+
+Plugin binaries live in `GH_PLUGINS_DIR`. The host skips directories and
+non-executable files, starts each executable, verifies the go-plugin handshake
+and `pluginapi.APIVersion`, and records load failures in the Sources page.
+
+The bundled plugin source lives in
+[`plugins/hn-whoishiring`](plugins/hn-whoishiring). `make build` compiles it to
+`plugins/get-hired-plugin-hn-whoishiring`.
+
+The plugin API is a small gRPC service:
+
+```go
+type Leads interface {
+	Meta() Meta
+	Fetch(ctx context.Context, req FetchRequest, h Host) (FetchResult, error)
+}
+
+type Host interface {
+	Do(ctx context.Context, req HTTPRequest) (HTTPResponse, error)
+	Logf(format string, args ...any)
+}
+```
+
+A plugin returns leads with a durable `ExternalID`, a URL, a heading, the full
+post text, an author, a posted time, and extracted links. The host deduplicates
+on `(source, external ID)`. See [`docs/plugins.md`](docs/plugins.md) for the
+wire protocol, pagination, error types, and a minimal plugin.
+
+## Data and privacy
+
+- The SQLite database holds sources, leads, settings, the resume copy, and
+  ratings.
+- The resume, matching preferences, and post text are sent to OpenRouter for
+  rating. The app does not send anything else.
+- The API key is stored in SQLite unless you use `OPENROUTER_API_KEY`, which
+  takes precedence.
+- Plugin subprocesses receive a minimal environment. Server secrets such as
+  `OPENROUTER_API_KEY` are not passed to them.
+- The app does not delete old leads when a new HN thread appears. Everything
+  stays available in the backlog.
+
+## Development
+
+```sh
+make generate   # regenerate app_gothic.go and app_gothic.js
+make build      # generate, build the app, build plugins
+make dev        # build and run
+make test       # root module and nested modules
+make fmt
+make vet
+```
+
+The generated `app_gothic.go` and `app_gothic.js` files are committed. Edit
+`app.gth` and `components.gth`, never the generated files.
+
+Project layout:
+
+```
+app.gth                  model, messages, update, App view
+components.gth           pure components
+main.go                  wiring, plugins, server, procedures
+internal/store           SQLite schema and queries
+internal/pluginhost      loader, host-mediated HTTP, cooldown
+internal/openrouter      chat client, prompt, response parsing
+internal/rating          background worker
+internal/app             app service and view models
+pluginapi                nested module: handshake, proto, gRPC wrapper
+plugins/hn-whoishiring   bundled Hacker News source
+docs/                    architecture and plugin authoring
+```
+
+## Limitations
+
+- Single user, no authentication.
+- Sync is manual. There is no scheduler.
+- Plugins are trusted local executables. Only run plugins you built or reviewed.
+- The board and backlog load into memory. Both are fine for the few hundred
+  posts a monthly HN thread produces, not for a large continuous feed.
+- The gothic client subset has some sharp edges with local slice copies and
+  reassignments. The update code avoids them, and `docs/architecture.md`
+  records the patterns that are safe.

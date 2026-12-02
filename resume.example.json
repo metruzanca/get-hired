@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "Ada Example",
+    "label": "Senior Backend Engineer",
+    "email": "ada@example.com",
+    "phone": "+1 555 0100",
+    "url": "https://ada.example",
+    "summary": "Backend engineer with 8 years building Go services, data pipelines, and developer tools.",
+    "location": {
+      "city": "Austin",
+      "region": "TX",
+      "countryCode": "US"
+    },
+    "profiles": [
+      {
+        "network": "GitHub",
+        "username": "adaexample",
+        "url": "https://github.com/adaexample"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Example Corp",
+      "position": "Senior Backend Engineer",
+      "url": "https://example.com",
+      "startDate": "2022-01",
+      "summary": "Led the migration of a billing platform to Go and Postgres.",
+      "highlights": [
+        "Cut p95 checkout latency by 45 percent.",
+        "Built the internal event replay tool used by four teams."
+      ]
+    },
+    {
+      "name": "Sample Labs",
+      "position": "Software Engineer",
+      "startDate": "2019-03",
+      "endDate": "2021-12",
+      "highlights": [
+        "Shipped the first version of a multi-tenant reporting API."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example University",
+      "area": "Computer Science",
+      "studyType": "BSc",
+      "startDate": "2013-09",
+      "endDate": "2017-05"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Backend",
+      "level": "Expert",
+      "keywords": ["Go", "Postgres", "SQLite", "gRPC", "REST"]
+    },
+    {
+      "name": "Frontend",
+      "level": "Intermediate",
+      "keywords": ["TypeScript", "React", "CSS"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Example Job Board",
+      "description": "A personal job board with plugin sources and AI match ratings.",
+      "highlights": ["Go, SQLite, gothic"]
+    }
+  ]
+}

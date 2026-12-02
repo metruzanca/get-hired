@@ -1,0 +1,153 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/metruzanca/get-hired/internal/app"
+	"github.com/metruzanca/get-hired/internal/domain"
+	"github.com/metruzanca/get-hired/internal/pluginhost"
+	"github.com/metruzanca/get-hired/internal/rating"
+	"github.com/metruzanca/get-hired/internal/store"
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/gothicest"
+)
+
+func testApplication(t *testing.T) (*app.App, *store.Store) {
+	t.Helper()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	reg := pluginhost.Load(t.TempDir(), http.DefaultClient, pluginhost.NewCooldown())
+	t.Cleanup(reg.Close)
+	worker := rating.New(st, func(context.Context) (store.Settings, error) {
+		return st.LoadSettings(context.Background())
+	}, 1)
+	a := app.New(st, reg, worker, "")
+	ctx := context.Background()
+	src, err := st.AddSource(ctx, "hn-whoishiring", "https://news.ycombinator.com/submitted?id=whoishiring", "Hacker News")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+		ExternalID: "1",
+		Title:      "Acme | Backend Engineer",
+		Company:    "Acme",
+		Role:       "Backend Engineer",
+		Body:       "We build things with Go and Postgres.",
+		Author:     "alice",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, st
+}
+
+func TestPagesRender(t *testing.T) {
+	a, _ := testApplication(t)
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	ts := gothicest.NewTestServer(t, s)
+
+	body := ts.Body(ts.Get("/"))
+	for _, want := range []string{"get hired", "Leads", "Backlog", "Sync now"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("board page missing %q", want)
+		}
+	}
+	body = ts.Body(ts.Get("/backlog"))
+	if !strings.Contains(body, "Acme") || !strings.Contains(body, "Backend Engineer") {
+		t.Errorf("backlog page missing the lead")
+	}
+	body = ts.Body(ts.Get("/settings"))
+	for _, want := range []string{"OpenRouter", "Master resume", "Matching preferences"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("settings page missing %q", want)
+		}
+	}
+}
+
+func TestSnapshotAndMoveProcedure(t *testing.T) {
+	a, _ := testApplication(t)
+
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	live := gothicest.NewTestServer(t, s)
+
+	raw, err := live.Call("Snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap app.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.Stats.Total != 1 || snap.Stats.Backlog != 1 {
+		t.Fatalf("stats = %+v", snap.Stats)
+	}
+	if len(snap.Backlog) != 1 {
+		t.Fatalf("backlog = %+v", snap.Backlog)
+	}
+	id := snap.Backlog[0].ID
+	if _, err := live.Call("MoveLead", id, "shortlist"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = live.Call("Snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.Stats.Active != 1 {
+		t.Fatalf("stats after move = %+v", snap.Stats)
+	}
+	raw, err = live.Call("GetLead", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail app.LeadDetail
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Stage != "shortlist" || detail.DisplayTitle != "Backend Engineer" {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
+
+func TestSettingsProcedure(t *testing.T) {
+	a, _ := testApplication(t)
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	ts := gothicest.NewTestServer(t, s)
+
+	resume := `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`
+	if _, err := ts.Call("SaveSettings", "key", false, "test/model", "70", true, resume, "Remote"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := ts.Call("Snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap app.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if !snap.Settings.Ready || !snap.Settings.KeySet || !snap.Settings.HasResume {
+		t.Fatalf("settings = %+v", snap.Settings)
+	}
+}

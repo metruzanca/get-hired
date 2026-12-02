@@ -1,0 +1,1260 @@
+package main
+
+import (
+	"context"
+	"strings"
+
+	"github.com/metruzanca/get-hired/internal/app"
+	"github.com/metruzanca/gothic"
+)
+
+type StageOption struct {
+	ID    string
+	Label string
+}
+
+type ScoreBadgeProps struct {
+	Score int
+	Has   bool
+	Class string
+}
+
+type LeadCardProps struct {
+	Lead app.LeadCard
+}
+
+type BoardColumnProps struct {
+	Column app.Column
+}
+
+type BacklogRowProps struct {
+	Lead app.LeadCard
+}
+
+type Model struct {
+	Tab   string
+	ErrorMessage string
+	Flash string
+
+	BoardAll     []app.Column
+	Board        []app.Column
+	BacklogAll   []app.LeadCard
+	Backlog      []app.LeadCard
+	Stats        app.StatsView
+	Sources       []app.SourceRow
+	Plugins       []app.PluginRow
+	LoadedPlugins []app.PluginRow
+	PluginDir     string
+	PluginDirErr string
+	Settings     app.SettingsView
+
+	BoardQuery   string
+	BacklogQuery string
+
+	DetailOpen    bool
+	DetailLoading bool
+	Detail        app.LeadDetail
+	StageOptions  []StageOption
+
+	Syncing     bool
+	SyncMessage string
+
+	SettingsDirty       bool
+	SettingsSaving      bool
+	SettingsKeyInput    string
+	SettingsClearKey    bool
+	SettingsModel       string
+	SettingsThreshold   string
+	SettingsAutoPromote bool
+	SettingsResumeJSON  string
+	SettingsPreferences string
+	SettingsError       string
+	TestRunning         bool
+	TestResult          app.KeyTest
+
+	NewSourcePlugin     string
+	NewSourceURL        string
+	NewSourceLabel      string
+	SourceError         string
+	SourceAdding        bool
+	SelectedPluginHint  string
+	SelectedPluginLabel string
+
+	ConfirmDeleteSourceID int64
+	ConfirmDeleteLeadID   int64
+	ConfirmRateAll        bool
+	DraggingID            int64
+}
+
+// ---- messages ----
+
+type LocationChanged struct {
+	Path  string
+	Query string
+	Hash  string
+}
+
+type RefreshRequested struct{}
+type SnapshotLoaded struct{ Data app.Snapshot }
+type SnapshotFailed struct{ Message string }
+type BoardSearchChanged struct{ Text string }
+type BacklogSearchChanged struct{ Text string }
+
+type SyncAllClicked struct{}
+type SyncOneClicked struct{ ID int64 }
+type SyncDone struct{ Summary app.SyncSummary }
+type SyncOneDone struct{ Result app.SyncResult }
+type SyncFailed struct{ Message string }
+
+type CardClicked struct{ ID int64 }
+type DrawerClosed struct{}
+type DetailLoaded struct{ Detail app.LeadDetail }
+type DetailFailed struct {
+	ID      int64
+	Message string
+}
+type MoveClicked struct {
+	ID    int64
+	Stage string
+}
+type PromoteClicked struct{ ID int64 }
+type DemoteClicked struct{ ID int64 }
+type RateLeadClicked struct{ ID int64 }
+type RateAllClicked struct{}
+type RateAllConfirmed struct{}
+type RateAllCancelled struct{}
+type RetryFailedClicked struct{}
+type DeleteLeadClicked struct{ ID int64 }
+type DeleteLeadConfirmed struct{ ID int64 }
+type DeleteLeadCancelled struct{}
+type LeadDragged struct{ ID int64 }
+type LeadDragEnded struct{}
+type LeadDropped struct{ Stage string }
+type ActionDone struct{ Message string }
+type ActionFailed struct{ Message string }
+
+type SettingsKeyChanged struct{ Text string }
+type SettingsClearKeyChanged struct{ Checked bool }
+type SettingsModelChanged struct{ Text string }
+type SettingsThresholdChanged struct{ Text string }
+type SettingsAutoPromoteChanged struct{ Checked bool }
+type SettingsResumeChanged struct{ Text string }
+type SettingsPreferencesChanged struct{ Text string }
+type SettingsSaveClicked struct{}
+type SettingsSaved struct{}
+type SettingsFailed struct{ Message string }
+type SettingsTestClicked struct{}
+type SettingsTestDone struct{ Result app.KeyTest }
+type SettingsTestFailed struct{ Message string }
+
+type NewSourcePluginChanged struct{ Name string }
+type NewSourceURLChanged struct{ Text string }
+type NewSourceLabelChanged struct{ Text string }
+type AddSourceClicked struct{}
+type SourceAdded struct{ Message string }
+type SourceFailed struct{ Message string }
+type SourceToggleClicked struct {
+	ID      int64
+	Enabled bool
+}
+type SourceDeleteClicked struct{ ID int64 }
+type SourceDeleteConfirmed struct{ ID int64 }
+type SourceDeleteCancelled struct{}
+
+type Procedures interface {
+	gothic.RPCService
+	Snapshot(ctx context.Context) (app.Snapshot, error)
+	SyncAll(ctx context.Context) (app.SyncSummary, error)
+	SyncSource(ctx context.Context, id int64) (app.SyncResult, error)
+	MoveLead(ctx context.Context, id int64, stage string) error
+	SetPriority(ctx context.Context, id int64, priority string) error
+	GetLead(ctx context.Context, id int64) (app.LeadDetail, error)
+	RateLead(ctx context.Context, id int64) error
+	RateAll(ctx context.Context) (int, error)
+	RetryFailed(ctx context.Context) (int, error)
+	DeleteLead(ctx context.Context, id int64) error
+	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string) error
+	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
+	AddSource(ctx context.Context, plugin string, url string, label string) error
+	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
+	DeleteSource(ctx context.Context, id int64) error
+}
+
+// NewModel loads the initial page from the server.
+func NewModel(a *app.App, path string) Model {
+	m := Model{
+		Tab:          tabForPath(path),
+		StageOptions: allStageOptions(),
+	}
+	snap, err := a.Snapshot(context.Background())
+	if err != nil {
+		m.ErrorMessage = err.Error()
+		return m
+	}
+	m.BoardAll = snap.Board
+	m.Board = snap.Board
+	m.BacklogAll = snap.Backlog
+	m.Backlog = snap.Backlog
+	m.Stats = snap.Stats
+	m.Sources = snap.Sources
+	m.Plugins = snap.Plugins
+	m.LoadedPlugins = snap.LoadedPlugins
+	m.PluginDir = snap.PluginDir
+	m.PluginDirErr = snap.PluginDirErr
+	m.Settings = snap.Settings
+	m.SettingsModel = snap.Settings.Model
+	m.SettingsThreshold = snap.Settings.ThresholdText
+	m.SettingsAutoPromote = snap.Settings.AutoPromote
+	m.SettingsResumeJSON = snap.Settings.ResumeJSON
+	m.SettingsPreferences = snap.Settings.Preferences
+	for _, p := range snap.LoadedPlugins {
+		if m.NewSourcePlugin == "" {
+			m.NewSourcePlugin = p.Name
+			m.SelectedPluginHint = "Example: " + p.SourceHint
+			m.SelectedPluginLabel = p.SourceLabel
+		}
+	}
+	return m
+}
+
+func tabForPath(path string) string {
+	switch path {
+	case "/backlog":
+		return "backlog"
+	case "/sources":
+		return "sources"
+	case "/settings":
+		return "settings"
+	default:
+		return "board"
+	}
+}
+
+func allStageOptions() []StageOption {
+	return []StageOption{
+		{ID: "lead", Label: "Leads"},
+		{ID: "shortlist", Label: "Shortlist"},
+		{ID: "applied", Label: "Applied"},
+		{ID: "interviewing", Label: "Interviewing"},
+		{ID: "offer", Label: "Offer"},
+		{ID: "closed", Label: "Closed"},
+	}
+}
+
+func loadSnapshot() gothic.Msg {
+	data, err := Snapshot()
+	if err != nil {
+		return SnapshotFailed{Message: err.Error()}
+	}
+	return SnapshotLoaded{Data: data}
+}
+
+func (m Model) Init() gothic.Cmd {
+	return nil
+}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case LocationChanged:
+		m.DetailOpen = false
+		m.DetailLoading = false
+		switch msg.Path {
+		case "/backlog":
+			m.Tab = "backlog"
+		case "/sources":
+			m.Tab = "sources"
+		case "/settings":
+			m.Tab = "settings"
+		default:
+			m.Tab = "board"
+		}
+	case RefreshRequested:
+		if m.DetailOpen && !m.DetailLoading {
+			id := m.Detail.ID
+			return m, gothic.Sequence(
+				loadSnapshot,
+				func() gothic.Msg {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				},
+			)
+		}
+		return m, loadSnapshot
+	case SnapshotLoaded:
+		m.BoardAll = msg.Data.Board
+		m.BacklogAll = msg.Data.Backlog
+		m.Stats = msg.Data.Stats
+		m.Sources = msg.Data.Sources
+		m.Plugins = msg.Data.Plugins
+		m.LoadedPlugins = msg.Data.LoadedPlugins
+		m.PluginDir = msg.Data.PluginDir
+		m.PluginDirErr = msg.Data.PluginDirErr
+		m.Settings = msg.Data.Settings
+		if !m.SettingsDirty {
+			m.SettingsModel = msg.Data.Settings.Model
+			m.SettingsThreshold = msg.Data.Settings.ThresholdText
+			m.SettingsAutoPromote = msg.Data.Settings.AutoPromote
+			m.SettingsResumeJSON = msg.Data.Settings.ResumeJSON
+			m.SettingsPreferences = msg.Data.Settings.Preferences
+		}
+		if m.NewSourcePlugin == "" {
+			for _, p := range m.LoadedPlugins {
+				if m.NewSourcePlugin == "" {
+					m.NewSourcePlugin = p.Name
+				}
+			}
+		}
+		m.SelectedPluginHint = ""
+		m.SelectedPluginLabel = ""
+		for _, p := range m.LoadedPlugins {
+			if p.Name == m.NewSourcePlugin {
+				m.SelectedPluginHint = "Example: " + p.SourceHint
+				m.SelectedPluginLabel = p.SourceLabel
+			}
+		}
+		boardQ := strings.ToLower(strings.TrimSpace(m.BoardQuery))
+		if boardQ == "" {
+			m.Board = m.BoardAll
+		} else {
+			m.Board = nil
+			for _, col := range m.BoardAll {
+				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Leads: nil}
+				for _, lead := range col.Leads {
+					if strings.Contains(lead.SearchText, boardQ) {
+						c.Leads = append(c.Leads, lead)
+					}
+				}
+				c.Count = len(c.Leads)
+				m.Board = append(m.Board, c)
+			}
+		}
+		backlogQ := strings.ToLower(strings.TrimSpace(m.BacklogQuery))
+		if backlogQ == "" {
+			m.Backlog = m.BacklogAll
+		} else {
+			m.Backlog = nil
+			for _, lead := range m.BacklogAll {
+				if strings.Contains(lead.SearchText, backlogQ) {
+					m.Backlog = append(m.Backlog, lead)
+				}
+			}
+		}
+	case SnapshotFailed:
+		m.ErrorMessage = msg.Message
+	case BoardSearchChanged:
+		m.BoardQuery = msg.Text
+		q := strings.ToLower(strings.TrimSpace(msg.Text))
+		if q == "" {
+			m.Board = m.BoardAll
+		} else {
+			m.Board = nil
+			for _, col := range m.BoardAll {
+				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Leads: nil}
+				for _, lead := range col.Leads {
+					if strings.Contains(lead.SearchText, q) {
+						c.Leads = append(c.Leads, lead)
+					}
+				}
+				c.Count = len(c.Leads)
+				m.Board = append(m.Board, c)
+			}
+		}
+	case BacklogSearchChanged:
+		m.BacklogQuery = msg.Text
+		q := strings.ToLower(strings.TrimSpace(msg.Text))
+		if q == "" {
+			m.Backlog = m.BacklogAll
+		} else {
+			m.Backlog = nil
+			for _, lead := range m.BacklogAll {
+				if strings.Contains(lead.SearchText, q) {
+					m.Backlog = append(m.Backlog, lead)
+				}
+			}
+		}
+
+	case SyncAllClicked:
+		m.Syncing = true
+		m.SyncMessage = "Syncing sources..."
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			summary, err := SyncAll()
+			if err != nil {
+				return SyncFailed{Message: err.Error()}
+			}
+			return SyncDone{Summary: summary}
+		}
+	case SyncOneClicked:
+		id := msg.ID
+		m.Syncing = true
+		m.SyncMessage = "Syncing source..."
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			res, err := SyncSource(id)
+			if err != nil {
+				return SyncFailed{Message: err.Error()}
+			}
+			return SyncOneDone{Result: res}
+		}
+	case SyncDone:
+		m.Syncing = false
+		m.SyncMessage = ""
+		m.Flash = msg.Summary.Message
+		if len(msg.Summary.Errors) > 0 {
+			m.ErrorMessage = msg.Summary.Errors[0]
+		}
+		return m, loadSnapshot
+	case SyncOneDone:
+		m.Syncing = false
+		m.SyncMessage = ""
+		m.Flash = msg.Result.Message
+		return m, loadSnapshot
+	case SyncFailed:
+		m.Syncing = false
+		m.SyncMessage = ""
+		m.ErrorMessage = msg.Message
+		return m, loadSnapshot
+
+	case CardClicked:
+		id := msg.ID
+		m.DetailOpen = true
+		m.DetailLoading = true
+		m.Detail.ID = id
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			detail, err := GetLead(id)
+			if err != nil {
+				return DetailFailed{ID: id, Message: err.Error()}
+			}
+			return DetailLoaded{Detail: detail}
+		}
+	case DrawerClosed:
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.ConfirmDeleteLeadID = 0
+	case DetailLoaded:
+		if msg.Detail.ID == m.Detail.ID {
+			m.Detail = msg.Detail
+			m.DetailLoading = false
+		}
+	case DetailFailed:
+		if msg.ID == m.Detail.ID {
+			m.DetailOpen = false
+			m.DetailLoading = false
+			m.ErrorMessage = msg.Message
+		}
+	case MoveClicked:
+		id := msg.ID
+		stage := msg.Stage
+		open := m.DetailOpen
+		detailID := m.Detail.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := MoveLead(id, stage); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				if open && detailID == id {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				}
+				return ActionDone{Message: "Lead moved."}
+			},
+			loadSnapshot,
+		)
+	case PromoteClicked:
+		id := msg.ID
+		open := m.DetailOpen
+		detailID := m.Detail.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SetPriority(id, "active"); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				if open && detailID == id {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				}
+				return ActionDone{Message: "Promoted to the board."}
+			},
+			loadSnapshot,
+		)
+	case DemoteClicked:
+		id := msg.ID
+		open := m.DetailOpen
+		detailID := m.Detail.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SetPriority(id, "backlog"); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				if open && detailID == id {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				}
+				return ActionDone{Message: "Moved to the backlog."}
+			},
+			loadSnapshot,
+		)
+	case LeadDragged:
+		m.DraggingID = msg.ID
+	case LeadDragEnded:
+		m.DraggingID = 0
+	case LeadDropped:
+		if m.DraggingID == 0 {
+			return m, nil
+		}
+		id := m.DraggingID
+		stage := msg.Stage
+		m.DraggingID = 0
+		open := m.DetailOpen
+		detailID := m.Detail.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := MoveLead(id, stage); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				if open && detailID == id {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				}
+				return ActionDone{Message: "Lead moved."}
+			},
+			loadSnapshot,
+		)
+	case RateLeadClicked:
+		id := msg.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := RateLead(id); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Lead queued for rating."}
+			},
+			loadSnapshot,
+		)
+	case RateAllClicked:
+		m.ConfirmRateAll = true
+	case RateAllConfirmed:
+		m.ConfirmRateAll = false
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if _, err := RateAll(); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "All leads queued for rating."}
+			},
+			loadSnapshot,
+		)
+	case RateAllCancelled:
+		m.ConfirmRateAll = false
+	case RetryFailedClicked:
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if _, err := RetryFailed(); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Failed ratings queued again."}
+			},
+			loadSnapshot,
+		)
+	case DeleteLeadClicked:
+		m.ConfirmDeleteLeadID = msg.ID
+	case DeleteLeadCancelled:
+		m.ConfirmDeleteLeadID = 0
+	case DeleteLeadConfirmed:
+		id := msg.ID
+		m.ConfirmDeleteLeadID = 0
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := DeleteLead(id); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Lead deleted."}
+			},
+			loadSnapshot,
+		)
+	case ActionDone:
+		m.Flash = msg.Message
+		m.ErrorMessage = ""
+	case ActionFailed:
+		m.ErrorMessage = msg.Message
+
+	case SettingsKeyChanged:
+		m.SettingsKeyInput = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsClearKeyChanged:
+		m.SettingsClearKey = msg.Checked
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsModelChanged:
+		m.SettingsModel = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsThresholdChanged:
+		m.SettingsThreshold = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsAutoPromoteChanged:
+		m.SettingsAutoPromote = msg.Checked
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsResumeChanged:
+		m.SettingsResumeJSON = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsPreferencesChanged:
+		m.SettingsPreferences = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsSaveClicked:
+		key := m.SettingsKeyInput
+		clearKey := m.SettingsClearKey
+		model := m.SettingsModel
+		threshold := m.SettingsThreshold
+		autoPromote := m.SettingsAutoPromote
+		resumeJSON := m.SettingsResumeJSON
+		preferences := m.SettingsPreferences
+		m.SettingsSaving = true
+		m.SettingsError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				err := SaveSettings(key, clearKey, model, threshold, autoPromote, resumeJSON, preferences)
+				if err != nil {
+					return SettingsFailed{Message: err.Error()}
+				}
+				return SettingsSaved{}
+			},
+			loadSnapshot,
+		)
+	case SettingsSaved:
+		m.SettingsSaving = false
+		m.SettingsDirty = false
+		m.SettingsKeyInput = ""
+		m.SettingsClearKey = false
+		m.Flash = "Settings saved."
+		m.ErrorMessage = ""
+	case SettingsFailed:
+		m.SettingsSaving = false
+		m.SettingsDirty = true
+		m.SettingsError = msg.Message
+	case SettingsTestClicked:
+		key := m.SettingsKeyInput
+		model := m.SettingsModel
+		m.TestRunning = true
+		m.SettingsError = ""
+		m.TestResult.OK = false
+		m.TestResult.Message = ""
+		m.TestResult.Label = ""
+		m.TestResult.Usage = ""
+		m.TestResult.Limit = ""
+		m.TestResult.FreeTier = false
+		return m, func() gothic.Msg {
+			res, err := TestOpenRouter(key, model)
+			if err != nil {
+				return SettingsTestFailed{Message: err.Error()}
+			}
+			return SettingsTestDone{Result: res}
+		}
+	case SettingsTestDone:
+		m.TestRunning = false
+		m.TestResult = msg.Result
+	case SettingsTestFailed:
+		m.TestRunning = false
+		m.SettingsError = msg.Message
+
+	case NewSourcePluginChanged:
+		m.NewSourcePlugin = msg.Name
+		m.SourceError = ""
+		m.SelectedPluginHint = ""
+		m.SelectedPluginLabel = ""
+		for _, p := range m.LoadedPlugins {
+			if p.Name == msg.Name {
+				m.SelectedPluginHint = "Example: " + p.SourceHint
+				m.SelectedPluginLabel = p.SourceLabel
+			}
+		}
+	case NewSourceURLChanged:
+		m.NewSourceURL = msg.Text
+		m.SourceError = ""
+	case NewSourceLabelChanged:
+		m.NewSourceLabel = msg.Text
+		m.SourceError = ""
+	case AddSourceClicked:
+		plugin := m.NewSourcePlugin
+		url := m.NewSourceURL
+		label := m.NewSourceLabel
+		m.SourceAdding = true
+		m.SourceError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := AddSource(plugin, url, label); err != nil {
+					return SourceFailed{Message: err.Error()}
+				}
+				return SourceAdded{Message: "Source added."}
+			},
+			loadSnapshot,
+		)
+	case SourceAdded:
+		m.SourceAdding = false
+		m.NewSourceURL = ""
+		m.NewSourceLabel = ""
+		m.Flash = msg.Message
+		m.ErrorMessage = ""
+	case SourceFailed:
+		m.SourceAdding = false
+		m.SourceError = msg.Message
+	case SourceToggleClicked:
+		id := msg.ID
+		enabled := msg.Enabled
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SetSourceEnabled(id, enabled); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Source updated."}
+			},
+			loadSnapshot,
+		)
+	case SourceDeleteClicked:
+		m.ConfirmDeleteSourceID = msg.ID
+	case SourceDeleteCancelled:
+		m.ConfirmDeleteSourceID = 0
+	case SourceDeleteConfirmed:
+		id := msg.ID
+		m.ConfirmDeleteSourceID = 0
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := DeleteSource(id); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Source deleted."}
+			},
+			loadSnapshot,
+		)
+	}
+	return m, nil
+}
+
+view App(model Model) {
+	<div class="app" data-auto-refresh={ model.Stats.AutoRefresh }>
+		<button type="button" class="refresh-trigger" data-refresh-trigger onclick={ RefreshRequested{} } aria-hidden="true" tabindex="-1">refresh</button>
+
+		<header class="topbar">
+			<div class="brand">
+				<a class="wordmark" href="/" route>get hired</a>
+				<span class="tagline">a personal job board</span>
+			</div>
+			<nav class="nav">
+				<a href="/" route class:active={ model.Tab == "board" }>Board</a>
+				<a href="/backlog" route class:active={ model.Tab == "backlog" }>Backlog <span class="nav-count">{ model.Stats.Backlog }</span></a>
+				<a href="/sources" route class:active={ model.Tab == "sources" }>Sources</a>
+				<a href="/settings" route class:active={ model.Tab == "settings" }>Settings</a>
+			</nav>
+			<div class="topbar-actions">
+				<span class="stat">{ model.Stats.ActiveLabel }</span>
+				<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>
+					if model.Syncing {
+						<span>Syncing...</span>
+					} else {
+						<span>Sync now</span>
+					}
+				</button>
+			</div>
+		</header>
+
+		if model.ErrorMessage != "" {
+			<div class="banner banner-error">{ model.ErrorMessage }</div>
+		}
+		if model.Flash != "" {
+			<div class="banner banner-ok">{ model.Flash }</div>
+		}
+		if model.Syncing {
+			<div class="banner">{ model.SyncMessage }</div>
+		}
+		if !model.Settings.Ready {
+			<div class="banner banner-warn">
+				{ model.Settings.MissingSentence } <a href="/settings" route>Open settings</a>.
+			</div>
+		}
+		if model.Settings.RatingLastError != "" {
+			<div class="banner banner-error">Rating worker: { model.Settings.RatingLastError }</div>
+		}
+		if model.Stats.Running > 0 {
+			<div class="banner banner-ok">{ model.Stats.ProgressLabel }</div>
+		}
+
+		if model.Tab == "board" {
+			<section class="page board-page">
+				<div class="page-head">
+					<div>
+						<h1>Leads</h1>
+						<p class="meta">{ model.Stats.SummaryLabel }</p>
+					</div>
+					<div class="page-tools">
+						<input class="search" type="search" placeholder="Filter the board" value={ model.BoardQuery } oninput={ BoardSearchChanged{Text: event.target.value} } />
+						if model.Stats.HasProgress {
+							<span class="pill">{ model.Stats.ProgressLabel }</span>
+						}
+						if model.Stats.CostLabel != "" {
+							<span class="pill">{ model.Stats.CostLabel }</span>
+						}
+					</div>
+				</div>
+				if len(model.Board) == 6 {
+					<div class="board">
+						<BoardColumn column={ model.Board[0] } />
+						<BoardColumn column={ model.Board[1] } />
+						<BoardColumn column={ model.Board[2] } />
+						<BoardColumn column={ model.Board[3] } />
+						<BoardColumn column={ model.Board[4] } />
+						<BoardColumn column={ model.Board[5] } />
+					</div>
+				} else {
+					<p class="empty">No board data yet.</p>
+				}
+			</section>
+		} else if model.Tab == "backlog" {
+			<section class="page">
+				<div class="page-head">
+					<div>
+						<h1>Backlog</h1>
+						<p class="meta">Everything ingested from your sources. Low matches wait here so the board stays focused.</p>
+					</div>
+					<div class="page-tools">
+						<input class="search" type="search" placeholder="Filter the backlog" value={ model.BacklogQuery } oninput={ BacklogSearchChanged{Text: event.target.value} } />
+						<span class="pill">{ model.Stats.BacklogLabel }</span>
+					</div>
+				</div>
+				if len(model.Backlog) == 0 {
+					<p class="empty">No leads here yet. Sync a source to fetch some.</p>
+				}
+				<div class="backlog">
+					for _, lead := range model.Backlog {
+						<BacklogRow key={ lead.Key } lead={ lead } />
+					}
+				</div>
+			</section>
+		} else if model.Tab == "sources" {
+			<section class="page">
+				<div class="page-head">
+					<div>
+						<h1>Sources</h1>
+						<p class="meta">Plugins fetch leads from the sites you choose. Sync is manual unless you add your own scheduler.</p>
+					</div>
+					<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>Sync all</button>
+				</div>
+
+				if model.PluginDirErr != "" {
+					<div class="banner banner-warn">{ model.PluginDirErr }. Build the bundled plugin with <code>make plugins</code>.</div>
+				}
+
+				<div class="panel">
+					<h2>Configured sources</h2>
+					if len(model.Sources) == 0 {
+						<p class="empty">No sources yet. Add one below.</p>
+					}
+					for _, source := range model.Sources {
+						<div class="source-row" key={ source.Key }>
+							<div class="source-main">
+								<div class="source-title">
+									<span class="source-label">{ source.Label }</span>
+									<span class="chip">{ source.Plugin }</span>
+									if !source.PluginLoaded {
+										<span class="chip chip-warn">plugin not loaded</span>
+									}
+								</div>
+								<a class="source-url" href={ source.URL } target="_blank" rel="noreferrer">{ source.URL } ↗</a>
+								if source.LastTitle != "" {
+									<p class="meta">{ source.LastTitle }</p>
+								}
+								<p class="meta">{ source.SyncLabel }</p>
+								if source.HasError {
+									<p class="error-text">{ source.LastError }</p>
+								}
+								if model.ConfirmDeleteSourceID == source.ID {
+									<div class="confirm">
+										<span>{ source.DeleteLabel }</span>
+										<button type="button" class="btn danger" onclick={ SourceDeleteConfirmed{ID: source.ID} }>Delete</button>
+										<button type="button" class="btn" onclick={ SourceDeleteCancelled{} }>Cancel</button>
+									</div>
+								}
+							</div>
+							<div class="source-actions">
+								<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
+								if source.Enabled {
+									<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: false} }>Disable</button>
+								} else {
+									<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: true} }>Enable</button>
+								}
+								<button type="button" class="btn" onclick={ SourceDeleteClicked{ID: source.ID} }>Delete</button>
+							</div>
+						</div>
+					}
+				</div>
+
+				<div class="panel">
+					<h2>Add a source</h2>
+					if len(model.Plugins) == 0 {
+						<p class="empty">No plugins loaded. Build the bundled plugin with <code>make plugins</code>, then restart.</p>
+					} else {
+						<div class="plugin-picker">
+							for _, p := range model.LoadedPlugins {
+								<label class="radio">
+									<input type="radio" name="source-plugin" checked={ model.NewSourcePlugin == p.Name } onchange={ NewSourcePluginChanged{Name: p.Name} } />
+									<span>{ p.Name }</span>
+									if p.Summary != "" {
+										<span class="meta">{ p.Summary }</span>
+									}
+								</label>
+							}
+						</div>
+						if model.SelectedPluginLabel != "" {
+							<p class="hint">{ model.SelectedPluginLabel }</p>
+						}
+						if model.SelectedPluginHint != "" {
+							<p class="hint">{ model.SelectedPluginHint }</p>
+						}
+						<div class="form-row">
+							<label>
+								<span>Source URL</span>
+								<input type="url" value={ model.NewSourceURL } oninput={ NewSourceURLChanged{Text: event.target.value} } placeholder="https://..." />
+							</label>
+							<label>
+								<span>Label (optional)</span>
+								<input type="text" value={ model.NewSourceLabel } oninput={ NewSourceLabelChanged{Text: event.target.value} } placeholder="Hacker News" />
+							</label>
+						</div>
+						if model.SourceError != "" {
+							<p class="error-text">{ model.SourceError }</p>
+						}
+						<button type="button" class="btn primary" onclick={ AddSourceClicked{} } disabled={ model.SourceAdding }>
+							if model.SourceAdding {
+								<span>Adding...</span>
+							} else {
+								<span>Add source</span>
+							}
+						</button>
+					}
+				</div>
+
+				<div class="panel">
+					<h2>Plugins</h2>
+					<p class="meta">Loaded from { model.PluginDir }. Restart the app after adding a binary.</p>
+					if len(model.Plugins) == 0 {
+						<p class="empty">No plugins found.</p>
+					}
+					for _, p := range model.Plugins {
+						<div class="plugin-row" class:plugin-error={ !p.Loaded }>
+							if p.Loaded {
+								<div>
+									<span class="source-label">{ p.Name }</span>
+									<span class="chip">{ p.Version }</span>
+									if p.Summary != "" {
+										<p class="meta">{ p.Summary }</p>
+									}
+									<code class="path">{ p.Path }</code>
+								</div>
+								<span class="chip chip-ok">loaded</span>
+							} else {
+								<div>
+									<span class="source-label">Failed to load</span>
+									<code class="path">{ p.Path }</code>
+									<p class="error-text">{ p.LoadError }</p>
+								</div>
+							}
+						</div>
+					}
+				</div>
+			</section>
+		} else if model.Tab == "settings" {
+			<section class="page">
+				<div class="page-head">
+					<div>
+						<h1>Settings</h1>
+						<p class="meta">The master resume and OpenRouter key stay in the local SQLite database.</p>
+					</div>
+					<button type="button" class="btn primary" onclick={ SettingsSaveClicked{} } disabled={ model.SettingsSaving }>
+						if model.SettingsSaving {
+							<span>Saving...</span>
+						} else {
+							<span>Save settings</span>
+						}
+					</button>
+				</div>
+
+				if model.SettingsError != "" {
+					<div class="banner banner-error">{ model.SettingsError }</div>
+				}
+				if model.SettingsDirty {
+					<div class="banner banner-warn">Unsaved changes.</div>
+				}
+
+				<div class="panel">
+					<h2>OpenRouter</h2>
+					<div class="form-row">
+						<label>
+							<span>API key</span>
+							<input class="token" type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={ model.SettingsKeyInput } oninput={ SettingsKeyChanged{Text: event.target.value} } placeholder="sk-or-..." />
+						</label>
+						<label>
+							<span>Model</span>
+							<input type="text" value={ model.SettingsModel } oninput={ SettingsModelChanged{Text: event.target.value} } placeholder="deepseek/deepseek-v4.1-flash" />
+						</label>
+					</div>
+					if model.Settings.KeyFromEnv {
+						<p class="hint">OPENROUTER_API_KEY is set in the environment and overrides the stored key.</p>
+					} else if model.Settings.KeySet {
+						<p class="hint">A key is stored. Leave the field empty to keep it.</p>
+						<label class="check">
+							<input type="checkbox" checked={ model.SettingsClearKey } onchange={ SettingsClearKeyChanged{Checked: event.target.checked} } />
+							<span>Clear the stored key</span>
+						</label>
+					}
+					<div class="form-row">
+						<label>
+							<span>Match threshold</span>
+							<input type="number" min="0" max="100" value={ model.SettingsThreshold } oninput={ SettingsThresholdChanged{Text: event.target.value} } />
+						</label>
+						<label class="check inline-check">
+							<input type="checkbox" checked={ model.SettingsAutoPromote } onchange={ SettingsAutoPromoteChanged{Checked: event.target.checked} } />
+							<span>Promote matches above the threshold to the board</span>
+						</label>
+					</div>
+					<div class="row-actions">
+						<button type="button" class="btn" onclick={ SettingsTestClicked{} } disabled={ model.TestRunning }>
+							if model.TestRunning {
+								<span>Checking...</span>
+							} else {
+								<span>Test key</span>
+							}
+						</button>
+						if model.TestResult.Message != "" {
+							<span class="error-text">{ model.TestResult.Message }</span>
+						} else if model.TestResult.OK {
+							<span class="ok-text">{ model.TestResult.SummaryLabel }</span>
+						}
+					</div>
+				</div>
+
+				<div class="panel">
+					<h2>Master resume</h2>
+					<p class="meta">Paste a JSON Resume document. The app stores a copy in SQLite and sends it with every rating call.</p>
+					if model.Settings.HasResume {
+						<p class="hint">{ model.Settings.ResumeSummaryLabel }</p>
+					}
+					<textarea class="code" rows="18" value={ model.SettingsResumeJSON } oninput={ SettingsResumeChanged{Text: event.target.value} } placeholder="Paste a JSON Resume document here."></textarea>
+				</div>
+
+				<div class="panel">
+					<h2>Matching preferences</h2>
+					<p class="meta">Optional. Use this for location limits, compensation floor, work authorization, or anything the resume does not say.</p>
+					<textarea rows="5" value={ model.SettingsPreferences } oninput={ SettingsPreferencesChanged{Text: event.target.value} } placeholder="Remote US, base at least $130k, no on-call rotations."></textarea>
+				</div>
+
+				<div class="panel">
+					<h2>Rating data</h2>
+					<p class="meta">{ model.Settings.RatingSummaryLabel }</p>
+					if model.Settings.UsageLabel != "" {
+						<p class="meta">{ model.Settings.UsageLabel }</p>
+					}
+					if model.ConfirmRateAll {
+						<div class="confirm">
+							<span>Re-rate every lead? This sends every posting to OpenRouter again and can cost money.</span>
+							<button type="button" class="btn danger" onclick={ RateAllConfirmed{} }>Re-rate all</button>
+							<button type="button" class="btn" onclick={ RateAllCancelled{} }>Cancel</button>
+						</div>
+					} else {
+						<div class="row-actions">
+							<button type="button" class="btn" onclick={ RateAllClicked{} }>Re-rate all</button>
+							<button type="button" class="btn" onclick={ RetryFailedClicked{} } disabled={ model.Stats.Failed == 0 }>Retry failed</button>
+						</div>
+					}
+				</div>
+
+				<div class="row-actions settings-save">
+					<button type="button" class="btn primary" onclick={ SettingsSaveClicked{} } disabled={ model.SettingsSaving }>
+						if model.SettingsSaving {
+							<span>Saving...</span>
+						} else {
+							<span>Save settings</span>
+						}
+					</button>
+					if model.SettingsDirty {
+						<span class="meta">Unsaved changes.</span>
+					}
+				</div>
+			</section>
+		}
+
+		if model.DetailOpen {
+			<div class="drawer-backdrop" onclick={ DrawerClosed{} }></div>
+			<aside class="drawer">
+				<div class="drawer-head">
+					<span class="drawer-kicker">Lead detail</span>
+					<button type="button" class="btn ghost" onclick={ DrawerClosed{} }>Close</button>
+				</div>
+				if model.DetailLoading {
+					<p class="empty">Loading the posting...</p>
+				} else {
+					<div class="drawer-title-row">
+						<ScoreBadge score={ model.Detail.Score } has={ model.Detail.HasScore } class={ model.Detail.ScoreClass } />
+						<div>
+							if model.Detail.Company != "" {
+								<p class="drawer-company">{ model.Detail.Company }</p>
+							}
+							<h2>{ model.Detail.DisplayTitle }</h2>
+							<p class="meta">{ model.Detail.MetaLabel }</p>
+						</div>
+					</div>
+
+					<div class="chips">
+						if model.Detail.WorkplaceLabel != "" {
+							<span class="chip">{ model.Detail.WorkplaceLabel }</span>
+						}
+						if model.Detail.Location != "" {
+							<span class="chip">{ model.Detail.Location }</span>
+						}
+						if model.Detail.Salary != "" {
+							<span class="chip">{ model.Detail.Salary }</span>
+						}
+						if model.Detail.Seniority != "" {
+							<span class="chip">{ model.Detail.Seniority }</span>
+						}
+						if model.Detail.VisaLabel != "" {
+							<span class="chip">{ model.Detail.VisaLabel }</span>
+						}
+					</div>
+
+					<div class="stage-picker">
+						for _, option := range model.StageOptions {
+							<button type="button" class:active={ option.ID == model.Detail.Stage } onclick={ MoveClicked{ID: model.Detail.ID, Stage: option.ID} }>{ option.Label }</button>
+						}
+					</div>
+
+					<div class="row-actions">
+						if model.Detail.Priority == "backlog" {
+							<button type="button" class="btn primary" onclick={ PromoteClicked{ID: model.Detail.ID} }>Promote to board</button>
+						} else {
+							<button type="button" class="btn" onclick={ DemoteClicked{ID: model.Detail.ID} }>Move to backlog</button>
+						}
+						<button type="button" class="btn" onclick={ RateLeadClicked{ID: model.Detail.ID} }>Re-rate</button>
+						<button type="button" class="btn danger" onclick={ DeleteLeadClicked{ID: model.Detail.ID} }>Delete</button>
+					</div>
+
+					if model.ConfirmDeleteLeadID == model.Detail.ID {
+						<div class="confirm">
+							<span>Delete this lead permanently?</span>
+							<button type="button" class="btn danger" onclick={ DeleteLeadConfirmed{ID: model.Detail.ID} }>Delete</button>
+							<button type="button" class="btn" onclick={ DeleteLeadCancelled{} }>Cancel</button>
+						</div>
+					}
+
+					if model.Detail.Summary != "" {
+						<div class="section">
+							<h3>Match</h3>
+							<p>{ model.Detail.Summary }</p>
+							if model.Detail.Verdict != "" {
+								<p class="meta">{ model.Detail.Verdict }</p>
+							}
+						</div>
+					}
+					if len(model.Detail.Strengths) > 0 {
+						<div class="section">
+							<h3>Strengths</h3>
+							<ul>
+								for _, item := range model.Detail.Strengths {
+									<li>{ item }</li>
+								}
+							</ul>
+						</div>
+					}
+					if len(model.Detail.Gaps) > 0 {
+						<div class="section">
+							<h3>Gaps</h3>
+							<ul>
+								for _, item := range model.Detail.Gaps {
+									<li>{ item }</li>
+								}
+							</ul>
+						</div>
+					}
+					if len(model.Detail.RedFlags) > 0 {
+						<div class="section">
+							<h3>Red flags</h3>
+							<ul class="red-flags">
+								for _, item := range model.Detail.RedFlags {
+									<li>{ item }</li>
+								}
+							</ul>
+						</div>
+					}
+					if model.Detail.RatingError != "" {
+						<div class="section">
+							<h3>Rating failed</h3>
+							<p class="error-text">{ model.Detail.RatingError }</p>
+						</div>
+					}
+					if model.Detail.RatingMetaLabel != "" {
+						<p class="meta">{ model.Detail.RatingMetaLabel }</p>
+					}
+
+					<div class="section">
+						<h3>Posting</h3>
+						<div class="post-body">{ model.Detail.Body }</div>
+					</div>
+
+					if len(model.Detail.Links) > 0 {
+						<div class="section">
+							<h3>Links</h3>
+							<ul class="links">
+								for _, link := range model.Detail.Links {
+									<li><a href={ link.URL } target="_blank" rel="noreferrer">{ link.Label } ↗</a></li>
+								}
+							</ul>
+						</div>
+					}
+
+					<div class="row-actions">
+						<a class="btn" href={ model.Detail.URL } target="_blank" rel="noreferrer">Open original ↗</a>
+					</div>
+				}
+			</aside>
+		}
+	</div>
+}

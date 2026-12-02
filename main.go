@@ -1,0 +1,202 @@
+//go:generate go run github.com/metruzanca/gothic/cmd/gothic generate .
+
+package main
+
+import (
+	"context"
+	_ "embed"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/metruzanca/get-hired/internal/app"
+	"github.com/metruzanca/get-hired/internal/pluginhost"
+	"github.com/metruzanca/get-hired/internal/rating"
+	"github.com/metruzanca/get-hired/internal/store"
+	"github.com/metruzanca/gothic"
+)
+
+//go:embed style.css
+var styleCSS []byte
+
+//go:embed favicon.svg
+var faviconSVG []byte
+
+type procedures struct {
+	app *app.App
+}
+
+func (p procedures) Snapshot(ctx context.Context) (app.Snapshot, error) {
+	return p.app.Snapshot(ctx)
+}
+
+func (p procedures) SyncAll(ctx context.Context) (app.SyncSummary, error) {
+	return p.app.SyncAll(ctx), nil
+}
+
+func (p procedures) SyncSource(ctx context.Context, id int64) (app.SyncResult, error) {
+	return p.app.SyncSource(ctx, id)
+}
+
+func (p procedures) MoveLead(ctx context.Context, id int64, stage string) error {
+	return p.app.MoveLead(ctx, id, stage)
+}
+
+func (p procedures) SetPriority(ctx context.Context, id int64, priority string) error {
+	return p.app.SetPriority(ctx, id, priority, true)
+}
+
+func (p procedures) GetLead(ctx context.Context, id int64) (app.LeadDetail, error) {
+	return p.app.GetLead(ctx, id)
+}
+
+func (p procedures) RateLead(ctx context.Context, id int64) error {
+	return p.app.RateLead(ctx, id)
+}
+
+func (p procedures) RateAll(ctx context.Context) (int, error) {
+	return p.app.RateAll(ctx)
+}
+
+func (p procedures) RetryFailed(ctx context.Context) (int, error) {
+	return p.app.RetryFailed(ctx)
+}
+
+func (p procedures) DeleteLead(ctx context.Context, id int64) error {
+	return p.app.DeleteLead(ctx, id)
+}
+
+func (p procedures) SaveSettings(
+	ctx context.Context,
+	key string,
+	clearKey bool,
+	model string,
+	threshold string,
+	autoPromote bool,
+	resumeJSON string,
+	preferences string,
+) error {
+	return p.app.SaveSettings(ctx, app.SettingsInput{
+		APIKey:      key,
+		ClearKey:    clearKey,
+		Model:       model,
+		Threshold:   threshold,
+		AutoPromote: autoPromote,
+		ResumeJSON:  resumeJSON,
+		Preferences: preferences,
+	})
+}
+
+func (p procedures) TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error) {
+	return p.app.TestOpenRouter(ctx, app.SettingsInput{APIKey: key, Model: model})
+}
+
+func (p procedures) AddSource(ctx context.Context, plugin string, url string, label string) error {
+	return p.app.AddSource(ctx, app.SourceInput{Plugin: plugin, URL: url, Label: label})
+}
+
+func (p procedures) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
+	return p.app.SetSourceEnabled(ctx, id, enabled)
+}
+
+func (p procedures) DeleteSource(ctx context.Context, id int64) error {
+	return p.app.DeleteSource(ctx, id)
+}
+
+const extraHead = `<script>
+(() => {
+  document.addEventListener("dragover", (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest("[data-drop-stage]")) {
+      event.preventDefault();
+    }
+  });
+  document.addEventListener("dragstart", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const card = target.closest("[data-drag-lead]");
+    if (!card || !event.dataTransfer) return;
+    event.dataTransfer.setData("text/plain", card.getAttribute("data-drag-lead") || "");
+    event.dataTransfer.effectAllowed = "move";
+  });
+  setInterval(() => {
+    if (!document.querySelector("[data-auto-refresh]")) return;
+    const trigger = document.querySelector("[data-refresh-trigger]");
+    if (trigger) trigger.click();
+  }, 4000);
+})();
+</script>`
+
+func main() {
+	st, err := store.Open(env("GH_DB", "./data/get-hired.db"))
+	if err != nil {
+		log.Fatalf("open database: %v", err)
+	}
+	defer st.Close()
+
+	httpClient := &http.Client{Timeout: 30 * time.Second}
+	cool := pluginhost.NewCooldown()
+	registry := pluginhost.Load(env("GH_PLUGINS_DIR", "./plugins"), httpClient, cool)
+	defer registry.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var application *app.App
+	worker := rating.New(st, func(ctx context.Context) (store.Settings, error) {
+		return application.CurrentSettings(ctx)
+	}, envInt("GH_RATING_CONCURRENCY", 3))
+	application = app.New(st, registry, worker, os.Getenv("OPENROUTER_API_KEY"))
+	worker.Start(ctx)
+	defer worker.Stop()
+
+	if err := application.EnsureSeedSource(ctx); err != nil {
+		log.Printf("seed HN source: %v", err)
+	}
+
+	addr := env("GH_ADDR", "0.0.0.0:8080")
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		addr = "0.0.0.0:" + port
+	}
+
+	s := gothic.NewServer(gothic.WithAddr(addr))
+	RegisterProcedures(s, procedures{app: application})
+	s.Asset("/style.css", styleCSS)
+	s.Asset("/favicon.svg", faviconSVG)
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(application, r.URL.Path)
+	}), gothic.WithDocument(gothic.Document{
+		Title:       "get hired",
+		SiteName:    "get hired",
+		Description: "A pluggable personal job board with AI match ratings.",
+		Icons:       []gothic.Icon{{Href: "/favicon.svg", Type: "image/svg+xml"}},
+		Styles:      []string{"/style.css"},
+		ExtraHead:   extraHead,
+	}))
+
+	if err := s.Run(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func env(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return fallback
+	}
+	return n
+}

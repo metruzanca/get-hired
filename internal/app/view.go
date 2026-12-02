@@ -1,0 +1,694 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/metruzanca/get-hired/internal/domain"
+	"github.com/metruzanca/get-hired/internal/resume"
+	"github.com/metruzanca/get-hired/internal/store"
+)
+
+// Snapshot is everything the app needs to render one page.
+type Snapshot struct {
+	Board         []Column
+	Backlog       []LeadCard
+	Stats         StatsView
+	Sources       []SourceRow
+	Plugins       []PluginRow
+	LoadedPlugins []PluginRow
+	Settings      SettingsView
+	PluginDir     string
+	PluginDirErr  string
+}
+
+type Column struct {
+	ID    string
+	Label string
+	Count int
+	Leads []LeadCard
+}
+
+type LeadCard struct {
+	Key            string
+	ID             int64
+	Title          string
+	Company        string
+	Role           string
+	Location       string
+	Workplace      string
+	WorkplaceLabel string
+	Salary         string
+	Source         string
+	Author         string
+	PostedLabel    string
+	Score          int
+	HasScore       bool
+	ScoreClass     string
+	Verdict        string
+	RatingStatus   string
+	RatingLabel    string
+	Stage          string
+	StageLabel     string
+	Priority       string
+	Tech           []string
+	HasTech        bool
+	SearchText     string
+	IsJobPosting   bool
+	NotAJob        bool
+	HasError       bool
+	ErrorText      string
+	MetaLabel      string
+	URL            string
+	PrevStage      string
+	NextStage      string
+	CanPrev        bool
+	CanNext        bool
+}
+
+type StatsView struct {
+	Total         int
+	Active        int
+	Backlog       int
+	Pending       int
+	Running       int
+	Failed        int
+	Rated         int
+	CostLabel     string
+	TokensLabel   string
+	ProgressLabel string
+	HasProgress   bool
+	AutoRefresh   bool
+	ActiveLabel   string
+	SummaryLabel  string
+	BacklogLabel  string
+	UsageLabel    string
+}
+
+type SourceRow struct {
+	Key             string
+	ID              int64
+	Plugin          string
+	URL             string
+	Label           string
+	Enabled         bool
+	LastSyncedLabel string
+	LastTitle       string
+	LastError       string
+	HasError        bool
+	LeadCount       int
+	PluginLoaded    bool
+	SyncLabel       string
+	DeleteLabel     string
+}
+
+type PluginRow struct {
+	Name        string
+	Version     string
+	Summary     string
+	SourceHint  string
+	SourceLabel string
+	Path        string
+	Loaded      bool
+	LoadError   string
+}
+
+type SettingsView struct {
+	Model              string
+	Threshold          int
+	ThresholdText      string
+	AutoPromote        bool
+	Preferences        string
+	ResumeJSON         string
+	KeySet             bool
+	KeyFromEnv         bool
+	HasResume          bool
+	ResumeName         string
+	ResumeLabel        string
+	ResumeWork         int
+	ResumeSkills       int
+	RatingLastError    string
+	Ready              bool
+	Missing            []string
+	MissingLabel       string
+	MissingSentence    string
+	ResumeSummaryLabel string
+	RatingSummaryLabel string
+	UsageLabel         string
+}
+
+type DetailLink struct {
+	URL   string
+	Label string
+}
+
+type LeadDetail struct {
+	ID              int64
+	Title           string
+	DisplayTitle    string
+	Company         string
+	Role            string
+	Location        string
+	Workplace       string
+	WorkplaceLabel  string
+	Salary          string
+	Body            string
+	Author          string
+	URL             string
+	Links           []DetailLink
+	Source          string
+	SourceLabel     string
+	PostedLabel     string
+	Stage           string
+	StageLabel      string
+	Priority        string
+	PriorityLocked  bool
+	Score           int
+	HasScore        bool
+	ScoreClass      string
+	Verdict         string
+	Summary         string
+	Strengths       []string
+	Gaps            []string
+	RedFlags        []string
+	Tech            []string
+	Seniority       string
+	Visa            string
+	RatingStatus    string
+	RatingLabel     string
+	RatingError     string
+	RatingModel     string
+	RatedAtLabel    string
+	Tokens          int
+	CostLabel       string
+	UsageLabel      string
+	MetaLabel       string
+	RatingMetaLabel string
+	VisaLabel       string
+	IsJobPosting    bool
+}
+
+// SettingsInput is the settings form payload.
+type SettingsInput struct {
+	APIKey      string
+	ClearKey    bool
+	Model       string
+	Threshold   string
+	AutoPromote bool
+	ResumeJSON  string
+	Preferences string
+}
+
+// SourceInput is the add-source form payload.
+type SourceInput struct {
+	Plugin string
+	URL    string
+	Label  string
+}
+
+// SyncResult describes one source sync.
+type SyncResult struct {
+	SourceID    int64
+	SourceLabel string
+	SourceTitle string
+	Fetched     int
+	New         int
+	Updated     int
+	Message     string
+}
+
+// SyncSummary describes a sync of every enabled source.
+type SyncSummary struct {
+	Results []SyncResult
+	Errors  []string
+	Fetched int
+	New     int
+	Updated int
+	Message string
+}
+
+// KeyTest is the OpenRouter key check result.
+type KeyTest struct {
+	OK           bool
+	Label        string
+	Usage        string
+	Limit        string
+	FreeTier     bool
+	Message      string
+	SummaryLabel string
+}
+
+func buildSnapshot(
+	board []domain.Lead,
+	backlog []domain.Lead,
+	stats domain.Stats,
+	sources []domain.Source,
+	plugins []PluginRow,
+	pluginDir string,
+	pluginDirErr string,
+	cfg store.Settings,
+	keyFromEnv bool,
+) Snapshot {
+	s := Snapshot{
+		Board:         buildColumns(board),
+		Backlog:       buildCards(backlog),
+		Stats:         buildStats(stats),
+		Sources:       buildSources(sources, plugins),
+		Plugins:       plugins,
+		LoadedPlugins: loadedPlugins(plugins),
+		PluginDir:     pluginDir,
+		PluginDirErr:  pluginDirErr,
+	}
+	s.Settings = buildSettings(cfg, keyFromEnv)
+	s.Settings.RatingSummaryLabel = fmt.Sprintf("%d rated · %d queued · %d running · %d failed",
+		stats.DoneRatings, stats.PendingRatings, stats.RunningRatings, stats.FailedRatings)
+	s.Settings.UsageLabel = s.Stats.UsageLabel
+	s.Stats.AutoRefresh = s.Stats.AutoRefresh && s.Settings.Ready
+	return s
+}
+
+func buildColumns(leads []domain.Lead) []Column {
+	cols := make([]Column, 0, len(domain.Stages))
+	byStage := map[string][]LeadCard{}
+	for _, lead := range leads {
+		byStage[lead.Stage] = append(byStage[lead.Stage], buildCard(lead))
+	}
+	for _, stage := range domain.Stages {
+		cards := byStage[stage.ID]
+		if cards == nil {
+			cards = []LeadCard{}
+		}
+		cols = append(cols, Column{
+			ID:    stage.ID,
+			Label: stage.Label,
+			Count: len(cards),
+			Leads: cards,
+		})
+	}
+	return cols
+}
+
+func buildCards(leads []domain.Lead) []LeadCard {
+	out := make([]LeadCard, 0, len(leads))
+	for _, lead := range leads {
+		out = append(out, buildCard(lead))
+	}
+	return out
+}
+
+func buildCard(lead domain.Lead) LeadCard {
+	prev, canPrev := domain.PrevStage(lead.Stage)
+	next, canNext := domain.NextStage(lead.Stage)
+	card := LeadCard{
+		Key:            fmt.Sprintf("%d-%d-%d-%s-%s", lead.ID, lead.UpdatedAt.UnixNano(), scoreValue(lead.Score), lead.Stage, lead.Priority),
+		ID:             lead.ID,
+		Title:          lead.Title,
+		Company:        lead.Company,
+		Role:           lead.Role,
+		Location:       lead.Location,
+		Workplace:      lead.Workplace,
+		WorkplaceLabel: workplaceLabel(lead.Workplace),
+		Salary:         lead.Salary,
+		Source:         shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
+		Author:         lead.Author,
+		PostedLabel:    ageLabel(lead.PostedAt),
+		RatingStatus:   lead.RatingStatus,
+		RatingLabel:    ratingLabel(lead),
+		Stage:          lead.Stage,
+		StageLabel:     domain.StageLabel(lead.Stage),
+		Priority:       lead.Priority,
+		Tech:           lead.TechStack,
+		HasTech:        len(lead.TechStack) > 0,
+		IsJobPosting:   lead.IsJobPosting != nil && *lead.IsJobPosting,
+		NotAJob:        lead.IsJobPosting != nil && !*lead.IsJobPosting,
+		HasError:       lead.RatingError != "",
+		ErrorText:      lead.RatingError,
+		MetaLabel:      strings.Join(nonEmpty(ratingLabel(lead), ageLabel(lead.PostedAt), firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), lead.Author), " · "),
+		URL:            lead.URL,
+		PrevStage:      prev,
+		NextStage:      next,
+		CanPrev:        canPrev,
+		CanNext:        canNext,
+	}
+	if lead.Score != nil {
+		card.Score = *lead.Score
+		card.HasScore = true
+		card.ScoreClass = scoreClass(*lead.Score)
+	}
+	card.SearchText = strings.ToLower(strings.Join(nonEmpty(
+		lead.Company, lead.Role, lead.Title, lead.Location, lead.Workplace,
+		lead.Salary, lead.Author, strings.Join(lead.TechStack, " "),
+		lead.SourceLabel, lead.SourcePlugin,
+	), " "))
+	return card
+}
+
+func buildStats(stats domain.Stats) StatsView {
+	v := StatsView{
+		Total:   stats.Total,
+		Active:  stats.Active,
+		Backlog: stats.Backlog,
+		Pending: stats.PendingRatings,
+		Running: stats.RunningRatings,
+		Failed:  stats.FailedRatings,
+		Rated:   stats.DoneRatings,
+	}
+	inFlight := stats.PendingRatings + stats.RunningRatings
+	v.AutoRefresh = inFlight > 0
+	if inFlight > 0 {
+		v.HasProgress = true
+		v.ProgressLabel = fmt.Sprintf("Rating %d of %d", stats.DoneRatings, stats.Total)
+	}
+	if stats.CostUSD > 0 {
+		v.CostLabel = fmt.Sprintf("$%.2f", stats.CostUSD)
+	}
+	tokens := stats.PromptTokens + stats.CompletionTokens
+	if tokens > 0 {
+		v.TokensLabel = humanTokens(tokens)
+	}
+	v.ActiveLabel = fmt.Sprintf("%d active", stats.Active)
+	v.SummaryLabel = fmt.Sprintf("%d total · %d on the board · %d in the backlog", stats.Total, stats.Active, stats.Backlog)
+	v.BacklogLabel = leadsLabel(stats.Backlog)
+	switch {
+	case v.CostLabel != "" && v.TokensLabel != "":
+		v.UsageLabel = v.CostLabel + " · " + v.TokensLabel
+	case v.CostLabel != "":
+		v.UsageLabel = v.CostLabel
+	default:
+		v.UsageLabel = v.TokensLabel
+	}
+	return v
+}
+
+func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
+	loaded := map[string]bool{}
+	for _, p := range plugins {
+		if p.Loaded {
+			loaded[p.Name] = true
+		}
+	}
+	out := make([]SourceRow, 0, len(sources))
+	for _, src := range sources {
+		out = append(out, SourceRow{
+			Key:             fmt.Sprintf("%d-%d-%s-%t", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled),
+			ID:              src.ID,
+			Plugin:          src.Plugin,
+			URL:             src.URL,
+			Label:           firstNonEmpty(src.Label, src.Plugin),
+			Enabled:         src.Enabled,
+			LastSyncedLabel: syncedLabel(src.LastSyncedAt),
+			LastTitle:       src.LastTitle,
+			LastError:       src.LastError,
+			HasError:        src.LastError != "",
+			LeadCount:       src.LeadCount,
+			PluginLoaded:    loaded[src.Plugin],
+			SyncLabel:       fmt.Sprintf("%s · last sync %s", leadsLabel(src.LeadCount), syncedLabel(src.LastSyncedAt)),
+			DeleteLabel:     fmt.Sprintf("Delete this source and its %s?", leadsLabel(src.LeadCount)),
+		})
+	}
+	return out
+}
+
+func loadedPlugins(plugins []PluginRow) []PluginRow {
+	out := make([]PluginRow, 0, len(plugins))
+	for _, p := range plugins {
+		if p.Loaded {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func buildSettings(cfg store.Settings, keyFromEnv bool) SettingsView {
+	v := SettingsView{
+		Model:           cfg.OpenRouterModel,
+		Threshold:       cfg.Threshold,
+		ThresholdText:   fmt.Sprintf("%d", cfg.Threshold),
+		AutoPromote:     cfg.AutoPromote,
+		Preferences:     cfg.Preferences,
+		ResumeJSON:      cfg.ResumeJSON,
+		KeySet:          strings.TrimSpace(cfg.OpenRouterKey) != "",
+		KeyFromEnv:      keyFromEnv,
+		RatingLastError: cfg.RatingLastError,
+	}
+	summary, err := resume.Parse(cfg.ResumeJSON)
+	if err == nil {
+		v.HasResume = true
+		v.ResumeName = summary.Name
+		v.ResumeLabel = summary.Label
+		v.ResumeWork = summary.WorkCount
+		v.ResumeSkills = summary.SkillCount
+	}
+	if !v.KeySet {
+		v.Missing = append(v.Missing, "OpenRouter API key")
+	}
+	if !v.HasResume {
+		v.Missing = append(v.Missing, "master resume")
+	}
+	v.Ready = len(v.Missing) == 0
+	if len(v.Missing) > 0 {
+		v.MissingLabel = strings.Join(v.Missing, " and ")
+		v.MissingSentence = "Ratings are paused. Add " + v.MissingLabel + "."
+	}
+	v.ResumeSummaryLabel = fmt.Sprintf("Loaded %s · %s · %s · %s",
+		firstNonEmpty(v.ResumeName, "a resume"), firstNonEmpty(v.ResumeLabel, "no headline"),
+		rolesLabel(v.ResumeWork), skillGroupsLabel(v.ResumeSkills))
+	return v
+}
+
+func buildDetail(lead domain.Lead) LeadDetail {
+	prev := buildCard(lead)
+	d := LeadDetail{
+		ID:             lead.ID,
+		Title:          lead.Title,
+		DisplayTitle:   firstNonEmpty(lead.Role, lead.Title),
+		Company:        lead.Company,
+		Role:           lead.Role,
+		Location:       lead.Location,
+		Workplace:      lead.Workplace,
+		WorkplaceLabel: workplaceLabel(lead.Workplace),
+		Salary:         lead.Salary,
+		Body:           lead.Body,
+		Author:         lead.Author,
+		URL:            lead.URL,
+		Source:         lead.SourcePlugin,
+		SourceLabel:    firstNonEmpty(lead.SourceLabel, lead.SourcePlugin),
+		PostedLabel:    ageLabel(lead.PostedAt),
+		Stage:          lead.Stage,
+		StageLabel:     domain.StageLabel(lead.Stage),
+		Priority:       lead.Priority,
+		PriorityLocked: lead.PriorityLocked,
+		Score:          prev.Score,
+		HasScore:       prev.HasScore,
+		ScoreClass:     prev.ScoreClass,
+		Verdict:        verdictLabel(lead),
+		RatingStatus:   lead.RatingStatus,
+		RatingLabel:    prev.RatingLabel,
+		RatingError:    lead.RatingError,
+		RatingModel:    lead.RatingModel,
+		RatedAtLabel:   syncedLabel(lead.RatedAt),
+		Tokens:         lead.PromptTokens + lead.CompletionTokens,
+		MetaLabel:      strings.Join(nonEmpty(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), ageLabel(lead.PostedAt), prev.RatingLabel), " · "),
+		IsJobPosting:   lead.IsJobPosting != nil && *lead.IsJobPosting,
+	}
+	if lead.CostUSD > 0 {
+		d.CostLabel = fmt.Sprintf("$%.4f", lead.CostUSD)
+	}
+	if d.Tokens > 0 {
+		d.UsageLabel = humanTokens(d.Tokens)
+		if d.CostLabel != "" {
+			d.UsageLabel += " · " + d.CostLabel
+		}
+	}
+	if d.RatingModel != "" {
+		d.RatingMetaLabel = fmt.Sprintf("Rated with %s · %s", d.RatingModel, d.RatedAtLabel)
+		if d.UsageLabel != "" {
+			d.RatingMetaLabel += " · " + d.UsageLabel
+		}
+	}
+
+	var rating domain.Rating
+	if lead.RatingJSON != "" && json.Unmarshal([]byte(lead.RatingJSON), &rating) == nil {
+		d.Summary = rating.Summary
+		d.Strengths = rating.Strengths
+		d.Gaps = rating.Gaps
+		d.RedFlags = rating.RedFlags
+		d.Tech = rating.Extracted.TechStack
+		d.Seniority = rating.Extracted.Seniority
+		d.Visa = rating.Extracted.Visa
+	} else {
+		d.Tech = lead.TechStack
+	}
+	switch strings.ToLower(strings.TrimSpace(d.Visa)) {
+	case "", "not mentioned", "unknown", "none", "n/a", "not specified":
+	default:
+		d.VisaLabel = "Visa: " + d.Visa
+	}
+	for _, raw := range lead.Links {
+		d.Links = append(d.Links, DetailLink{URL: raw, Label: linkLabel(raw)})
+	}
+	return d
+}
+
+func verdictLabel(lead domain.Lead) string {
+	if lead.RatingJSON == "" {
+		return ""
+	}
+	var rating domain.Rating
+	if json.Unmarshal([]byte(lead.RatingJSON), &rating) != nil {
+		return ""
+	}
+	return rating.Verdict
+}
+
+func ratingLabel(lead domain.Lead) string {
+	switch lead.RatingStatus {
+	case domain.RatingPending:
+		return "Queued"
+	case domain.RatingRunning:
+		return "Rating"
+	case domain.RatingError:
+		return "Failed"
+	case domain.RatingDone:
+		if lead.IsJobPosting != nil && !*lead.IsJobPosting {
+			return "Not a job"
+		}
+		return "Rated"
+	default:
+		return ""
+	}
+}
+
+func scoreClass(score int) string {
+	switch {
+	case score >= 80:
+		return "score-strong"
+	case score >= 65:
+		return "score-good"
+	case score >= 45:
+		return "score-possible"
+	default:
+		return "score-weak"
+	}
+}
+
+func workplaceLabel(w string) string {
+	switch w {
+	case "remote":
+		return "Remote"
+	case "hybrid":
+		return "Hybrid"
+	case "onsite":
+		return "Onsite"
+	default:
+		return ""
+	}
+}
+
+func ageLabel(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	d := time.Since(t)
+	switch {
+	case d < 0:
+		return t.Format("Jan 2")
+	case d < 24*time.Hour:
+		hours := int(d.Hours())
+		if hours < 1 {
+			return "just now"
+		}
+		return fmt.Sprintf("%dh ago", hours)
+	case d < 14*24*time.Hour:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	default:
+		return t.Format("Jan 2")
+	}
+}
+
+func syncedLabel(t time.Time) string {
+	if t.IsZero() {
+		return "never"
+	}
+	return ageLabel(t)
+}
+
+func humanTokens(n int) string {
+	if n >= 1_000_000 {
+		return fmt.Sprintf("%.1fM tokens", float64(n)/1_000_000)
+	}
+	if n >= 1000 {
+		return fmt.Sprintf("%.1fk tokens", float64(n)/1000)
+	}
+	return fmt.Sprintf("%d tokens", n)
+}
+
+func linkLabel(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	label := u.Hostname() + u.Path
+	if len(label) > 70 {
+		label = label[:70] + "..."
+	}
+	return label
+}
+
+func nonEmpty(values ...string) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			out = append(out, strings.TrimSpace(v))
+		}
+	}
+	return out
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func leadsLabel(n int) string {
+	if n == 1 {
+		return "1 lead"
+	}
+	return fmt.Sprintf("%d leads", n)
+}
+
+func rolesLabel(n int) string {
+	if n == 1 {
+		return "1 role"
+	}
+	return fmt.Sprintf("%d roles", n)
+}
+
+func skillGroupsLabel(n int) string {
+	if n == 1 {
+		return "1 skill group"
+	}
+	return fmt.Sprintf("%d skill groups", n)
+}
+
+func scoreValue(score *int) int {
+	if score == nil {
+		return -1
+	}
+	return *score
+}
+
+func shortSource(label string) string {
+	label = strings.TrimSpace(label)
+	if i := strings.Index(label, ":"); i > 0 {
+		return strings.TrimSpace(label[:i])
+	}
+	return label
+}

@@ -1,0 +1,132 @@
+package main
+
+view ScoreBadge(props ScoreBadgeProps) {
+	<span class="score { props.Class }">
+		if props.Has {
+			<span>{ props.Score }</span>
+		} else {
+			<span>?</span>
+		}
+	</span>
+}
+
+view LeadCardView(props LeadCardProps) {
+	<article class="card" draggable="true" data-drag-lead={ props.Lead.ID } ondragstart={ LeadDragged{ID: props.Lead.ID} } ondragend={ LeadDragEnded{} }>
+		<div class="card-top">
+			<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+			<span class="source">{ props.Lead.Source }</span>
+		</div>
+		if props.Lead.Company != "" {
+			<p class="company">{ props.Lead.Company }</p>
+		}
+		<button type="button" class="card-title" onclick={ CardClicked{ID: props.Lead.ID} }>
+			if props.Lead.Role != "" {
+				{ props.Lead.Role }
+			} else {
+				{ props.Lead.Title }
+			}
+		</button>
+		if props.Lead.Location != "" || props.Lead.WorkplaceLabel != "" || props.Lead.Salary != "" {
+			<div class="chips">
+				if props.Lead.WorkplaceLabel != "" {
+					<span class="chip">{ props.Lead.WorkplaceLabel }</span>
+				}
+				if props.Lead.Location != "" {
+					<span class="chip">{ props.Lead.Location }</span>
+				}
+				if props.Lead.Salary != "" {
+					<span class="chip">{ props.Lead.Salary }</span>
+				}
+			</div>
+		}
+		if props.Lead.HasTech {
+			<div class="tech">
+				for _, tag := range props.Lead.Tech {
+					<span class="tech-tag">{ tag }</span>
+				}
+			</div>
+		}
+		if props.Lead.NotAJob {
+			<p class="card-note">Not a job posting</p>
+		}
+		if props.Lead.HasError {
+			<p class="card-error">{ props.Lead.ErrorText }</p>
+		}
+		<div class="card-foot">
+			<div class="card-meta">
+				<span class="meta">{ props.Lead.PostedLabel }</span>
+				if props.Lead.RatingLabel != "" {
+					<span class="meta">{ props.Lead.RatingLabel }</span>
+				}
+			</div>
+			<div class="card-actions">
+				if props.Lead.CanPrev {
+					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Lead.ID, Stage: props.Lead.PrevStage} }>‹</button>
+				}
+				if props.Lead.CanNext {
+					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Lead.ID, Stage: props.Lead.NextStage} }>›</button>
+				}
+				if props.Lead.Priority == "backlog" {
+					<button type="button" class="text-btn" onclick={ PromoteClicked{ID: props.Lead.ID} }>Promote</button>
+				} else {
+					<button type="button" class="text-btn" onclick={ DemoteClicked{ID: props.Lead.ID} }>Backlog</button>
+				}
+			</div>
+		</div>
+	</article>
+}
+
+view BoardColumn(props BoardColumnProps) {
+	<section class="column" data-drop-stage={ props.Column.ID } ondrop={ LeadDropped{Stage: props.Column.ID} }>
+		<header class="column-head">
+			<span>{ props.Column.Label }</span>
+			<span class="count">{ props.Column.Count }</span>
+		</header>
+		if props.Column.Count == 0 {
+			<p class="column-empty">Drop a lead here.</p>
+		}
+		for _, lead := range props.Column.Leads {
+			<LeadCardView key={ lead.Key } lead={ lead } />
+		}
+	</section>
+}
+
+view BacklogRow(props BacklogRowProps) {
+	<article class="backlog-row">
+		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+		<div class="backlog-main">
+			<button type="button" class="backlog-title" onclick={ CardClicked{ID: props.Lead.ID} }>
+				if props.Lead.Company != "" {
+					<span class="company">{ props.Lead.Company }</span>
+				}
+				if props.Lead.Role != "" {
+					<span class="role">{ props.Lead.Role }</span>
+				} else {
+					<span class="role">{ props.Lead.Title }</span>
+				}
+			</button>
+			<div class="chips">
+				if props.Lead.WorkplaceLabel != "" {
+					<span class="chip">{ props.Lead.WorkplaceLabel }</span>
+				}
+				if props.Lead.Location != "" {
+					<span class="chip">{ props.Lead.Location }</span>
+				}
+				if props.Lead.Salary != "" {
+					<span class="chip">{ props.Lead.Salary }</span>
+				}
+				if props.Lead.NotAJob {
+					<span class="chip chip-warn">Not a job</span>
+				}
+			</div>
+			<p class="meta">{ props.Lead.MetaLabel }</p>
+			if props.Lead.HasError {
+				<p class="card-error">{ props.Lead.ErrorText }</p>
+			}
+		</div>
+		<div class="backlog-actions">
+			<button type="button" class="btn" onclick={ PromoteClicked{ID: props.Lead.ID} }>Promote</button>
+			<button type="button" class="btn" onclick={ CardClicked{ID: props.Lead.ID} }>Open</button>
+		</div>
+	</article>
+}

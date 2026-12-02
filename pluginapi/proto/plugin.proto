@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package gethired.plugin.v1;
+
+option go_package = "github.com/metruzanca/get-hired/pluginapi/gen;pluginpb";
+
+// Host is served by the get-hired process and called by a plugin. Every
+// outbound request goes through the host so it can apply its user agent,
+// timeout, response size cap, and per-host rate limiting.
+service Host {
+  rpc Do(HTTPRequest) returns (HTTPResponse);
+  rpc Log(LogRequest) returns (LogResponse);
+}
+
+// Leads is served by a plugin and called by get-hired. A plugin turns one
+// source URL into a batch of leads.
+service Leads {
+  rpc Meta(MetaRequest) returns (MetaResponse);
+  rpc Fetch(FetchRequest) returns (FetchResponse);
+}
+
+message MetaRequest {}
+
+message MetaResponse {
+  // Name identifies the plugin and is stored on a source row.
+  string name = 1;
+  // ApiVersion must equal the host's pluginapi.APIVersion.
+  string api_version = 2;
+  // One line shown on the plugin's card and in the source picker.
+  string summary = 3;
+  // Example source URL shown as the add-source placeholder.
+  string source_hint = 4;
+  // Human label for the kind of source this plugin accepts.
+  string source_label = 5;
+}
+
+message FetchRequest {
+  // SourceUrl is the URL the user configured for the source.
+  string source_url = 1;
+  // PageUrl is the next page returned by a previous Fetch. Empty on the first
+  // call.
+  string page_url = 2;
+  // HostServer is the broker id of the Host service.
+  uint32 host_server = 3;
+}
+
+message FetchResponse {
+  PluginError error = 1;
+  repeated Lead leads = 2;
+  // SourceTitle is the human title of the thing that was fetched, for example
+  // the Hacker News thread title.
+  string source_title = 3;
+  // NextPageUrl asks the host for another page when non-empty.
+  string next_page_url = 4;
+}
+
+message Lead {
+  // ExternalId is the plugin's durable identity for the lead within a source.
+  string external_id = 1;
+  string url = 2;
+  // Title is the lead's display heading, usually the first line of the post.
+  string title = 3;
+  // Body is the full post as plain text.
+  string body = 4;
+  string author = 5;
+  // PostedAtUnix is seconds since the Unix epoch. Zero means unknown.
+  int64 posted_at_unix = 6;
+  // Links are external URLs found in the post.
+  repeated string links = 7;
+}
+
+message PluginError {
+  string message = 1;
+  bool rate_limited = 2;
+  int64 retry_after_ms = 3;
+  int32 status_code = 4;
+}
+
+message HTTPRequest {
+  string method = 1;
+  string url = 2;
+  map<string, string> headers = 3;
+  bytes body = 4;
+  // NoRedirect asks the host to return a 3xx response instead of following it.
+  bool no_redirect = 5;
+}
+
+message HTTPResponse {
+  int32 status = 1;
+  map<string, string> headers = 2;
+  bytes body = 3;
+  bool rate_limited = 4;
+  int64 retry_after_ms = 5;
+}
+
+message LogRequest {
+  string message = 1;
+}
+
+message LogResponse {}

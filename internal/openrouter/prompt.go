@@ -1,0 +1,210 @@
+package openrouter
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/metruzanca/get-hired/internal/domain"
+)
+
+const maxBodyChars = 16000
+
+func buildPrompt(in RateInput) (string, string) {
+	system := `You are an expert technical recruiter. Compare one candidate's resume with one job posting and return a strict JSON assessment.
+
+Rules:
+- Use only evidence from the resume and the posting. Do not invent experience.
+- Treat the posting as a real job when it describes a role and enough detail to apply or pursue it.
+- Recruiter spam, pure discussion, and posts that only ask questions are not job postings.
+- Calibrate the score: 0-20 is not a job or unrelated, 21-40 is poor, 41-60 is a stretch, 61-80 is a good match, 81-100 is an excellent match.
+- Weigh role and seniority fit, required skills, location, remote or onsite constraints, work authorization, compensation against the preferences, domain experience, and red flags.
+- Keep the summary under 240 characters. Use at most 4 strengths, 4 gaps, and 3 red flags.
+- Return JSON only, with no prose and no code fences.`
+
+	var b strings.Builder
+	b.WriteString("CANDIDATE RESUME (JSON Resume format):\n")
+	b.WriteString(strings.TrimSpace(in.ResumeJSON))
+	b.WriteString("\n\nCANDIDATE PREFERENCES:\n")
+	if strings.TrimSpace(in.Preferences) == "" {
+		b.WriteString("None provided. Judge fit from the resume and the posting.\n")
+	} else {
+		b.WriteString(strings.TrimSpace(in.Preferences))
+		b.WriteString("\n")
+	}
+	b.WriteString("\nJOB POSTING:\n")
+	fmt.Fprintf(&b, "Source: %s\n", in.Lead.SourcePlugin)
+	if !in.Lead.PostedAt.IsZero() {
+		fmt.Fprintf(&b, "Posted: %s\n", in.Lead.PostedAt.Format("2006-01-02"))
+	}
+	fmt.Fprintf(&b, "Title: %s\n", in.Lead.Title)
+	if in.Lead.Company != "" || in.Lead.Role != "" {
+		fmt.Fprintf(&b, "Posting header: %s | %s\n", in.Lead.Company, in.Lead.Role)
+	}
+	b.WriteString("Body:\n")
+	body := in.Lead.Body
+	if len(body) > maxBodyChars {
+		body = body[:maxBodyChars] + "\n[body truncated]"
+	}
+	b.WriteString(body)
+	b.WriteString("\n")
+	return system, b.String()
+}
+
+func ratingSchema() map[string]any {
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required": []string{
+			"is_job_posting", "score", "verdict", "summary", "extracted",
+			"strengths", "gaps", "red_flags",
+		},
+		"properties": map[string]any{
+			"is_job_posting": map[string]any{"type": "boolean"},
+			"score":          map[string]any{"type": "integer", "minimum": 0, "maximum": 100},
+			"verdict": map[string]any{
+				"type": "string",
+				"enum": []string{"strong_match", "good_match", "possible", "weak", "not_a_job"},
+			},
+			"summary": map[string]any{"type": "string"},
+			"extracted": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required": []string{
+					"company", "role", "location", "workplace", "salary",
+					"seniority", "tech_stack", "visa",
+				},
+				"properties": map[string]any{
+					"company":   map[string]any{"type": "string"},
+					"role":      map[string]any{"type": "string"},
+					"location":  map[string]any{"type": "string"},
+					"workplace": map[string]any{"type": "string", "enum": []string{"remote", "hybrid", "onsite", "unknown"}},
+					"salary":    map[string]any{"type": "string"},
+					"seniority": map[string]any{"type": "string"},
+					"tech_stack": map[string]any{
+						"type":  "array",
+						"items": map[string]any{"type": "string"},
+					},
+					"visa": map[string]any{"type": "string"},
+				},
+			},
+			"strengths": map[string]any{
+				"type":  "array",
+				"items": map[string]any{"type": "string"},
+			},
+			"gaps": map[string]any{
+				"type":  "array",
+				"items": map[string]any{"type": "string"},
+			},
+			"red_flags": map[string]any{
+				"type":  "array",
+				"items": map[string]any{"type": "string"},
+			},
+		},
+	}
+}
+
+func parseRating(raw string) (domain.Rating, error) {
+	text := strings.TrimSpace(raw)
+	text = strings.TrimPrefix(text, "```json")
+	text = strings.TrimPrefix(text, "```")
+	text = strings.TrimSuffix(text, "```")
+	start := strings.Index(text, "{")
+	end := strings.LastIndex(text, "}")
+	if start < 0 || end <= start {
+		return domain.Rating{}, fmt.Errorf("model response did not contain a JSON object")
+	}
+	text = text[start : end+1]
+
+	var rating domain.Rating
+	if err := json.Unmarshal([]byte(text), &rating); err != nil {
+		return domain.Rating{}, fmt.Errorf("model response is not valid JSON: %w", err)
+	}
+	if rating.Score < 0 {
+		rating.Score = 0
+	}
+	if rating.Score > 100 {
+		rating.Score = 100
+	}
+	if !rating.IsJobPosting && rating.Score > 20 {
+		rating.Score = 20
+	}
+	if !validVerdict(rating.Verdict) {
+		rating.Verdict = deriveVerdict(rating)
+	}
+	if !rating.IsJobPosting {
+		rating.Verdict = "not_a_job"
+	}
+	rating.Summary = strings.TrimSpace(rating.Summary)
+	if rating.Summary == "" {
+		rating.Summary = fmt.Sprintf("Scored %d out of 100.", rating.Score)
+	}
+	rating.Extracted.Company = strings.TrimSpace(rating.Extracted.Company)
+	rating.Extracted.Role = strings.TrimSpace(rating.Extracted.Role)
+	rating.Extracted.Location = strings.TrimSpace(rating.Extracted.Location)
+	rating.Extracted.Salary = strings.TrimSpace(rating.Extracted.Salary)
+	rating.Extracted.Seniority = strings.TrimSpace(rating.Extracted.Seniority)
+	rating.Extracted.Visa = strings.TrimSpace(rating.Extracted.Visa)
+	rating.Extracted.Workplace = normalizeWorkplace(rating.Extracted.Workplace)
+	rating.Extracted.TechStack = cleanList(rating.Extracted.TechStack, 12)
+	rating.Strengths = cleanList(rating.Strengths, 4)
+	rating.Gaps = cleanList(rating.Gaps, 4)
+	rating.RedFlags = cleanList(rating.RedFlags, 3)
+	return rating, nil
+}
+
+func validVerdict(v string) bool {
+	switch v {
+	case "strong_match", "good_match", "possible", "weak", "not_a_job":
+		return true
+	}
+	return false
+}
+
+func deriveVerdict(r domain.Rating) string {
+	switch {
+	case !r.IsJobPosting:
+		return "not_a_job"
+	case r.Score >= 80:
+		return "strong_match"
+	case r.Score >= 65:
+		return "good_match"
+	case r.Score >= 45:
+		return "possible"
+	default:
+		return "weak"
+	}
+}
+
+func normalizeWorkplace(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "remote":
+		return "remote"
+	case "hybrid":
+		return "hybrid"
+	case "onsite", "on-site", "office":
+		return "onsite"
+	default:
+		return "unknown"
+	}
+}
+
+func cleanList(values []string, limit int) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		v = strings.TrimSpace(v)
+		if v == "" || seen[strings.ToLower(v)] {
+			continue
+		}
+		seen[strings.ToLower(v)] = true
+		out = append(out, v)
+		if len(out) >= limit {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}

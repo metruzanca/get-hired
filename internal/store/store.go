@@ -1,0 +1,375 @@
+// Package store owns the SQLite schema and all persistence.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+// Store is the application database.
+type Store struct {
+	db *sql.DB
+}
+
+// Settings is the typed view of the settings table.
+type Settings struct {
+	OpenRouterKey     string
+	OpenRouterModel   string
+	Threshold         int
+	AutoPromote       bool
+	ResumeJSON        string
+	Preferences       string
+	RatingLastError   string
+	RatingLastErrorAt string
+}
+
+const defaultModel = "deepseek/deepseek-v4.1-flash"
+
+// Open opens path, applies pragmas, and migrates the schema.
+func Open(path string) (*Store, error) {
+	if path != ":memory:" && !strings.HasPrefix(path, "file:") {
+		if dir := filepath.Dir(path); dir != "" && dir != "." {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return nil, fmt.Errorf("create database directory: %w", err)
+			}
+		}
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	for _, pragma := range []string{
+		"PRAGMA foreign_keys = ON",
+		"PRAGMA busy_timeout = 5000",
+		"PRAGMA journal_mode = WAL",
+	} {
+		if _, err := db.Exec(pragma); err != nil {
+			// journal_mode=WAL is not supported for in-memory databases.
+			if strings.Contains(pragma, "journal_mode") {
+				continue
+			}
+			db.Close()
+			return nil, err
+		}
+	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func migrate(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > 1 {
+		return fmt.Errorf("database schema version %d is newer than this app supports", version)
+	}
+	if version >= 1 {
+		return nil
+	}
+
+	statements := []string{
+		`CREATE TABLE IF NOT EXISTS settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS sources (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			plugin TEXT NOT NULL,
+			url TEXT NOT NULL,
+			label TEXT NOT NULL DEFAULT '',
+			enabled INTEGER NOT NULL DEFAULT 1,
+			last_synced_at TEXT NOT NULL DEFAULT '',
+			last_title TEXT NOT NULL DEFAULT '',
+			last_error TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(plugin, url)
+		)`,
+		`CREATE TABLE IF NOT EXISTS leads (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+			external_id TEXT NOT NULL,
+			url TEXT NOT NULL DEFAULT '',
+			title TEXT NOT NULL DEFAULT '',
+			company TEXT NOT NULL DEFAULT '',
+			role TEXT NOT NULL DEFAULT '',
+			location TEXT NOT NULL DEFAULT '',
+			workplace TEXT NOT NULL DEFAULT '',
+			salary TEXT NOT NULL DEFAULT '',
+			body TEXT NOT NULL DEFAULT '',
+			author TEXT NOT NULL DEFAULT '',
+			posted_at TEXT NOT NULL DEFAULT '',
+			links TEXT NOT NULL DEFAULT '[]',
+			stage TEXT NOT NULL DEFAULT 'lead',
+			priority TEXT NOT NULL DEFAULT 'backlog',
+			priority_locked INTEGER NOT NULL DEFAULT 0,
+			rating_status TEXT NOT NULL DEFAULT 'pending',
+			rating_attempts INTEGER NOT NULL DEFAULT 0,
+			rating_error TEXT NOT NULL DEFAULT '',
+			score INTEGER,
+			rating_summary TEXT NOT NULL DEFAULT '',
+			is_job_posting INTEGER,
+			rating_json TEXT NOT NULL DEFAULT '',
+			rating_raw TEXT NOT NULL DEFAULT '',
+			rating_model TEXT NOT NULL DEFAULT '',
+			rated_at TEXT NOT NULL DEFAULT '',
+			prompt_tokens INTEGER NOT NULL DEFAULT 0,
+			completion_tokens INTEGER NOT NULL DEFAULT 0,
+			cost_usd REAL NOT NULL DEFAULT 0,
+			tech_stack TEXT NOT NULL DEFAULT '[]',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(source_id, external_id)
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_stage ON leads(priority, stage)`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_rating ON leads(rating_status)`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_source ON leads(source_id)`,
+	}
+	for _, stmt := range statements {
+		if _, err := db.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate: %w\n%s", err, stmt)
+		}
+	}
+
+	defaults := map[string]string{
+		"openrouter_key":       "",
+		"openrouter_model":     defaultModel,
+		"match_threshold":      "65",
+		"auto_promote":         "1",
+		"resume_json":          "",
+		"preferences":          "",
+		"rating_last_error":    "",
+		"rating_last_error_at": "",
+	}
+	now := dbTime(time.Now())
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for key, value := range defaults {
+		if _, err := tx.Exec(
+			`INSERT OR IGNORE INTO settings(key, value, updated_at) VALUES(?, ?, ?)`,
+			key, value, now,
+		); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 1"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ---- settings ----
+
+func (s *Store) LoadSettings(ctx context.Context) (Settings, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM settings`)
+	if err != nil {
+		return Settings{}, err
+	}
+	defer rows.Close()
+	values := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return Settings{}, err
+		}
+		values[k] = v
+	}
+	if err := rows.Err(); err != nil {
+		return Settings{}, err
+	}
+	threshold := 65
+	if n, err := strconv.Atoi(values["match_threshold"]); err == nil {
+		threshold = n
+	}
+	return Settings{
+		OpenRouterKey:     values["openrouter_key"],
+		OpenRouterModel:   firstNonEmpty(values["openrouter_model"], defaultModel),
+		Threshold:         threshold,
+		AutoPromote:       values["auto_promote"] != "0",
+		ResumeJSON:        values["resume_json"],
+		Preferences:       values["preferences"],
+		RatingLastError:   values["rating_last_error"],
+		RatingLastErrorAt: values["rating_last_error_at"],
+	}, nil
+}
+
+func (s *Store) SaveSettings(ctx context.Context, cfg Settings) error {
+	if cfg.OpenRouterModel == "" {
+		cfg.OpenRouterModel = defaultModel
+	}
+	values := map[string]string{
+		"openrouter_key":   cfg.OpenRouterKey,
+		"openrouter_model": cfg.OpenRouterModel,
+		"match_threshold":  strconv.Itoa(cfg.Threshold),
+		"auto_promote":     boolString(cfg.AutoPromote),
+		"resume_json":      cfg.ResumeJSON,
+		"preferences":      cfg.Preferences,
+	}
+	now := dbTime(time.Now())
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for k, v := range values {
+		if _, err := tx.Exec(
+			`INSERT INTO settings(key, value, updated_at) VALUES(?, ?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+			k, v, now,
+		); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) GetSetting(ctx context.Context, key string) (string, bool, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return value, true, nil
+}
+
+func (s *Store) SetSetting(ctx context.Context, key, value string) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings(key, value, updated_at) VALUES(?, ?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		key, value, dbTime(time.Now()),
+	)
+	return err
+}
+
+func (s *Store) SetRatingError(ctx context.Context, message string) error {
+	if err := s.SetSetting(ctx, "rating_last_error", message); err != nil {
+		return err
+	}
+	at := ""
+	if message != "" {
+		at = dbTime(time.Now())
+	}
+	return s.SetSetting(ctx, "rating_last_error_at", at)
+}
+
+// ---- helpers ----
+
+func dbTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+func parseTime(s string) time.Time {
+	if s == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return time.Time{}
+	}
+	return t.UTC()
+}
+
+func boolString(v bool) string {
+	if v {
+		return "1"
+	}
+	return "0"
+}
+
+func boolInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+func intBool(v int) bool { return v != 0 }
+
+func nullableBool(v *bool) any {
+	if v == nil {
+		return nil
+	}
+	return boolInt(*v)
+}
+
+func nullableInt(v *int) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func scanBool(v sql.NullInt64) *bool {
+	if !v.Valid {
+		return nil
+	}
+	b := v.Int64 != 0
+	return &b
+}
+
+func scanInt(v sql.NullInt64) *int {
+	if !v.Valid {
+		return nil
+	}
+	n := int(v.Int64)
+	return &n
+}
+
+func marshalStrings(values []string) string {
+	if values == nil {
+		return "[]"
+	}
+	data, err := json.Marshal(values)
+	if err != nil {
+		return "[]"
+	}
+	return string(data)
+}
+
+func unmarshalStrings(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}

@@ -1,0 +1,432 @@
+// Package app wires storage, plugins, and rating into the UI.
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/metruzanca/get-hired/internal/domain"
+	"github.com/metruzanca/get-hired/internal/openrouter"
+	"github.com/metruzanca/get-hired/internal/pluginhost"
+	"github.com/metruzanca/get-hired/internal/rating"
+	"github.com/metruzanca/get-hired/internal/resume"
+	"github.com/metruzanca/get-hired/internal/store"
+	"github.com/metruzanca/get-hired/pluginapi"
+)
+
+// App owns the dependencies behind the procedures.
+type App struct {
+	Store    *store.Store
+	Registry *pluginhost.Registry
+	Worker   *rating.Worker
+
+	envKey string
+	syncMu sync.Mutex
+}
+
+func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKey string) *App {
+	return &App{Store: st, Registry: reg, Worker: worker, envKey: strings.TrimSpace(envKey)}
+}
+
+// CurrentSettings returns stored settings with the environment key applied.
+func (a *App) CurrentSettings(ctx context.Context) (store.Settings, error) {
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return store.Settings{}, err
+	}
+	if a.envKey != "" {
+		cfg.OpenRouterKey = a.envKey
+	}
+	return cfg, nil
+}
+
+func (a *App) SettingsFromEnv() bool { return a.envKey != "" }
+
+func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
+	cfg, err := a.CurrentSettings(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	board, err := a.Store.ListBoard(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	backlog, err := a.Store.ListBacklog(ctx, 2000)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	stats, err := a.Store.Stats(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	sources, err := a.Store.ListSources(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	plugins := a.pluginRows()
+	return buildSnapshot(
+		board, backlog, stats, sources, plugins,
+		a.Registry.Dir(), a.Registry.DirError(),
+		cfg, a.SettingsFromEnv(),
+	), nil
+}
+
+func (a *App) pluginRows() []PluginRow {
+	infos := a.Registry.Infos()
+	out := make([]PluginRow, 0, len(infos))
+	for _, info := range infos {
+		out = append(out, PluginRow{
+			Name:        info.Name,
+			Version:     info.Version,
+			Summary:     info.Summary,
+			SourceHint:  info.SourceHint,
+			SourceLabel: info.SourceLabel,
+			Path:        info.Path,
+			Loaded:      info.Loaded,
+			LoadError:   info.Error,
+		})
+	}
+	return out
+}
+
+// ---- sync ----
+
+func (a *App) SyncSource(ctx context.Context, id int64) (SyncResult, error) {
+	a.syncMu.Lock()
+	defer a.syncMu.Unlock()
+	return a.syncLocked(ctx, id)
+}
+
+func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
+	source, err := a.Store.SourceByID(ctx, id)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	client, ok := a.Registry.Get(source.Plugin)
+	if !ok {
+		msg := fmt.Sprintf("plugin %q is not loaded", source.Plugin)
+		_ = a.Store.MarkSourceSync(ctx, id, "", msg, time.Now())
+		return SyncResult{}, fmt.Errorf("%s", msg)
+	}
+	fetched, err := client.Fetch(ctx, source.URL)
+	if err != nil {
+		_ = a.Store.MarkSourceSync(ctx, id, "", err.Error(), time.Now())
+		return SyncResult{}, err
+	}
+	leads := make([]domain.LeadInput, 0, len(fetched.Leads))
+	for _, lead := range fetched.Leads {
+		leads = append(leads, convertLead(lead))
+	}
+	upserted, err := a.Store.UpsertLeads(ctx, id, leads)
+	if err != nil {
+		_ = a.Store.MarkSourceSync(ctx, id, "", "store leads: "+err.Error(), time.Now())
+		return SyncResult{}, err
+	}
+	if err := a.Store.MarkSourceSync(ctx, id, fetched.SourceTitle, "", time.Now()); err != nil {
+		return SyncResult{}, err
+	}
+	if upserted.NewCount > 0 {
+		a.Worker.Wake()
+	}
+	label := firstNonEmpty(source.Label, source.Plugin)
+	return SyncResult{
+		SourceID:    id,
+		SourceLabel: label,
+		SourceTitle: fetched.SourceTitle,
+		Fetched:     len(leads),
+		New:         upserted.NewCount,
+		Updated:     upserted.UpdatedCount,
+		Message:     fmt.Sprintf("%s: %d new, %d updated", label, upserted.NewCount, upserted.UpdatedCount),
+	}, nil
+}
+
+func (a *App) SyncAll(ctx context.Context) SyncSummary {
+	a.syncMu.Lock()
+	defer a.syncMu.Unlock()
+	sources, err := a.Store.ListSources(ctx)
+	if err != nil {
+		return SyncSummary{Errors: []string{err.Error()}}
+	}
+	var out SyncSummary
+	for _, source := range sources {
+		if !source.Enabled {
+			continue
+		}
+		res, err := a.syncLocked(ctx, source.ID)
+		if err != nil {
+			label := firstNonEmpty(source.Label, source.Plugin)
+			out.Errors = append(out.Errors, fmt.Sprintf("%s: %v", label, err))
+			continue
+		}
+		out.Results = append(out.Results, res)
+		out.Fetched += res.Fetched
+		out.New += res.New
+		out.Updated += res.Updated
+	}
+	switch {
+	case len(out.Errors) > 0 && len(out.Results) == 0:
+		out.Message = "Sync failed: " + strings.Join(out.Errors, "; ")
+	case len(out.Errors) > 0:
+		out.Message = fmt.Sprintf("Synced %d sources with %d errors: %d new, %d updated",
+			len(out.Results), len(out.Errors), out.New, out.Updated)
+	case len(out.Results) == 0:
+		out.Message = "No enabled sources to sync."
+	default:
+		out.Message = fmt.Sprintf("Synced %d sources: %d new, %d updated", len(out.Results), out.New, out.Updated)
+	}
+	return out
+}
+
+func convertLead(lead pluginapi.Lead) domain.LeadInput {
+	company, role := deriveCompanyRole(lead.Title)
+	return domain.LeadInput{
+		ExternalID: lead.ExternalID,
+		URL:        lead.URL,
+		Title:      lead.Title,
+		Company:    company,
+		Role:       role,
+		Body:       lead.Body,
+		Author:     lead.Author,
+		PostedAt:   lead.PostedAt,
+		Links:      cleanLinks(lead.Links),
+	}
+}
+
+// deriveCompanyRole splits the common HN heading shape
+// "Company | Role | Location | ...". When the heading does not fit, it leaves
+// the company empty and uses the heading as the role.
+func deriveCompanyRole(title string) (string, string) {
+	parts := strings.Split(title, "|")
+	if len(parts) >= 2 {
+		company := strings.TrimSpace(parts[0])
+		role := strings.TrimSpace(parts[1])
+		if company != "" && role != "" && len(company) <= 80 && len(role) <= 160 {
+			return company, role
+		}
+	}
+	return "", strings.TrimSpace(title)
+}
+
+func cleanLinks(links []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(links))
+	for _, link := range links {
+		link = strings.TrimSpace(link)
+		if link == "" || seen[link] {
+			continue
+		}
+		u, err := url.Parse(link)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			continue
+		}
+		seen[link] = true
+		out = append(out, link)
+	}
+	return out
+}
+
+const seedKey = "hn_source_seeded"
+
+// EnsureSeedSource configures the bundled HN source once on a fresh database.
+// The flag stays after the user deletes the source, so it does not come back.
+func (a *App) EnsureSeedSource(ctx context.Context) error {
+	if value, ok, err := a.Store.GetSetting(ctx, seedKey); err != nil {
+		return err
+	} else if ok && value == "1" {
+		return nil
+	}
+	sources, err := a.Store.ListSources(ctx)
+	if err != nil {
+		return err
+	}
+	if len(sources) > 0 {
+		return a.Store.SetSetting(ctx, seedKey, "1")
+	}
+	if _, ok := a.Registry.Get("hn-whoishiring"); !ok {
+		return nil
+	}
+	if _, err := a.Store.AddSource(ctx, "hn-whoishiring",
+		"https://news.ycombinator.com/submitted?id=whoishiring",
+		"Hacker News: Who is hiring?"); err != nil {
+		return err
+	}
+	return a.Store.SetSetting(ctx, seedKey, "1")
+}
+
+// ---- sources ----
+
+func (a *App) AddSource(ctx context.Context, in SourceInput) error {
+	plugin := strings.TrimSpace(in.Plugin)
+	if plugin == "" {
+		return fmt.Errorf("pick a plugin")
+	}
+	if _, ok := a.Registry.Get(plugin); !ok {
+		return fmt.Errorf("plugin %q is not loaded", plugin)
+	}
+	u, err := url.Parse(strings.TrimSpace(in.URL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return fmt.Errorf("source URL must be a full http:// or https:// URL")
+	}
+	_, err = a.Store.AddSource(ctx, plugin, u.String(), strings.TrimSpace(in.Label))
+	return err
+}
+
+func (a *App) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
+	return a.Store.SetSourceEnabled(ctx, id, enabled)
+}
+
+func (a *App) DeleteSource(ctx context.Context, id int64) error {
+	return a.Store.DeleteSource(ctx, id)
+}
+
+func (a *App) UpdateSourceLabel(ctx context.Context, id int64, label string) error {
+	return a.Store.UpdateSourceLabel(ctx, id, label)
+}
+
+// ---- leads ----
+
+func (a *App) GetLead(ctx context.Context, id int64) (LeadDetail, error) {
+	lead, err := a.Store.GetLead(ctx, id)
+	if err != nil {
+		return LeadDetail{}, err
+	}
+	return buildDetail(lead), nil
+}
+
+func (a *App) MoveLead(ctx context.Context, id int64, stage string) error {
+	return a.Store.MoveLead(ctx, id, stage)
+}
+
+func (a *App) SetPriority(ctx context.Context, id int64, priority string, locked bool) error {
+	return a.Store.SetPriority(ctx, id, priority, locked)
+}
+
+func (a *App) DeleteLead(ctx context.Context, id int64) error {
+	return a.Store.DeleteLead(ctx, id)
+}
+
+// ---- rating ----
+
+func (a *App) RateLead(ctx context.Context, id int64) error {
+	if err := a.Store.SetLeadRatingPending(ctx, id); err != nil {
+		return err
+	}
+	a.Worker.Wake()
+	return nil
+}
+
+func (a *App) RateAll(ctx context.Context) (int, error) {
+	n, err := a.Store.ResetRatings(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	a.Worker.Wake()
+	return n, nil
+}
+
+func (a *App) RetryFailed(ctx context.Context) (int, error) {
+	n, err := a.Store.ResetRatings(ctx, true)
+	if err != nil {
+		return 0, err
+	}
+	a.Worker.Wake()
+	return n, nil
+}
+
+// ---- settings ----
+
+func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
+	threshold, err := strconv.Atoi(strings.TrimSpace(in.Threshold))
+	if err != nil || threshold < 0 || threshold > 100 {
+		return fmt.Errorf("match threshold must be a number between 0 and 100")
+	}
+	model := strings.TrimSpace(in.Model)
+	if model == "" {
+		return fmt.Errorf("OpenRouter model is empty")
+	}
+	if strings.TrimSpace(in.ResumeJSON) != "" {
+		if _, err := resume.Parse(in.ResumeJSON); err != nil {
+			return err
+		}
+	}
+	current, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return err
+	}
+	key := current.OpenRouterKey
+	switch {
+	case in.ClearKey:
+		key = ""
+	case strings.TrimSpace(in.APIKey) != "":
+		key = strings.TrimSpace(in.APIKey)
+	}
+	cfg := store.Settings{
+		OpenRouterKey:   key,
+		OpenRouterModel: model,
+		Threshold:       threshold,
+		AutoPromote:     in.AutoPromote,
+		ResumeJSON:      strings.TrimSpace(in.ResumeJSON),
+		Preferences:     strings.TrimSpace(in.Preferences),
+	}
+	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
+		return err
+	}
+	_ = a.Store.SetRatingError(ctx, "")
+	a.Worker.Wake()
+	return nil
+}
+
+func (a *App) TestOpenRouter(ctx context.Context, in SettingsInput) (KeyTest, error) {
+	cfg, err := a.CurrentSettings(ctx)
+	if err != nil {
+		return KeyTest{}, err
+	}
+	key := strings.TrimSpace(in.APIKey)
+	if key == "" {
+		key = cfg.OpenRouterKey
+	}
+	if key == "" {
+		return KeyTest{Message: "Add an API key first."}, nil
+	}
+	model := strings.TrimSpace(in.Model)
+	if model == "" {
+		model = cfg.OpenRouterModel
+	}
+	client := openrouter.New(key, model)
+	if base := strings.TrimSpace(os.Getenv("GH_OPENROUTER_BASE_URL")); base != "" {
+		client.BaseURL = base
+	}
+	info, err := client.CheckKey(ctx)
+	if err != nil {
+		return KeyTest{Message: err.Error()}, nil
+	}
+	out := KeyTest{OK: true, Label: info.Label, FreeTier: info.FreeTier}
+	if info.Limit > 0 {
+		out.Usage = fmt.Sprintf("$%.2f used of $%.2f", info.Usage, info.Limit)
+	} else {
+		out.Usage = fmt.Sprintf("$%.2f used, no hard limit", info.Usage)
+	}
+	out.SummaryLabel = "Key works"
+	if out.Label != "" {
+		out.SummaryLabel += ": " + out.Label
+	}
+	if out.Usage != "" {
+		out.SummaryLabel += " · " + out.Usage
+	}
+	return out, nil
+}
+
+// ResumeSummary returns a short summary of the stored resume.
+func (a *App) ResumeSummary(ctx context.Context) (resume.Summary, error) {
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return resume.Summary{}, err
+	}
+	return resume.Parse(cfg.ResumeJSON)
+}

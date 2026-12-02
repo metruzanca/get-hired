@@ -1,0 +1,14 @@
+# build output
+/get-hired
+/plugins/get-hired-plugin-*
+
+# local data
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# secrets
+.env
+.env.*
+!.env.example

@@ -1,0 +1,43 @@
+.PHONY: all build app plugins generate dev test fmt vet clean
+
+all: build
+
+# Generate the .gth artifacts, then build the app and the bundled plugins.
+build: generate app plugins
+
+# The root binary. Run from the repository root.
+app:
+	go build -o get-hired .
+
+# Build every bundled plugin into the directory the host scans.
+plugins:
+	mkdir -p plugins
+	cd plugins/hn-whoishiring && go build -o ../get-hired-plugin-hn-whoishiring .
+
+# Regenerate app_gothic.go and app_gothic.js from app.gth and components.gth.
+generate:
+	go generate ./...
+
+# Build everything and start the server.
+dev: build
+	./get-hired
+
+# Run the root module and every nested module.
+test:
+	go test ./...
+	cd pluginapi && go test ./...
+	cd plugins/hn-whoishiring && go test ./...
+
+fmt:
+	gofmt -w .
+	cd pluginapi && gofmt -w .
+	cd plugins/hn-whoishiring && gofmt -w .
+
+vet:
+	go vet ./...
+	cd pluginapi && go vet ./...
+	cd plugins/hn-whoishiring && go vet ./...
+
+clean:
+	rm -f get-hired plugins/get-hired-plugin-hn-whoishiring
+	rm -rf data
