@@ -10,7 +10,7 @@ matches in front of you while everything else waits in a searchable backlog.
   Offer, Closed.
 - **Backlog** for every ingested post. Low matches and non-job comments stay
   here, sorted by score, so nothing is discarded and the board stays focused.
-- **AI match rating** with one structured OpenRouter call per post. The result
+- **AI rating** with one structured OpenRouter call per post. The result
   includes a score, a short summary, strengths, gaps, red flags, and extracted
   company, role, location, salary, workplace, seniority, tech stack, and visa
   details.
@@ -74,7 +74,7 @@ With the profile URL it follows the newest hiring thread each time, so next
 month's thread is picked up automatically. Add a specific thread URL to ingest
 an older month, or add the freelancer thread as a second source.
 
-## Match ratings
+## Ratings
 
 The worker sends the full resume JSON, optional matching preferences, and the
 post to the selected model. The response is a JSON schema with these fields:
@@ -124,7 +124,8 @@ The bundled plugin source lives in
 [`plugins/hn-whoishiring`](plugins/hn-whoishiring). `make build` compiles it to
 `plugins/get-hired-plugin-hn-whoishiring`.
 
-The plugin API is a small gRPC service:
+The domain vocabulary is in [`GLOSSARY.md`](GLOSSARY.md). The plugin API is a
+small gRPC service:
 
 ```go
 type Leads interface {
@@ -183,7 +184,8 @@ internal/rating          background worker
 internal/app             app service and view models
 pluginapi                nested module: handshake, proto, gRPC wrapper
 plugins/hn-whoishiring   bundled Hacker News source
-docs/                    architecture and plugin authoring
+docs/                    architecture, plugin authoring, and ADRs
+GLOSSARY.md              domain vocabulary
 ```
 
 ## Limitations

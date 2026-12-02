@@ -1,7 +1,7 @@
 # Architecture
 
 get hired is a single-user Go app. The HTTP layer is a gothic app, storage is
-SQLite, source plugins run out of process, and match ratings run in a background
+SQLite, source plugins run out of process, and ratings run in a background
 worker.
 
 ```

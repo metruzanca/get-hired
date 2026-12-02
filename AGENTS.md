@@ -1,10 +1,11 @@
 # Agent guide
 
 get hired is a pluggable personal job board: gothic views, SQLite storage,
-out-of-process source plugins, and OpenRouter match ratings. Read
-[`README.md`](README.md) for the user guide, [`docs/architecture.md`](docs/architecture.md)
-for the data flow, and [`docs/plugins.md`](docs/plugins.md) before touching the
-plugin API.
+out-of-process source plugins, and OpenRouter ratings. Read
+[`GLOSSARY.md`](GLOSSARY.md) before using a domain word in code, comments, docs,
+or a commit message. Read [`README.md`](README.md) for the user guide,
+[`docs/architecture.md`](docs/architecture.md) for the data flow, and
+[`docs/plugins.md`](docs/plugins.md) before touching the plugin API.
 
 ## Commands
 
@@ -34,6 +35,8 @@ artifacts and testing the newer client subset.
   whether a key is set.
 - Keep plugin-specific parsing in the plugin. The core knows sources and leads,
   not Hacker News.
+- Use the glossary terms. Add a new domain word to `GLOSSARY.md` in the same
+  change that introduces it, not later.
 - Bump `pluginapi.APIVersion` and rebuild the bundled plugin when the wire
   contract changes.
 - Schema changes need a new numbered migration in `internal/store/store.go`.
