@@ -44,9 +44,8 @@ make build
 ./get-hired
 ```
 
-Open <http://localhost:8787>. The app binds `0.0.0.0:8787` by default so a
-tailnet device can reach it and it can run alongside other local apps. Set
-`GH_ADDR` or `PORT` to change that.
+Open <http://localhost:8080>. The app binds `0.0.0.0:8080` by default so a
+tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 
 1. Open **Settings**.
 2. Paste your master resume as JSON Resume into the resume box, or copy
@@ -100,7 +99,7 @@ All variables are optional. See [`.env.example`](.env.example).
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GH_DB` | `./data/get-hired.db` | SQLite database file |
-| `GH_ADDR` | `0.0.0.0:8787` | Listen address |
+| `GH_ADDR` | `0.0.0.0:8080` | Listen address |
 | `PORT` | empty | Overrides the port in `GH_ADDR` |
 | `GH_PLUGINS_DIR` | `./plugins` | Directory scanned for plugin executables |
 | `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |

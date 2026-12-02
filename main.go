@@ -157,7 +157,7 @@ func main() {
 		log.Printf("seed HN source: %v", err)
 	}
 
-	addr := env("GH_ADDR", "0.0.0.0:8787")
+	addr := env("GH_ADDR", "0.0.0.0:8080")
 	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
 		addr = "0.0.0.0:" + port
 	}
