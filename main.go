@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/metruzanca/get-hired/internal/app"
+	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
@@ -53,6 +54,14 @@ func (p procedures) SetPriority(ctx context.Context, id int64, priority string) 
 
 func (p procedures) GetLead(ctx context.Context, id int64) (app.LeadDetail, error) {
 	return p.app.GetLead(ctx, id)
+}
+
+func (p procedures) RecheckLeadATS(ctx context.Context, id int64) error {
+	return p.app.RecheckLeadATS(ctx, id)
+}
+
+func (p procedures) RecheckAllATS(ctx context.Context) (int64, error) {
+	return p.app.RecheckAllATS(ctx)
 }
 
 func (p procedures) RateLead(ctx context.Context, id int64) error {
@@ -174,9 +183,13 @@ func main() {
 	worker := rating.New(st, func(ctx context.Context) (store.Settings, error) {
 		return application.CurrentSettings(ctx)
 	}, envInt("GH_RATING_CONCURRENCY", 3))
+	atsWorker := ats.New(st, ats.NewChecker(httpClient))
 	application = app.New(st, registry, worker, os.Getenv("OPENROUTER_API_KEY"))
+	application.SetATSWorker(atsWorker)
 	worker.Start(ctx)
 	defer worker.Stop()
+	atsWorker.Start(ctx)
+	defer atsWorker.Stop()
 
 	if err := application.EnsurePluginSources(ctx); err != nil {
 		log.Printf("ensure plugin sources: %v", err)

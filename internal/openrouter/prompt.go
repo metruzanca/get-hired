@@ -32,23 +32,45 @@ Rules:
 		b.WriteString(strings.TrimSpace(in.Preferences))
 		b.WriteString("\n")
 	}
+	title := firstValue(in.Lead.ATSTitle, in.Lead.Role, in.Lead.Title)
+	company := firstValue(in.Lead.ATSCompany, in.Lead.Company)
+	role := firstValue(in.Lead.ATSTitle, in.Lead.Role)
+	location := firstValue(in.Lead.ATSLocation, in.Lead.Location)
+	workplace := firstValue(in.Lead.ATSWorkplace, in.Lead.Workplace)
+	salary := firstValue(in.Lead.ATSSalary, in.Lead.Salary)
+
 	b.WriteString("\nJOB POSTING:\n")
 	fmt.Fprintf(&b, "Source: %s\n", in.Lead.SourcePlugin)
 	if !in.Lead.PostedAt.IsZero() {
 		fmt.Fprintf(&b, "Posted: %s\n", in.Lead.PostedAt.Format("2006-01-02"))
 	}
-	fmt.Fprintf(&b, "Title: %s\n", in.Lead.Title)
-	if in.Lead.Company != "" || in.Lead.Role != "" {
-		fmt.Fprintf(&b, "Posting header: %s | %s\n", in.Lead.Company, in.Lead.Role)
+	fmt.Fprintf(&b, "Title: %s\n", title)
+	if company != "" || role != "" {
+		fmt.Fprintf(&b, "Posting header: %s | %s\n", company, role)
+	}
+	if location != "" || workplace != "" || salary != "" {
+		fmt.Fprintf(&b, "Verified details: location=%s workplace=%s salary=%s\n", location, workplace, salary)
 	}
 	b.WriteString("Body:\n")
 	body := in.Lead.Body
+	if in.Lead.ATSDescription != "" {
+		body += "\n\nVERIFIED JOB DESCRIPTION:\n" + in.Lead.ATSDescription
+	}
 	if len(body) > maxBodyChars {
 		body = body[:maxBodyChars] + "\n[body truncated]"
 	}
 	b.WriteString(body)
 	b.WriteString("\n")
 	return system, b.String()
+}
+
+func firstValue(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func ratingSchema() map[string]any {

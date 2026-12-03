@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/openrouter"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
@@ -26,6 +27,7 @@ type App struct {
 	Store    *store.Store
 	Registry *pluginhost.Registry
 	Worker   *rating.Worker
+	ATS      *ats.Worker
 
 	envKey string
 	syncMu sync.Mutex
@@ -33,6 +35,12 @@ type App struct {
 
 func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKey string) *App {
 	return &App{Store: st, Registry: reg, Worker: worker, envKey: strings.TrimSpace(envKey)}
+}
+
+// SetATSWorker wires the linked-job checker. It is optional so tests and
+// deployments without a checker can still run.
+func (a *App) SetATSWorker(worker *ats.Worker) {
+	a.ATS = worker
 }
 
 // CurrentSettings returns stored settings with the environment key applied.
@@ -145,6 +153,9 @@ func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
 	}
 	if upserted.NewCount > 0 {
 		a.Worker.Wake()
+	}
+	if a.ATS != nil && (upserted.NewCount > 0 || upserted.UpdatedCount > 0) {
+		a.ATS.Wake()
 	}
 	label := firstNonEmpty(source.Label, source.Plugin)
 	return SyncResult{
@@ -446,6 +457,31 @@ func validateAppliedOn(raw string) (string, error) {
 		return "", fmt.Errorf("applied date must use YYYY-MM-DD")
 	}
 	return raw, nil
+}
+
+// ---- linked jobs ----
+
+// RecheckLeadATS queues one lead's linked job for a fresh check.
+func (a *App) RecheckLeadATS(ctx context.Context, id int64) error {
+	if err := a.Store.SetLeadATSPending(ctx, id); err != nil {
+		return err
+	}
+	if a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return nil
+}
+
+// RecheckAllATS queues every lead for a fresh linked-job check.
+func (a *App) RecheckAllATS(ctx context.Context) (int64, error) {
+	n, err := a.Store.QueueAllATSChecks(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return n, nil
 }
 
 // ---- rating ----

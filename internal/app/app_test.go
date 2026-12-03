@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
@@ -318,6 +319,79 @@ func TestCompanyRenameMerge(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("aliases = %#v", detail.Aliases)
+	}
+}
+
+type appStaticChecker struct {
+	posting domain.ATSPosting
+}
+
+func (s appStaticChecker) CheckLead(context.Context, domain.Lead) (domain.ATSPosting, error) {
+	return s.posting, nil
+}
+
+func TestATSCheckEnrichesLead(t *testing.T) {
+	a, st := testApp(t)
+	ctx := context.Background()
+	src, err := st.AddSource(ctx, "test", "https://example.com/jobs", "Example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+		ExternalID: "1",
+		Title:      "Acme | Backend Engineer",
+		Company:    "Acme",
+		Role:       "Backend Engineer",
+		Links:      []string{"https://jobs.ashbyhq.com/acme/abc"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := ats.New(st, appStaticChecker{posting: domain.ATSPosting{
+		Provider:    domain.ATSAshby,
+		JobID:       "abc",
+		URL:         "https://jobs.ashbyhq.com/acme/abc",
+		ApplyURL:    "https://jobs.ashbyhq.com/acme/abc/application",
+		Status:      domain.ATSOpen,
+		Title:       "Senior Backend Engineer",
+		Company:     "Acme Inc",
+		Location:    "Remote - EU",
+		Workplace:   "remote",
+		Salary:      "€120K",
+		Description: "Build the API.",
+	}})
+	a.SetATSWorker(worker)
+	if err := worker.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := a.GetLead(ctx, res.NewIDs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Company != "Acme Inc" || detail.Role != "Senior Backend Engineer" {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if detail.Location != "Remote - EU" || detail.Workplace != "remote" || detail.Salary != "€120K" {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if !detail.ATSHas || detail.ATSStatus != domain.ATSOpen || detail.ATSLabel != "Ashby" {
+		t.Fatalf("ats = %+v", detail)
+	}
+	if detail.ATSDescription != "Build the API." {
+		t.Fatalf("description = %q", detail.ATSDescription)
+	}
+	snap, err := a.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Stats.ATSOpen != 1 {
+		t.Fatalf("stats = %+v", snap.Stats)
+	}
+	if len(snap.Backlog) != 1 || snap.Backlog[0].ATSLabel != "Ashby" {
+		t.Fatalf("backlog = %+v", snap.Backlog)
+	}
+	if snap.Backlog[0].Company != "Acme Inc" {
+		t.Fatalf("card = %+v", snap.Backlog[0])
 	}
 }
 

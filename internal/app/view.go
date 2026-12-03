@@ -69,26 +69,39 @@ type LeadCard struct {
 	NextStage      string
 	CanPrev        bool
 	CanNext        bool
+	ATSHas         bool
+	ATSProvider    string
+	ATSLabel       string
+	ATSStatus      string
+	ATSStatusLabel string
+	ATSStatusClass string
+	ATSApplyURL    string
+	ATSClosed      bool
 }
 
 type StatsView struct {
-	Total         int
-	Active        int
-	Backlog       int
-	Pending       int
-	Running       int
-	Failed        int
-	Rated         int
-	CostLabel     string
-	TokensLabel   string
-	ProgressLabel string
-	HasProgress   bool
-	AutoRefresh   bool
-	ActiveLabel   string
-	SummaryLabel  string
-	BacklogLabel  string
-	UsageLabel    string
-	FailedLabel   string
+	Total          int
+	Active         int
+	Backlog        int
+	Pending        int
+	Running        int
+	Failed         int
+	Rated          int
+	CostLabel      string
+	TokensLabel    string
+	ProgressLabel  string
+	HasProgress    bool
+	AutoRefresh    bool
+	ActiveLabel    string
+	SummaryLabel   string
+	BacklogLabel   string
+	UsageLabel     string
+	FailedLabel    string
+	ATSPending     int
+	ATSOpen        int
+	ATSClosed      int
+	ATSError       int
+	ATSClosedLabel string
 }
 
 type SourceRow struct {
@@ -193,6 +206,17 @@ type LeadDetail struct {
 	RatingMetaLabel string
 	VisaLabel       string
 	IsJobPosting    bool
+	ATSHas          bool
+	ATSProvider     string
+	ATSLabel        string
+	ATSStatus       string
+	ATSStatusLabel  string
+	ATSStatusClass  string
+	ATSApplyURL     string
+	ATSDescription  string
+	ATSError        string
+	ATSCheckedLabel string
+	ATSClosed       bool
 }
 
 // CompanyRow is one company in the Companies tab.
@@ -385,16 +409,21 @@ func buildCards(leads []domain.Lead) []LeadCard {
 func buildCard(lead domain.Lead) LeadCard {
 	prev, canPrev := domain.PrevStage(lead.Stage)
 	next, canNext := domain.NextStage(lead.Stage)
+	company := firstNonEmpty(lead.ATSCompany, lead.Company)
+	role := firstNonEmpty(lead.ATSTitle, lead.Role)
+	location := firstNonEmpty(lead.ATSLocation, lead.Location)
+	workplace := firstNonEmpty(lead.ATSWorkplace, lead.Workplace)
+	salary := firstNonEmpty(lead.ATSSalary, lead.Salary)
 	card := LeadCard{
 		Key:            fmt.Sprintf("%d-%d-%d-%s-%s", lead.ID, lead.UpdatedAt.UnixNano(), scoreValue(lead.Score), lead.Stage, lead.Priority),
 		ID:             lead.ID,
 		Title:          lead.Title,
-		Company:        lead.Company,
-		Role:           lead.Role,
-		Location:       lead.Location,
-		Workplace:      lead.Workplace,
-		WorkplaceLabel: workplaceLabel(lead.Workplace),
-		Salary:         lead.Salary,
+		Company:        company,
+		Role:           role,
+		Location:       location,
+		Workplace:      workplace,
+		WorkplaceLabel: workplaceLabel(workplace),
+		Salary:         salary,
 		Source:         shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
 		Author:         lead.Author,
 		PostedLabel:    ageLabel(lead.PostedAt),
@@ -415,6 +444,14 @@ func buildCard(lead domain.Lead) LeadCard {
 		NextStage:      next,
 		CanPrev:        canPrev,
 		CanNext:        canNext,
+		ATSHas:         lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
+		ATSProvider:    lead.ATSProvider,
+		ATSLabel:       atsLabel(lead.ATSProvider),
+		ATSStatus:      lead.ATSStatus,
+		ATSStatusLabel: atsStatusLabel(lead.ATSStatus),
+		ATSStatusClass: atsStatusClass(lead.ATSStatus),
+		ATSApplyURL:    lead.ATSApplyURL,
+		ATSClosed:      lead.ATSStatus == domain.ATSClosed,
 	}
 	if lead.Score != nil {
 		card.Score = *lead.Score
@@ -422,25 +459,32 @@ func buildCard(lead domain.Lead) LeadCard {
 		card.ScoreClass = scoreClass(*lead.Score)
 	}
 	card.SearchText = strings.ToLower(strings.Join(nonEmpty(
-		lead.Company, lead.Role, lead.Title, lead.Location, lead.Workplace,
-		lead.Salary, lead.Author, strings.Join(lead.TechStack, " "),
-		lead.SourceLabel, lead.SourcePlugin,
+		company, role, lead.Title, location, workplace,
+		salary, lead.Author, strings.Join(lead.TechStack, " "),
+		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider,
 	), " "))
 	return card
 }
 
 func buildStats(stats domain.Stats) StatsView {
 	v := StatsView{
-		Total:   stats.Total,
-		Active:  stats.Active,
-		Backlog: stats.Backlog,
-		Pending: stats.PendingRatings,
-		Running: stats.RunningRatings,
-		Failed:  stats.FailedRatings,
-		Rated:   stats.DoneRatings,
+		Total:      stats.Total,
+		Active:     stats.Active,
+		Backlog:    stats.Backlog,
+		Pending:    stats.PendingRatings,
+		Running:    stats.RunningRatings,
+		Failed:     stats.FailedRatings,
+		Rated:      stats.DoneRatings,
+		ATSPending: stats.ATSPending,
+		ATSOpen:    stats.ATSOpen,
+		ATSClosed:  stats.ATSClosed,
+		ATSError:   stats.ATSError,
 	}
 	inFlight := stats.PendingRatings + stats.RunningRatings
-	v.AutoRefresh = inFlight > 0
+	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0
+	if stats.ATSClosed > 0 {
+		v.ATSClosedLabel = fmt.Sprintf("%d verified closed", stats.ATSClosed)
+	}
 	if inFlight > 0 {
 		v.HasProgress = true
 		v.ProgressLabel = fmt.Sprintf("Rating %d of %d", stats.DoneRatings, stats.Total)
@@ -538,39 +582,55 @@ func buildSettings(cfg store.Settings, keyFromEnv bool) SettingsView {
 
 func buildDetail(lead domain.Lead) LeadDetail {
 	prev := buildCard(lead)
+	company := firstNonEmpty(lead.ATSCompany, lead.Company)
+	role := firstNonEmpty(lead.ATSTitle, lead.Role)
+	location := firstNonEmpty(lead.ATSLocation, lead.Location)
+	workplace := firstNonEmpty(lead.ATSWorkplace, lead.Workplace)
+	salary := firstNonEmpty(lead.ATSSalary, lead.Salary)
 	d := LeadDetail{
-		ID:             lead.ID,
-		Title:          lead.Title,
-		DisplayTitle:   firstNonEmpty(lead.Role, lead.Title),
-		Company:        lead.Company,
-		Role:           lead.Role,
-		Location:       lead.Location,
-		Workplace:      lead.Workplace,
-		WorkplaceLabel: workplaceLabel(lead.Workplace),
-		Salary:         lead.Salary,
-		Body:           lead.Body,
-		Author:         lead.Author,
-		URL:            lead.URL,
-		Source:         lead.SourcePlugin,
-		SourceLabel:    firstNonEmpty(lead.SourceLabel, lead.SourcePlugin),
-		PostedLabel:    ageLabel(lead.PostedAt),
-		Stage:          lead.Stage,
-		StageLabel:     domain.StageLabel(lead.Stage),
-		Priority:       lead.Priority,
-		PriorityLocked: lead.PriorityLocked,
-		Score:          prev.Score,
-		HasScore:       prev.HasScore,
-		ScoreClass:     prev.ScoreClass,
-		Verdict:        verdictLabel(lead),
-		RatingStatus:   lead.RatingStatus,
-		RatingLabel:    prev.RatingLabel,
-		RatingError:    lead.RatingError,
-		RatingRaw:      truncate(lead.RatingRaw, 4000),
-		RatingModel:    lead.RatingModel,
-		RatedAtLabel:   syncedLabel(lead.RatedAt),
-		Tokens:         lead.PromptTokens + lead.CompletionTokens,
-		MetaLabel:      strings.Join(nonEmpty(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), ageLabel(lead.PostedAt), prev.RatingLabel), " · "),
-		IsJobPosting:   lead.IsJobPosting != nil && *lead.IsJobPosting,
+		ID:              lead.ID,
+		Title:           lead.Title,
+		DisplayTitle:    firstNonEmpty(role, lead.Title),
+		Company:         company,
+		Role:            role,
+		Location:        location,
+		Workplace:       workplace,
+		WorkplaceLabel:  workplaceLabel(workplace),
+		Salary:          salary,
+		Body:            lead.Body,
+		Author:          lead.Author,
+		URL:             lead.URL,
+		Source:          lead.SourcePlugin,
+		SourceLabel:     firstNonEmpty(lead.SourceLabel, lead.SourcePlugin),
+		PostedLabel:     ageLabel(lead.PostedAt),
+		Stage:           lead.Stage,
+		StageLabel:      domain.StageLabel(lead.Stage),
+		Priority:        lead.Priority,
+		PriorityLocked:  lead.PriorityLocked,
+		Score:           prev.Score,
+		HasScore:        prev.HasScore,
+		ScoreClass:      prev.ScoreClass,
+		Verdict:         verdictLabel(lead),
+		RatingStatus:    lead.RatingStatus,
+		RatingLabel:     prev.RatingLabel,
+		RatingError:     lead.RatingError,
+		RatingRaw:       truncate(lead.RatingRaw, 4000),
+		RatingModel:     lead.RatingModel,
+		RatedAtLabel:    syncedLabel(lead.RatedAt),
+		Tokens:          lead.PromptTokens + lead.CompletionTokens,
+		MetaLabel:       strings.Join(nonEmpty(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), ageLabel(lead.PostedAt), prev.RatingLabel), " · "),
+		IsJobPosting:    lead.IsJobPosting != nil && *lead.IsJobPosting,
+		ATSHas:          lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
+		ATSProvider:     lead.ATSProvider,
+		ATSLabel:        atsLabel(lead.ATSProvider),
+		ATSStatus:       lead.ATSStatus,
+		ATSStatusLabel:  atsStatusLabel(lead.ATSStatus),
+		ATSStatusClass:  atsStatusClass(lead.ATSStatus),
+		ATSApplyURL:     lead.ATSApplyURL,
+		ATSDescription:  lead.ATSDescription,
+		ATSError:        lead.ATSError,
+		ATSCheckedLabel: syncedLabel(lead.ATSCheckedAt),
+		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
 	}
 	if lead.CostUSD > 0 {
 		d.CostLabel = fmt.Sprintf("$%.4f", lead.CostUSD)
@@ -663,6 +723,47 @@ func scoreClass(score int) string {
 		return "score-possible"
 	default:
 		return "score-weak"
+	}
+}
+
+func atsLabel(provider string) string {
+	switch provider {
+	case domain.ATSGreenhouse:
+		return "Greenhouse"
+	case domain.ATSAshby:
+		return "Ashby"
+	case domain.ATSWorkday:
+		return "Workday"
+	default:
+		return ""
+	}
+}
+
+func atsStatusLabel(status string) string {
+	switch status {
+	case domain.ATSOpen:
+		return "Open"
+	case domain.ATSClosed:
+		return "Closed"
+	case domain.ATSChecking:
+		return "Checking"
+	case domain.ATSError:
+		return "Check failed"
+	default:
+		return ""
+	}
+}
+
+func atsStatusClass(status string) string {
+	switch status {
+	case domain.ATSOpen:
+		return "chip-ok"
+	case domain.ATSClosed:
+		return "chip-warn"
+	case domain.ATSError:
+		return "chip-error"
+	default:
+		return ""
 	}
 }
 

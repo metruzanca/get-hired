@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/metruzanca/get-hired/internal/app"
@@ -146,6 +147,8 @@ type MoveClicked struct {
 type PromoteClicked struct{ ID int64 }
 type DemoteClicked struct{ ID int64 }
 type RateLeadClicked struct{ ID int64 }
+type ATSRecheckClicked struct{ ID int64 }
+type ATSRecheckAllClicked struct{}
 type RateAllClicked struct{}
 type RateAllConfirmed struct{}
 type RateAllCancelled struct{}
@@ -224,6 +227,8 @@ type Procedures interface {
 	SetPriority(ctx context.Context, id int64, priority string) error
 	GetLead(ctx context.Context, id int64) (app.LeadDetail, error)
 	RateLead(ctx context.Context, id int64) error
+	RecheckLeadATS(ctx context.Context, id int64) error
+	RecheckAllATS(ctx context.Context) (int64, error)
 	RateAll(ctx context.Context) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeleteLead(ctx context.Context, id int64) error
@@ -672,6 +677,32 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 					return ActionFailed{Message: err.Error()}
 				}
 				return ActionDone{Message: "Lead queued for rating."}
+			},
+			loadSnapshot,
+		)
+	case ATSRecheckClicked:
+		id := msg.ID
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := RecheckLeadATS(id); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: "Linked job queued for a fresh check."}
+			},
+			loadSnapshot,
+		)
+	case ATSRecheckAllClicked:
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				n, err := RecheckAllATS()
+				if err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: fmt.Sprintf("Queued %d leads for a link check.", n)}
 			},
 			loadSnapshot,
 		)
@@ -1258,7 +1289,10 @@ view App(model Model) {
 						<h1>Sources</h1>
 						<p class="meta">Each loaded plugin declares the sources it reads. Sync is manual unless you add your own scheduler.</p>
 					</div>
-					<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>Sync all</button>
+					<div class="page-tools">
+						<button type="button" class="btn" onclick={ ATSRecheckAllClicked{} }>Check linked jobs</button>
+						<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>Sync all</button>
+					</div>
 				</div>
 
 				if model.PluginDirErr != "" {
@@ -1512,6 +1546,33 @@ view App(model Model) {
 							<span class="chip">Priority locked</span>
 						}
 					</div>
+
+					if model.Detail.ATSHas {
+						<div class="section">
+							<h3>Linked job</h3>
+							<p>
+								<span class="chip { model.Detail.ATSStatusClass }">{ model.Detail.ATSLabel } · { model.Detail.ATSStatusLabel }</span>
+								if model.Detail.ATSCheckedLabel != "" {
+									<span class="meta">checked { model.Detail.ATSCheckedLabel }</span>
+								}
+							</p>
+							if model.Detail.ATSError != "" {
+								<p class="error-text">{ model.Detail.ATSError }</p>
+							}
+							if model.Detail.ATSDescription != "" {
+								<details class="post-body">
+									<summary>Verified job description</summary>
+									{ model.Detail.ATSDescription }
+								</details>
+							}
+							<div class="row-actions">
+								<button type="button" class="btn" onclick={ ATSRecheckClicked{ID: model.Detail.ID} }>Re-check link</button>
+								if model.Detail.ATSApplyURL != "" {
+									<a class="btn primary" href={ model.Detail.ATSApplyURL } target="_blank" rel="noreferrer">Open application ↗</a>
+								}
+							</div>
+						</div>
+					}
 
 					<div class="stage-picker">
 						for _, option := range model.StageOptions {

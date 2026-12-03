@@ -39,6 +39,11 @@ view LeadCardView(props LeadCardProps) {
 				}
 			</div>
 		}
+		if props.Lead.ATSHas {
+			<div class="chips">
+				<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
+			</div>
+		}
 		if props.Lead.HasTech {
 			<div class="tech">
 				for _, tag := range props.Lead.Tech {
@@ -117,6 +122,9 @@ view BacklogRow(props BacklogRowProps) {
 				}
 				if props.Lead.NotAJob {
 					<span class="chip chip-warn">Not a job</span>
+				}
+				if props.Lead.ATSHas {
+					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
 				}
 			</div>
 			<p class="meta">{ props.Lead.MetaLabel }</p>
