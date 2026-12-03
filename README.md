@@ -73,7 +73,8 @@ New leads start in the backlog and are rated in the background.
 
 1. The host asks the source's plugin for every page of leads.
 2. The plugin uses `Host.Do` for HTTP, so the host applies its user agent,
-   timeout, response cap, and per-host rate-limit cooldown.
+   timeout, response cap, and per-host rate-limit cooldown. A plugin may ask for
+   a different user agent per request.
 3. New leads are inserted and existing ones have their raw post fields
    refreshed. Stage, priority, and an existing rating are never reset.
 4. The rating worker claims pending leads, calls OpenRouter, stores the result,
@@ -84,6 +85,11 @@ New leads start in the backlog and are rated in the background.
 The HN plugin declares one source, the profile URL
 (`https://news.ycombinator.com/submitted?id=whoishiring`). It follows the newest
 hiring thread each time, so next month's thread is picked up automatically.
+
+Set `GH_SYNC_INTERVAL` to sync automatically, for example `GH_SYNC_INTERVAL=3h`.
+On startup the app syncs sources whose last sync is older than the interval,
+then repeats on that interval while it runs. Empty or `0` leaves sync manual.
+Intervals shorter than a minute are clamped to one minute.
 
 ## Ratings
 
@@ -142,6 +148,7 @@ All variables are optional. See [`.env.example`](.env.example).
 | `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |
 | `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |
 | `GH_RATING_CONCURRENCY` | `3` | Concurrent rating calls |
+| `GH_SYNC_INTERVAL` | empty | Auto sync interval, for example `3h`. Empty or `0` is manual |
 
 There is no authentication. Run it on a trusted machine and network, or put
 it behind your own proxy.
@@ -272,6 +279,7 @@ internal/rating          background worker
 internal/app             app service and view models
 pluginapi                nested module: handshake, proto, gRPC wrapper
 plugins/hn-whoishiring   bundled Hacker News source
+plugins/reddit           bundled Reddit subreddit source
 docs/                    architecture, companies, plugin authoring, and ADRs
 GLOSSARY.md              domain vocabulary
 ```
@@ -279,7 +287,8 @@ GLOSSARY.md              domain vocabulary
 ## Limitations
 
 - Single user, no authentication.
-- Sync is manual. There is no scheduler.
+- Sync is manual unless `GH_SYNC_INTERVAL` is set. The interval is global, not
+  per source, so a short interval rechecks every source.
 - Plugins are trusted local executables. Only run plugins you built or reviewed.
 - Companies come only from rated job postings. If ratings are not configured,
   the Companies tab stays empty until you add companies manually.

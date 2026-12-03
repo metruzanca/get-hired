@@ -29,6 +29,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 | `internal/pluginhost` | Plugin scan, go-plugin client, HTTP broker, cooldown |
 | `pluginapi` | Handshake, gRPC wrapper, shared wire types |
 | `plugins/hn-whoishiring` | Hacker News profile and thread parser |
+| `plugins/reddit` | Reddit subreddit listing parser |
 | `internal/rating` | Background claim, rate, save loop |
 | `internal/openrouter` | Chat request, schema, response parsing |
 | `internal/resume` | JSON Resume validation and summary |
@@ -85,6 +86,12 @@ Each new lead is heuristic-split into company and role from the heading shape
 `Company | Role | ...`. That split is display text only. It never creates a
 company. The rating call may replace the company and role with better extracted
 values.
+
+`app.SyncAll` syncs every enabled source. `app.SyncDue(interval)` syncs only
+sources whose `last_synced_at` is older than the interval. `main` starts a
+goroutine when `GH_SYNC_INTERVAL` is set: it runs one due pass on startup, then
+repeats on a ticker. Both paths take `syncMu`, so a manual sync and an automatic
+sync never overlap.
 
 ## Companies
 

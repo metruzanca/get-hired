@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/domain"
@@ -46,6 +47,25 @@ func testApplication(t *testing.T) (*app.App, *store.Store) {
 		t.Fatal(err)
 	}
 	return a, st
+}
+
+func TestSyncInterval(t *testing.T) {
+	t.Setenv("GH_SYNC_INTERVAL", "3h")
+	if got := syncInterval(); got != 3*time.Hour {
+		t.Fatalf("interval = %s", got)
+	}
+	t.Setenv("GH_SYNC_INTERVAL", "5s")
+	if got := syncInterval(); got != time.Minute {
+		t.Fatalf("short interval = %s", got)
+	}
+	t.Setenv("GH_SYNC_INTERVAL", "sometimes")
+	if got := syncInterval(); got != 0 {
+		t.Fatalf("invalid interval = %s", got)
+	}
+	t.Setenv("GH_SYNC_INTERVAL", "")
+	if got := syncInterval(); got != 0 {
+		t.Fatalf("empty interval = %s", got)
+	}
 }
 
 func TestPagesRender(t *testing.T) {

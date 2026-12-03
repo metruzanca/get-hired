@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
@@ -25,6 +26,27 @@ func testApp(t *testing.T) (*App, *store.Store) {
 		return st.LoadSettings(context.Background())
 	}, 1)
 	return New(st, reg, w, ""), st
+}
+
+func TestSyncDueSkipsFreshSources(t *testing.T) {
+	a, st := testApp(t)
+	ctx := context.Background()
+	src, err := st.AddSource(ctx, "test", "https://example.com/jobs", "Example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkSourceSync(ctx, src.ID, "Example", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	summary := a.SyncDue(ctx, time.Hour)
+	if summary.Message != "No sources are due." {
+		t.Fatalf("summary = %+v", summary)
+	}
+	summary = a.SyncDue(ctx, 0)
+	if summary.Message != "Auto sync is off." {
+		t.Fatalf("summary = %+v", summary)
+	}
 }
 
 func TestSnapshotAndMove(t *testing.T) {

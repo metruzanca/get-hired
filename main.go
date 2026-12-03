@@ -174,6 +174,7 @@ func main() {
 	if err := application.EnsurePluginSources(ctx); err != nil {
 		log.Printf("ensure plugin sources: %v", err)
 	}
+	startAutoSync(ctx, application, syncInterval())
 
 	addr := env("GH_ADDR", "0.0.0.0:8080")
 	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
@@ -225,4 +226,52 @@ func envInt(key string, fallback int) int {
 		return fallback
 	}
 	return n
+}
+
+// syncInterval parses GH_SYNC_INTERVAL. An empty or invalid value disables
+// automatic sync. Intervals shorter than a minute are clamped so a typo cannot
+// hammer every source.
+func syncInterval() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("GH_SYNC_INTERVAL"))
+	if raw == "" {
+		return 0
+	}
+	interval, err := time.ParseDuration(raw)
+	if err != nil || interval <= 0 {
+		log.Printf("GH_SYNC_INTERVAL %q is not a positive duration, auto sync is off", raw)
+		return 0
+	}
+	if interval < time.Minute {
+		log.Printf("GH_SYNC_INTERVAL %q is shorter than a minute, using 1m", raw)
+		return time.Minute
+	}
+	return interval
+}
+
+func startAutoSync(ctx context.Context, application *app.App, interval time.Duration) {
+	if interval <= 0 {
+		return
+	}
+	go func() {
+		run := func() {
+			summary := application.SyncDue(ctx, interval)
+			if summary.Message != "" {
+				log.Printf("auto sync: %s", summary.Message)
+			}
+			for _, failure := range summary.Errors {
+				log.Printf("auto sync error: %s", failure)
+			}
+		}
+		run()
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				run()
+			}
+		}
+	}()
 }

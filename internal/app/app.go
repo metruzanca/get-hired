@@ -156,6 +156,31 @@ func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
 func (a *App) SyncAll(ctx context.Context) SyncSummary {
 	a.syncMu.Lock()
 	defer a.syncMu.Unlock()
+	return a.syncSources(ctx, nil)
+}
+
+// SyncDue syncs only enabled sources whose last successful sync is older than
+// interval. An empty or negative interval disables it.
+func (a *App) SyncDue(ctx context.Context, interval time.Duration) SyncSummary {
+	if interval <= 0 {
+		return SyncSummary{Message: "Auto sync is off."}
+	}
+	a.syncMu.Lock()
+	defer a.syncMu.Unlock()
+	now := time.Now()
+	out := a.syncSources(ctx, func(source domain.Source) bool {
+		if source.LastSyncedAt.IsZero() {
+			return true
+		}
+		return now.Sub(source.LastSyncedAt) >= interval
+	})
+	if len(out.Results) == 0 && len(out.Errors) == 0 {
+		out.Message = "No sources are due."
+	}
+	return out
+}
+
+func (a *App) syncSources(ctx context.Context, due func(domain.Source) bool) SyncSummary {
 	sources, err := a.Store.ListSources(ctx)
 	if err != nil {
 		return SyncSummary{Errors: []string{err.Error()}}
@@ -163,6 +188,9 @@ func (a *App) SyncAll(ctx context.Context) SyncSummary {
 	var out SyncSummary
 	for _, source := range sources {
 		if !source.Enabled {
+			continue
+		}
+		if due != nil && !due(source) {
 			continue
 		}
 		res, err := a.syncLocked(ctx, source.ID)
