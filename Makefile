@@ -13,6 +13,7 @@ app:
 plugins:
 	mkdir -p plugins
 	cd plugins/hn-whoishiring && go build -o ../get-hired-plugin-hn-whoishiring .
+	cd plugins/reddit && go build -o ../get-hired-plugin-reddit .
 
 # Regenerate app_gothic.go and app_gothic.js from app.gth and components.gth.
 generate:
@@ -27,17 +28,20 @@ test:
 	go test ./...
 	cd pluginapi && go test ./...
 	cd plugins/hn-whoishiring && go test ./...
+	cd plugins/reddit && go test ./...
 
 fmt:
 	gofmt -w .
 	cd pluginapi && gofmt -w .
 	cd plugins/hn-whoishiring && gofmt -w .
+	cd plugins/reddit && gofmt -w .
 
 vet:
 	go vet ./...
 	cd pluginapi && go vet ./...
 	cd plugins/hn-whoishiring && go vet ./...
+	cd plugins/reddit && go vet ./...
 
 clean:
-	rm -f get-hired plugins/get-hired-plugin-hn-whoishiring
+	rm -f get-hired plugins/get-hired-plugin-hn-whoishiring plugins/get-hired-plugin-reddit
 	rm -rf data

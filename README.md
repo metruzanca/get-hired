@@ -30,6 +30,10 @@ matches in front of you while everything else waits in a searchable backlog.
   month around 11am Eastern, when 600+ companies post remote engineering,
   product, ops, and marketing roles in the comments. Founders answer DMs
   themselves, and most of these posts never reach LinkedIn.
+- **Bundled Reddit plugin** that reads five remote and hiring subreddits:
+  `r/RemoteJobs`, `r/forhire`, `r/remotework`, `r/cscareerquestions`, and
+  `r/digitalnomad`. It keeps `[Hiring]` posts from `r/forhire` and filters
+  hiring words from the two discussion-heavy subreddits.
 
 ## Requirements
 
@@ -148,9 +152,11 @@ Plugin binaries live in `GH_PLUGINS_DIR`. The host skips directories and
 non-executable files, starts each executable, verifies the go-plugin handshake
 and `pluginapi.APIVersion`, and records load failures in the Sources page.
 
-The bundled plugin source lives in
-[`plugins/hn-whoishiring`](plugins/hn-whoishiring). `make build` compiles it to
-`plugins/get-hired-plugin-hn-whoishiring`.
+The bundled plugin sources live in
+[`plugins/hn-whoishiring`](plugins/hn-whoishiring) and
+[`plugins/reddit`](plugins/reddit). `make build` compiles them to
+`plugins/get-hired-plugin-hn-whoishiring` and
+`plugins/get-hired-plugin-reddit`.
 
 The domain vocabulary is in [`GLOSSARY.md`](GLOSSARY.md). The plugin API is a
 small gRPC service:
@@ -171,6 +177,23 @@ A plugin returns leads with a durable `ExternalID`, a URL, a heading, the full
 post text, an author, a posted time, and extracted links. The host deduplicates
 on `(source, external ID)`. See [`docs/plugins.md`](docs/plugins.md) for the
 wire protocol, pagination, error types, and a minimal plugin.
+
+### Reddit setup
+
+Reddit serves subreddit listing pages only to a signed-in browser, so the
+plugin needs a `reddit_session` cookie. On a logged-in `old.reddit.com` tab,
+copy the cookie value from your browser's developer tools, then:
+
+```sh
+mkdir -p ~/.config/get-hired
+printf '%s' 'the-cookie-value' > ~/.config/get-hired/reddit-session
+chmod 600 ~/.config/get-hired/reddit-session
+```
+
+The plugin reads `${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session`.
+Restart the app after writing the file. The cookie expires eventually; when the
+Sources page reports a login error, copy a fresh one. The plugin never logs the
+cookie.
 
 ## Manual search workflows
 

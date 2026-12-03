@@ -209,6 +209,36 @@ thread title.
 The parser uses `golang.org/x/net/html`. Tests use small fixtures in
 `plugins/hn-whoishiring/testdata`.
 
+## The bundled Reddit plugin
+
+`plugins/reddit` reads five subreddit listing pages:
+
+- `r/RemoteJobs`
+- `r/forhire`
+- `r/remotework`
+- `r/cscareerquestions`
+- `r/digitalnomad`
+
+Reddit serves listing pages only to a signed-in browser, so the plugin needs a
+`reddit_session` cookie. It reads the cookie from
+`${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session`. The file must be
+readable only by the app user; the plugin warns when the mode is too open. The
+cookie is never logged. When the cookie expires, Reddit answers with its login
+wall and the plugin reports that a fresh cookie is needed.
+
+The plugin uses
+[`github.com/metruzanca/old-reddit-client`](https://github.com/metruzanca/old-reddit-client)
+and routes its requests through `Host.Do` with a replaceable transport. Reddit
+rejects a generic User-Agent, so the transport sets
+`HTTPRequest.UserAgent` to the client's browser identity. The host still owns
+timeouts, redirects, the response cap, and rate limiting.
+
+Each sync reads up to two listing pages per source, with at least one second
+between requests. `r/forhire` keeps only `[Hiring]` titles. The two
+discussion-heavy subreddits keep only titles that read like a hiring post.
+Self-post text becomes the lead body; link posts use the destination URL.
+Tests use synthetic listing fixtures. A live run needs a local session file.
+
 ## Environment
 
 Plugin subprocesses receive only:

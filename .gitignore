@@ -12,3 +12,6 @@
 .env
 .env.*
 !.env.example
+
+# accidental nested plugin build
+/plugins/reddit/reddit
