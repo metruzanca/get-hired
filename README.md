@@ -172,6 +172,41 @@ post text, an author, a posted time, and extracted links. The host deduplicates
 on `(source, external ID)`. See [`docs/plugins.md`](docs/plugins.md) for the
 wire protocol, pagination, error types, and a minimal plugin.
 
+## Manual search workflows
+
+Some useful sources cannot be honest plugins. Search those by hand and add a
+company manually when a lead is worth tracking.
+
+### LinkedIn early applicants
+
+The LinkedIn guest job endpoint returns `429` to a non-browser User-Agent, and
+scraping LinkedIn violates their terms. get hired does not read it.
+
+1. Open a private window and stay logged out.
+2. Search your job title plus `remote` and set Date posted to Past 24 hours.
+3. In the URL, change `r86400` to `r3600`. The `r` value is the window in
+   seconds, so `r3600` is one hour.
+4. Append `&f_EA=true` for jobs tagged "Be an early applicant".
+
+Fewer applicants means fewer people ahead of you. Apply from that page, then
+add the company manually if you want to track it.
+
+### TrueUp portfolio boards
+
+[TrueUp](https://www.trueup.io/jobs) aggregates the portfolio job boards of
+Sequoia, a16z, First Round, Y Combinator, and other investors. Startup roles
+often appear there before they reach LinkedIn.
+
+TrueUp's search is authenticated, its company pages sit behind Cloudflare, and
+its public jobs page returns the same 15 featured roles with no filters. get
+hired cannot reproduce that search, so open the site and search manually.
+
+### SEC Form D funding signals
+
+Form D filings are public and often precede hiring by two to four weeks. The
+plugin is not built yet. See [`docs/edgar-formd.md`](docs/edgar-formd.md) for
+the verified data sources, the filter rules, and the open design decision.
+
 ## Data and privacy
 
 - The SQLite database holds sources, leads, companies, settings, the resume
@@ -226,6 +261,8 @@ GLOSSARY.md              domain vocabulary
 - Companies come only from rated job postings. If ratings are not configured,
   the Companies tab stays empty until you add companies manually.
 - The company applied date is manual. A lead's Applied stage does not set it.
+- There is no LinkedIn or TrueUp ingestion. See
+  [Manual search workflows](#manual-search-workflows) for the by-hand process.
 - The board and backlog load into memory. Both are fine for the few hundred
   posts a monthly HN thread produces, not for a large continuous feed.
 - The gothic client subset has some sharp edges with local slice copies and
