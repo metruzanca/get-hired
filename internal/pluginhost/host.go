@@ -16,7 +16,8 @@ import (
 // buggy one should not be able to exhaust the host's memory.
 const maxResponseBytes int64 = 16 << 20
 
-// UserAgent is the default identity the host sends. Plugins cannot override it.
+// UserAgent is the default identity the host sends. A plugin may request a
+// different identity per request through HTTPRequest.UserAgent.
 const UserAgent = "get-hired/0.1 (personal job board)"
 
 // Host implements pluginapi.Host for one plugin. Every outbound request goes
@@ -51,8 +52,14 @@ func (h *Host) Do(ctx context.Context, req pluginapi.HTTPRequest) (pluginapi.HTT
 	if err != nil {
 		return pluginapi.HTTPResponse{}, err
 	}
-	// The host owns the User-Agent.
-	httpReq.Header.Set("User-Agent", UserAgent)
+	// The host owns the default User-Agent. A plugin may ask for a specific
+	// identity, which is still subject to the host's timeout, redirect,
+	// response cap, and rate limiting.
+	agent := strings.TrimSpace(req.UserAgent)
+	if agent == "" {
+		agent = UserAgent
+	}
+	httpReq.Header.Set("User-Agent", agent)
 	for k, v := range req.Headers {
 		if strings.EqualFold(k, "User-Agent") {
 			continue

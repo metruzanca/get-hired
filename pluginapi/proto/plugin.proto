@@ -93,6 +93,10 @@ message HTTPRequest {
   bytes body = 4;
   // NoRedirect asks the host to return a 3xx response instead of following it.
   bool no_redirect = 5;
+  // UserAgent overrides the host's default identity for this request. Empty
+  // keeps the default. The host still owns timeout, redirects, the response
+  // cap, and rate limiting.
+  string user_agent = 6;
 }
 
 message HTTPResponse {

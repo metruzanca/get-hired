@@ -76,6 +76,24 @@ func TestHostOverridesUserAgent(t *testing.T) {
 	}
 }
 
+func TestHostUsesRequestedUserAgent(t *testing.T) {
+	const want = "Mozilla/5.0 test browser"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != want {
+			t.Errorf("user agent = %q, want %q", got, want)
+		}
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer srv.Close()
+	host := NewHost(srv.Client(), NewCooldown(), "test")
+	req := pluginHTTPRequest(srv.URL)
+	req.UserAgent = want
+	req.Headers = map[string]string{"User-Agent": "spoofed"}
+	if _, err := host.Do(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRateLimitBackoff(t *testing.T) {
 	resp := &http.Response{Header: http.Header{}}
 	resp.Header.Set("Retry-After", "42")

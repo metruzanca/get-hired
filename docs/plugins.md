@@ -97,7 +97,7 @@ re-sync.
 `pluginapi` is a nested module:
 
 ```go
-const APIVersion = "0.2"
+const APIVersion = "0.3"
 
 type Leads interface {
 	Meta() Meta
@@ -133,7 +133,10 @@ by `ExternalID` across pages.
 
 Use `h.Do` for every outbound request. The host owns:
 
-- The user agent. It overrides any `User-Agent` header from the plugin.
+- The default user agent. A plugin may ask for a different identity with
+  `HTTPRequest.UserAgent`; the host still applies its timeout, redirect
+  policy, response cap, and rate limiting. A `User-Agent` header from the
+  plugin is ignored.
 - The HTTP client timeout and redirect policy.
 - A 16 MiB response cap.
 - Rate-limit detection and per-host cooling.

@@ -223,6 +223,7 @@ func (s *grpcHostServer) Do(ctx context.Context, req *pb.HTTPRequest) (*pb.HTTPR
 		Headers:    req.Headers,
 		Body:       req.Body,
 		NoRedirect: req.NoRedirect,
+		UserAgent:  req.UserAgent,
 	})
 	if err != nil {
 		return nil, err
@@ -254,6 +255,7 @@ func (c *grpcHostClient) Do(ctx context.Context, req HTTPRequest) (HTTPResponse,
 		Headers:    req.Headers,
 		Body:       req.Body,
 		NoRedirect: req.NoRedirect,
+		UserAgent:  req.UserAgent,
 	}, grpc.MaxCallRecvMsgSize(32<<20))
 	if err != nil {
 		return HTTPResponse{}, err

@@ -10,7 +10,7 @@ import (
 
 // APIVersion is the plugin API version. The host refuses a plugin whose
 // Meta().APIVersion differs.
-const APIVersion = "0.2"
+const APIVersion = "0.3"
 
 // Meta describes a plugin to the host.
 type Meta struct {
@@ -101,6 +101,10 @@ type HTTPRequest struct {
 	Body    []byte
 	// NoRedirect returns the first 3xx response instead of following it.
 	NoRedirect bool
+	// UserAgent overrides the host's default identity for this request. Empty
+	// keeps the default. The host still owns timeout, redirects, the response
+	// cap, and rate limiting. A User-Agent in Headers is ignored.
+	UserAgent string
 }
 
 // HTTPResponse is a host-mediated response. The body is read fully and capped
