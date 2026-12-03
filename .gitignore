@@ -15,3 +15,6 @@
 
 # accidental nested plugin build
 /plugins/reddit/reddit
+
+# resume renderer dependencies
+/tools/resume/node_modules/

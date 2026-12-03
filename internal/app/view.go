@@ -154,6 +154,20 @@ type SettingsView struct {
 	ResumeSummaryLabel string
 	RatingSummaryLabel string
 	UsageLabel         string
+	ResumePDFReady     bool
+	ResumePDFLabel     string
+	ResumePDFError     string
+}
+
+// ResumePDFView reports the state of the generated application resume.
+type ResumePDFView struct {
+	Ready          bool
+	Stale          bool
+	Name           string
+	Label          string
+	SizeLabel      string
+	GeneratedLabel string
+	Error          string
 }
 
 type DetailLink struct {

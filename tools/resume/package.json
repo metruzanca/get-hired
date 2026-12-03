@@ -1,0 +1,8 @@
+{
+  "name": "get-hired-resume-tools",
+  "private": true,
+  "description": "Pinned JSON Resume renderer used to generate application PDFs.",
+  "dependencies": {
+    "resume-cli": "3.9.5"
+  }
+}

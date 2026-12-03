@@ -133,6 +133,10 @@ func (p procedures) TestOpenRouter(ctx context.Context, key string, model string
 	return p.app.TestOpenRouter(ctx, app.SettingsInput{APIKey: key, Model: model})
 }
 
+func (p procedures) GenerateResumePDF(ctx context.Context) (app.ResumePDFView, error) {
+	return p.app.GenerateResumePDF(ctx)
+}
+
 func (p procedures) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
 	return p.app.SetSourceEnabled(ctx, id, enabled)
 }

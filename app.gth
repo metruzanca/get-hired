@@ -105,6 +105,7 @@ type Model struct {
 	SettingsRedditSession     string
 	SettingsClearRedditSession bool
 	SettingsError       string
+	ResumePDFRunning    bool
 	TestRunning         bool
 	TestResult          app.KeyTest
 
@@ -177,6 +178,9 @@ type SettingsFailed struct{ Message string }
 type SettingsTestClicked struct{}
 type SettingsTestDone struct{ Result app.KeyTest }
 type SettingsTestFailed struct{ Message string }
+type ResumePDFGenerateClicked struct{}
+type ResumePDFGenerated struct{ View app.ResumePDFView }
+type ResumePDFFailed struct{ Message string }
 
 type SourceToggleClicked struct {
 	ID      int64
@@ -240,6 +244,7 @@ type Procedures interface {
 	ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
 	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string, redditSession string, clearRedditSession bool) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
+	GenerateResumePDF(ctx context.Context) (app.ResumePDFView, error)
 	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
 }
 
@@ -1087,6 +1092,30 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.TestRunning = false
 		m.SettingsError = msg.Message
 
+	case ResumePDFGenerateClicked:
+		m.ResumePDFRunning = true
+		m.SettingsError = ""
+		return m, func() gothic.Msg {
+			view, err := GenerateResumePDF()
+			if err != nil {
+				return ResumePDFFailed{Message: err.Error()}
+			}
+			return ResumePDFGenerated{View: view}
+		}
+	case ResumePDFGenerated:
+		m.ResumePDFRunning = false
+		if msg.View.Error != "" {
+			m.SettingsError = msg.View.Error
+		} else {
+			m.Settings.ResumePDFReady = msg.View.Ready
+			m.Settings.ResumePDFLabel = msg.View.Label
+			m.Settings.ResumePDFError = ""
+			m.Flash = "Resume PDF generated."
+		}
+	case ResumePDFFailed:
+		m.ResumePDFRunning = false
+		m.SettingsError = msg.Message
+
 	case SourceToggleClicked:
 		id := msg.ID
 		enabled := msg.Enabled
@@ -1462,6 +1491,25 @@ view App(model Model) {
 						<p class="hint">{ model.Settings.ResumeSummaryLabel }</p>
 					}
 					<textarea class="code" rows="18" value={ model.SettingsResumeJSON } oninput={ SettingsResumeChanged{Text: event.target.value} } placeholder="Paste a JSON Resume document here."></textarea>
+					<div class="row-actions">
+						<button type="button" class="btn" onclick={ ResumePDFGenerateClicked{} } disabled={ model.ResumePDFRunning || !model.Settings.HasResume }>
+							if model.ResumePDFRunning {
+								<span>Generating...</span>
+							} else {
+								<span>Generate application PDF</span>
+							}
+						</button>
+						if model.Settings.ResumePDFLabel != "" {
+							<span class="meta">{ model.Settings.ResumePDFLabel }</span>
+						}
+						if model.Settings.ResumePDFReady {
+							<span class="chip chip-ok">ready</span>
+						}
+					</div>
+					if model.Settings.ResumePDFError != "" {
+						<p class="error-text">{ model.Settings.ResumePDFError }</p>
+					}
+					<p class="hint">Applications upload this PDF. Run <code>make resume-tools</code> once to install the renderer.</p>
 				</div>
 
 				<div class="panel">

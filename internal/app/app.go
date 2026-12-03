@@ -3,6 +3,8 @@ package app
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -28,13 +30,18 @@ type App struct {
 	Registry *pluginhost.Registry
 	Worker   *rating.Worker
 	ATS      *ats.Worker
+	PDF      *resume.PDFRenderer
 
 	envKey string
 	syncMu sync.Mutex
 }
 
 func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKey string) *App {
-	return &App{Store: st, Registry: reg, Worker: worker, envKey: strings.TrimSpace(envKey)}
+	return &App{
+		Store: st, Registry: reg, Worker: worker,
+		PDF:    resume.NewPDFRenderer(),
+		envKey: strings.TrimSpace(envKey),
+	}
 }
 
 // SetATSWorker wires the linked-job checker. It is optional so tests and
@@ -94,6 +101,13 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 		strings.TrimSpace(redditSession) != "",
 	)
 	snap.Companies, snap.CompanyStats = buildCompanies(companies)
+	if status, err := a.ResumePDFStatus(ctx); err != nil {
+		log.Printf("resume pdf status: %v", err)
+	} else {
+		snap.Settings.ResumePDFReady = status.Ready
+		snap.Settings.ResumePDFLabel = status.Label
+		snap.Settings.ResumePDFError = status.Error
+	}
 	return snap, nil
 }
 
@@ -614,4 +628,85 @@ func (a *App) ResumeSummary(ctx context.Context) (resume.Summary, error) {
 		return resume.Summary{}, err
 	}
 	return resume.Parse(cfg.ResumeJSON)
+}
+
+const resumePDFKind = "resume_pdf"
+
+// ResumePDFStatus reports whether the cached application PDF matches the
+// current master resume. It never renders.
+func (a *App) ResumePDFStatus(ctx context.Context) (ResumePDFView, error) {
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return ResumePDFView{}, err
+	}
+	if strings.TrimSpace(cfg.ResumeJSON) == "" {
+		return ResumePDFView{Label: "Add a master resume first."}, nil
+	}
+	file, err := a.Store.GetFile(ctx, resumePDFKind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ResumePDFView{Label: "Not generated yet.", Stale: true}, nil
+	}
+	if err != nil {
+		return ResumePDFView{}, err
+	}
+	key := a.PDF.CacheKey(cfg.ResumeJSON)
+	if file.SHA256 != key {
+		return ResumePDFView{Label: "Out of date.", Stale: true, SizeLabel: sizeLabel(len(file.Data))}, nil
+	}
+	return ResumePDFView{
+		Ready:          true,
+		Name:           firstNonEmpty(file.Name, "resume.pdf"),
+		Label:          firstNonEmpty(file.Name, "resume.pdf") + " · " + sizeLabel(len(file.Data)),
+		SizeLabel:      sizeLabel(len(file.Data)),
+		GeneratedLabel: syncedLabel(file.UpdatedAt),
+	}, nil
+}
+
+// GenerateResumePDF renders and caches a fresh PDF regardless of the cache.
+func (a *App) GenerateResumePDF(ctx context.Context) (ResumePDFView, error) {
+	if _, _, err := a.EnsureResumePDF(ctx, true); err != nil {
+		return ResumePDFView{Stale: true, Error: err.Error()}, nil
+	}
+	return a.ResumePDFStatus(ctx)
+}
+
+// EnsureResumePDF returns the cached PDF, rendering it when the resume has
+// changed or force is set.
+func (a *App) EnsureResumePDF(ctx context.Context, force bool) ([]byte, string, error) {
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	if strings.TrimSpace(cfg.ResumeJSON) == "" {
+		return nil, "", fmt.Errorf("add a master resume before applying")
+	}
+	if _, err := resume.Parse(cfg.ResumeJSON); err != nil {
+		return nil, "", err
+	}
+	key := a.PDF.CacheKey(cfg.ResumeJSON)
+	if !force {
+		if file, err := a.Store.GetFile(ctx, resumePDFKind); err == nil && file.SHA256 == key && len(file.Data) > 0 {
+			return file.Data, firstNonEmpty(file.Name, "resume.pdf"), nil
+		}
+	}
+	pdf, err := a.PDF.Render(ctx, cfg.ResumeJSON)
+	if err != nil {
+		return nil, "", err
+	}
+	name := "resume.pdf"
+	if err := a.Store.SaveFile(ctx, resumePDFKind, name, "application/pdf", key, pdf); err != nil {
+		return nil, "", err
+	}
+	return pdf, name, nil
+}
+
+func sizeLabel(n int) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	default:
+		return fmt.Sprintf("%d B", n)
+	}
 }

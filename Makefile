@@ -1,4 +1,4 @@
-.PHONY: all build app plugins generate dev test fmt vet clean
+.PHONY: all build app plugins generate dev test fmt vet clean resume-tools
 
 all: build
 
@@ -19,8 +19,12 @@ plugins:
 generate:
 	go generate ./...
 
+# Install the pinned JSON Resume renderer used for application PDFs.
+resume-tools:
+	PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix tools/resume --no-audit --no-fund
+
 # Build everything and start the server.
-dev: build
+dev: build resume-tools
 	./get-hired
 
 # Run the root module and every nested module.

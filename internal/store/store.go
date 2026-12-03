@@ -83,7 +83,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 3 {
+	if version > 4 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -98,6 +98,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 3 {
 		if err := migrateV3(db); err != nil {
+			return err
+		}
+	}
+	if version < 4 {
+		if err := migrateV4(db); err != nil {
 			return err
 		}
 	}
@@ -267,6 +272,55 @@ func migrateV3(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 3"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV4(db *sql.DB) error {
+	statements := []string{
+		`CREATE TABLE IF NOT EXISTS application_files (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			kind TEXT NOT NULL UNIQUE,
+			name TEXT NOT NULL DEFAULT '',
+			mime TEXT NOT NULL DEFAULT '',
+			sha256 TEXT NOT NULL DEFAULT '',
+			data BLOB NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS application_answers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			question_key TEXT NOT NULL UNIQUE,
+			question_text TEXT NOT NULL DEFAULT '',
+			field_type TEXT NOT NULL DEFAULT '',
+			answer TEXT NOT NULL DEFAULT '',
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS applications (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+			provider TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT '',
+			url TEXT NOT NULL DEFAULT '',
+			confirmation TEXT NOT NULL DEFAULT '',
+			error TEXT NOT NULL DEFAULT '',
+			answers_json TEXT NOT NULL DEFAULT '',
+			started_at TEXT NOT NULL,
+			submitted_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_applications_lead ON applications(lead_id)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v4: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 4"); err != nil {
 		return err
 	}
 	return tx.Commit()
