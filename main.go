@@ -255,7 +255,7 @@ func startAutoSync(ctx context.Context, application *app.App, interval time.Dura
 	go func() {
 		run := func() {
 			summary := application.SyncDue(ctx, interval)
-			if summary.Message != "" {
+			if len(summary.Results) > 0 || len(summary.Errors) > 0 {
 				log.Printf("auto sync: %s", summary.Message)
 			}
 			for _, failure := range summary.Errors {

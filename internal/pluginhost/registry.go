@@ -244,7 +244,7 @@ func (r *Registry) Close() {
 // out; proxy and TLS variables stay in.
 func pluginEnv() []string {
 	allow := []string{
-		"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ",
+		"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ", "XDG_CONFIG_HOME",
 		"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
 		"http_proxy", "https_proxy", "no_proxy", "all_proxy",
 		"SSL_CERT_FILE", "SSL_CERT_DIR",
