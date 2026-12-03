@@ -75,10 +75,15 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	plugins := a.pluginRows()
+	redditSession, err := a.Store.PluginSetting(ctx, "reddit", "session")
+	if err != nil {
+		return Snapshot{}, err
+	}
 	snap := buildSnapshot(
 		board, backlog, stats, sources, plugins,
 		a.Registry.Dir(), a.Registry.DirError(),
 		cfg, a.SettingsFromEnv(),
+		strings.TrimSpace(redditSession) != "",
 	)
 	snap.Companies, snap.CompanyStats = buildCompanies(companies)
 	return snap, nil
@@ -507,6 +512,18 @@ func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
 		Preferences:     strings.TrimSpace(in.Preferences),
 	}
 	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
+		return err
+	}
+	session := strings.TrimSpace(in.RedditSession)
+	if in.ClearRedditSession {
+		session = ""
+	} else if session == "" {
+		session, err = a.Store.PluginSetting(ctx, "reddit", "session")
+		if err != nil {
+			return err
+		}
+	}
+	if err := a.Store.SetPluginSetting(ctx, "reddit", "session", session); err != nil {
 		return err
 	}
 	_ = a.Store.SetRatingError(ctx, "")

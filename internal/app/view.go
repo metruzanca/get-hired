@@ -127,6 +127,7 @@ type SettingsView struct {
 	ResumeJSON         string
 	KeySet             bool
 	KeyFromEnv         bool
+	RedditSessionSet   bool
 	HasResume          bool
 	ResumeName         string
 	ResumeLabel        string
@@ -279,13 +280,15 @@ type CompanyCreated struct {
 
 // SettingsInput is the settings form payload.
 type SettingsInput struct {
-	APIKey      string
-	ClearKey    bool
-	Model       string
-	Threshold   string
-	AutoPromote bool
-	ResumeJSON  string
-	Preferences string
+	APIKey             string
+	ClearKey           bool
+	Model              string
+	Threshold          string
+	AutoPromote        bool
+	ResumeJSON         string
+	Preferences        string
+	RedditSession      string
+	ClearRedditSession bool
 }
 
 // SyncResult describes one source sync.
@@ -330,6 +333,7 @@ func buildSnapshot(
 	pluginDirErr string,
 	cfg store.Settings,
 	keyFromEnv bool,
+	redditSessionSet bool,
 ) Snapshot {
 	s := Snapshot{
 		Board:        buildColumns(board),
@@ -341,6 +345,7 @@ func buildSnapshot(
 		PluginDirErr: pluginDirErr,
 	}
 	s.Settings = buildSettings(cfg, keyFromEnv)
+	s.Settings.RedditSessionSet = redditSessionSet
 	s.Settings.RatingSummaryLabel = fmt.Sprintf("%d rated · %d queued · %d running · %d failed",
 		stats.DoneRatings, stats.PendingRatings, stats.RunningRatings, stats.FailedRatings)
 	s.Settings.UsageLabel = s.Stats.UsageLabel

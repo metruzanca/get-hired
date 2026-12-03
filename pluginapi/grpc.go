@@ -244,6 +244,17 @@ func (s *grpcHostServer) Log(_ context.Context, req *pb.LogRequest) (*pb.LogResp
 	return &pb.LogResponse{}, nil
 }
 
+func (s *grpcHostServer) Setting(ctx context.Context, req *pb.SettingRequest) (*pb.SettingResponse, error) {
+	if s.impl == nil {
+		return &pb.SettingResponse{}, nil
+	}
+	value, err := s.impl.Setting(ctx, req.Key)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.SettingResponse{Value: value}, nil
+}
+
 type grpcHostClient struct {
 	client pb.HostClient
 }
@@ -271,6 +282,14 @@ func (c *grpcHostClient) Do(ctx context.Context, req HTTPRequest) (HTTPResponse,
 
 func (c *grpcHostClient) Logf(format string, args ...any) {
 	_, _ = c.client.Log(context.Background(), &pb.LogRequest{Message: fmt.Sprintf(format, args...)})
+}
+
+func (c *grpcHostClient) Setting(ctx context.Context, key string) (string, error) {
+	resp, err := c.client.Setting(ctx, &pb.SettingRequest{Key: key})
+	if err != nil {
+		return "", err
+	}
+	return resp.Value, nil
 }
 
 // ---- error conversions ----

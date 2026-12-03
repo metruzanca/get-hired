@@ -170,6 +170,22 @@ func TestFetchReadsListingThroughHost(t *testing.T) {
 	}
 }
 
+func TestFetchUsesConfiguredSession(t *testing.T) {
+	oldPath := sessionPath
+	sessionPath = filepath.Join(t.TempDir(), "missing")
+	defer func() { sessionPath = oldPath }()
+
+	host := &fakeHost{body: []byte(listingFixture), status: 200, setting: "from-settings"}
+	if _, err := (Reddit{}).Fetch(context.Background(), pluginapi.FetchRequest{
+		SourceURL: "https://old.reddit.com/r/RemoteJobs/new/",
+	}, host); err != nil {
+		t.Fatal(err)
+	}
+	if host.last.Headers["Cookie"] != "reddit_session=from-settings" {
+		t.Fatalf("cookie = %q", host.last.Headers["Cookie"])
+	}
+}
+
 func TestFetchSecondPageDoesNotAskForAnother(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "reddit-session")
@@ -201,7 +217,7 @@ func TestFetchMissingSession(t *testing.T) {
 	_, err := (Reddit{}).Fetch(context.Background(), pluginapi.FetchRequest{
 		SourceURL: "https://old.reddit.com/r/RemoteJobs/new/",
 	}, &fakeHost{})
-	if err == nil || !strings.Contains(err.Error(), "session file") {
+	if err == nil || !strings.Contains(err.Error(), "session is not set") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -220,6 +236,11 @@ func TestMapRedditError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "login required") {
 		t.Fatalf("error = %v", err)
 	}
+
+	err = mapRedditError(&oldreddit.HTTPError{StatusCode: 403})
+	if err == nil || !strings.Contains(err.Error(), "reddit rejected") {
+		t.Fatalf("error = %v", err)
+	}
 }
 
 type fakeHost struct {
@@ -228,6 +249,8 @@ type fakeHost struct {
 	headers    map[string]string
 	rateLimit  bool
 	retryAfter time.Duration
+	setting    string
+	settingErr error
 	last       pluginapi.HTTPRequest
 }
 
@@ -244,6 +267,10 @@ func (f *fakeHost) Do(_ context.Context, req pluginapi.HTTPRequest) (pluginapi.H
 		RateLimited: f.rateLimit,
 		RetryAfter:  f.retryAfter,
 	}, nil
+}
+
+func (f *fakeHost) Setting(context.Context, string) (string, error) {
+	return f.setting, f.settingErr
 }
 
 func (f *fakeHost) Logf(string, ...any) {}

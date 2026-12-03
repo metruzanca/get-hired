@@ -24,13 +24,28 @@ const UserAgent = "get-hired/0.1 (personal job board)"
 // through here, so the host owns the user agent, timeouts, response cap, and
 // per-host cooldown.
 type Host struct {
-	client *http.Client
-	cool   *Cooldown
-	name   string
+	client  *http.Client
+	cool    *Cooldown
+	name    string
+	setting func(context.Context, string) (string, error)
 }
 
 func NewHost(client *http.Client, cool *Cooldown, name string) *Host {
 	return &Host{client: client, cool: cool, name: name}
+}
+
+// SetSettingProvider wires the per-plugin configuration lookup. The registry
+// sets it when it loads a plugin.
+func (h *Host) SetSettingProvider(f func(context.Context, string) (string, error)) {
+	h.setting = f
+}
+
+// Setting returns a configuration value the app stores for this plugin.
+func (h *Host) Setting(ctx context.Context, key string) (string, error) {
+	if h.setting == nil {
+		return "", nil
+	}
+	return h.setting(ctx, key)
 }
 
 func (h *Host) Do(ctx context.Context, req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, error) {

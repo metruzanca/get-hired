@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Host_Do_FullMethodName  = "/gethired.plugin.v1.Host/Do"
-	Host_Log_FullMethodName = "/gethired.plugin.v1.Host/Log"
+	Host_Do_FullMethodName      = "/gethired.plugin.v1.Host/Do"
+	Host_Log_FullMethodName     = "/gethired.plugin.v1.Host/Log"
+	Host_Setting_FullMethodName = "/gethired.plugin.v1.Host/Setting"
 )
 
 // HostClient is the client API for Host service.
@@ -33,6 +34,9 @@ const (
 type HostClient interface {
 	Do(ctx context.Context, in *HTTPRequest, opts ...grpc.CallOption) (*HTTPResponse, error)
 	Log(ctx context.Context, in *LogRequest, opts ...grpc.CallOption) (*LogResponse, error)
+	// Setting returns a configuration value the app stores for this plugin.
+	// An unknown key returns an empty value.
+	Setting(ctx context.Context, in *SettingRequest, opts ...grpc.CallOption) (*SettingResponse, error)
 }
 
 type hostClient struct {
@@ -63,6 +67,16 @@ func (c *hostClient) Log(ctx context.Context, in *LogRequest, opts ...grpc.CallO
 	return out, nil
 }
 
+func (c *hostClient) Setting(ctx context.Context, in *SettingRequest, opts ...grpc.CallOption) (*SettingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SettingResponse)
+	err := c.cc.Invoke(ctx, Host_Setting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HostServer is the server API for Host service.
 // All implementations must embed UnimplementedHostServer
 // for forward compatibility.
@@ -73,6 +87,9 @@ func (c *hostClient) Log(ctx context.Context, in *LogRequest, opts ...grpc.CallO
 type HostServer interface {
 	Do(context.Context, *HTTPRequest) (*HTTPResponse, error)
 	Log(context.Context, *LogRequest) (*LogResponse, error)
+	// Setting returns a configuration value the app stores for this plugin.
+	// An unknown key returns an empty value.
+	Setting(context.Context, *SettingRequest) (*SettingResponse, error)
 	mustEmbedUnimplementedHostServer()
 }
 
@@ -88,6 +105,9 @@ func (UnimplementedHostServer) Do(context.Context, *HTTPRequest) (*HTTPResponse,
 }
 func (UnimplementedHostServer) Log(context.Context, *LogRequest) (*LogResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Log not implemented")
+}
+func (UnimplementedHostServer) Setting(context.Context, *SettingRequest) (*SettingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Setting not implemented")
 }
 func (UnimplementedHostServer) mustEmbedUnimplementedHostServer() {}
 func (UnimplementedHostServer) testEmbeddedByValue()              {}
@@ -146,6 +166,24 @@ func _Host_Log_Handler(srv interface{}, ctx context.Context, dec func(interface{
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Host_Setting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SettingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostServer).Setting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Host_Setting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostServer).Setting(ctx, req.(*SettingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Host_ServiceDesc is the grpc.ServiceDesc for Host service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -160,6 +198,10 @@ var Host_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Log",
 			Handler:    _Host_Log_Handler,
+		},
+		{
+			MethodName: "Setting",
+			Handler:    _Host_Setting_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -97,7 +97,7 @@ re-sync.
 `pluginapi` is a nested module:
 
 ```go
-const APIVersion = "0.3"
+const APIVersion = "0.4"
 
 type Leads interface {
 	Meta() Meta
@@ -106,6 +106,7 @@ type Leads interface {
 
 type Host interface {
 	Do(ctx context.Context, req HTTPRequest) (HTTPResponse, error)
+	Setting(ctx context.Context, key string) (string, error)
 	Logf(format string, args ...any)
 }
 ```
@@ -220,11 +221,12 @@ The parser uses `golang.org/x/net/html`. Tests use small fixtures in
 - `r/digitalnomad`
 
 Reddit serves listing pages only to a signed-in browser, so the plugin needs a
-`reddit_session` cookie. It reads the cookie from
-`${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session`. The file must be
-readable only by the app user; the plugin warns when the mode is too open. The
-cookie is never logged. When the cookie expires, Reddit answers with its login
-wall and the plugin reports that a fresh cookie is needed.
+`reddit_session` cookie. Add it on the Settings page. The host passes it to the
+plugin through `Host.Setting`; the cookie is never logged. When the cookie
+expires, Reddit answers with its login wall and the plugin reports that a fresh
+cookie is needed. A session file at
+`${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session` is still accepted as a
+fallback.
 
 The plugin uses
 [`github.com/metruzanca/old-reddit-client`](https://github.com/metruzanca/old-reddit-client)
@@ -237,7 +239,15 @@ Each sync reads up to two listing pages per source, with at least one second
 between requests. `r/forhire` keeps only `[Hiring]` titles. The two
 discussion-heavy subreddits keep only titles that read like a hiring post.
 Self-post text becomes the lead body; link posts use the destination URL.
-Tests use synthetic listing fixtures. A live run needs a local session file.
+Tests use synthetic listing fixtures. A live run needs a session in Settings.
+
+## Settings
+
+The host can serve per-plugin configuration through `Host.Setting`. The app
+stores these values in the `settings` table under
+`plugin:<plugin>:<key>`; an unknown key returns an empty string. The bundled
+Reddit plugin uses the `session` key for its `reddit_session` cookie. The value
+is set in the Settings page and never written to a plugin file.
 
 ## Environment
 
@@ -252,8 +262,8 @@ SSL_CERT_FILE, SSL_CERT_DIR
 ```
 
 The app's API keys and database path are not passed. A plugin that needs
-configuration should add a source setting or read its own file; the current API
-does not include plugin settings.
+configuration should read it through `Host.Setting`; the app stores the value
+in its own database and never puts it in the plugin environment.
 
 ## Notes
 

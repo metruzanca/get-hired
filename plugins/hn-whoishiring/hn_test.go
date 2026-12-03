@@ -104,6 +104,8 @@ func (f *fakeHost) Do(_ context.Context, req pluginapi.HTTPRequest) (pluginapi.H
 
 func (f *fakeHost) Logf(string, ...any) {}
 
+func (f *fakeHost) Setting(context.Context, string) (string, error) { return "", nil }
+
 func TestFetchFromProfile(t *testing.T) {
 	host := &fakeHost{pages: map[string][]byte{
 		"https://news.ycombinator.com/submitted?id=whoishiring": readFixture(t, "submitted.html"),

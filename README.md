@@ -176,6 +176,7 @@ type Leads interface {
 
 type Host interface {
 	Do(ctx context.Context, req HTTPRequest) (HTTPResponse, error)
+	Setting(ctx context.Context, key string) (string, error)
 	Logf(format string, args ...any)
 }
 ```
@@ -188,19 +189,19 @@ wire protocol, pagination, error types, and a minimal plugin.
 ### Reddit setup
 
 Reddit serves subreddit listing pages only to a signed-in browser, so the
-plugin needs a `reddit_session` cookie. On a logged-in `old.reddit.com` tab,
-copy the cookie value from your browser's developer tools, then:
+plugin needs a `reddit_session` cookie. The plugin loads and declares its
+sources without one, but every sync fails until a session is added.
 
-```sh
-mkdir -p ~/.config/get-hired
-printf '%s' 'the-cookie-value' > ~/.config/get-hired/reddit-session
-chmod 600 ~/.config/get-hired/reddit-session
-```
+1. Sign in at `old.reddit.com`.
+2. Open your browser's developer tools, find the `reddit_session` cookie, and
+   copy its value.
+3. Open **Settings**, paste the value under **Reddit**, and save.
 
-The plugin reads `${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session`.
-Restart the app after writing the file. The cookie expires eventually; when the
-Sources page reports a login error, copy a fresh one. The plugin never logs the
-cookie.
+The session is stored in the local SQLite database and passed to the plugin
+through the host settings API. It is never logged. When it expires, the
+Sources page reports a login error; replace the session in Settings. A session
+file at `${XDG_CONFIG_HOME:-~/.config}/get-hired/reddit-session` still works as
+a fallback.
 
 ## Manual search workflows
 
@@ -245,8 +246,8 @@ the verified data sources, the filter rules, and the open design decision.
   OpenRouter.
 - The resume, matching preferences, and post text are sent to OpenRouter for
   rating. The app does not send anything else.
-- The API key is stored in SQLite unless you use `OPENROUTER_API_KEY`, which
-  takes precedence.
+- The API key and the Reddit session are stored in SQLite. `OPENROUTER_API_KEY`
+  takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` are not passed to them.
 - The app does not delete old leads when a new HN thread appears. Everything

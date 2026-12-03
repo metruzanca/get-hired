@@ -109,9 +109,19 @@ type Registry struct {
 	order   []string
 }
 
+// SettingsFunc looks up a plugin configuration value. The plugin name scopes
+// the key so two plugins can use the same setting name.
+type SettingsFunc func(ctx context.Context, plugin, key string) (string, error)
+
 // Load scans dir for executables and starts each one. A broken plugin is
 // logged and listed with its error; it never prevents the app from starting.
 func Load(dir string, client *http.Client, cool *Cooldown) *Registry {
+	return LoadWithSettings(dir, client, cool, nil)
+}
+
+// LoadWithSettings is Load with a per-plugin settings lookup. A plugin can read
+// these values through Host.Setting.
+func LoadWithSettings(dir string, client *http.Client, cool *Cooldown, settings SettingsFunc) *Registry {
 	r := &Registry{dir: dir, clients: map[string]*Client{}}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -133,7 +143,7 @@ func Load(dir string, client *http.Client, cool *Cooldown) *Registry {
 		if info.Mode()&0o111 == 0 {
 			continue
 		}
-		plugin, err := loadOne(path, client, cool)
+		plugin, err := loadOne(path, client, cool, settings)
 		if err != nil {
 			log.Printf("pluginhost: %s: %v", path, err)
 			r.infos = append(r.infos, Info{Path: path, Error: err.Error()})
@@ -154,7 +164,7 @@ func Load(dir string, client *http.Client, cool *Cooldown) *Registry {
 	return r
 }
 
-func loadOne(path string, client *http.Client, cool *Cooldown) (*Client, error) {
+func loadOne(path string, client *http.Client, cool *Cooldown, settings SettingsFunc) (*Client, error) {
 	cmd := exec.Command(path)
 	cmd.Env = pluginEnv()
 	pc := goplugin.NewClient(&goplugin.ClientConfig{
@@ -192,11 +202,17 @@ func loadOne(path string, client *http.Client, cool *Cooldown) (*Client, error) 
 		pc.Kill()
 		return nil, fmt.Errorf("plugin API %q is incompatible with host API %q", meta.APIVersion, pluginapi.APIVersion)
 	}
+	host := NewHost(client, cool, meta.Name)
+	if settings != nil {
+		host.SetSettingProvider(func(ctx context.Context, key string) (string, error) {
+			return settings(ctx, meta.Name, key)
+		})
+	}
 	return &Client{
 		meta:  meta,
 		path:  path,
 		leads: leads,
-		host:  NewHost(client, cool, meta.Name),
+		host:  host,
 		kill:  pc.Kill,
 	}, nil
 }

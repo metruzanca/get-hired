@@ -101,6 +101,8 @@ type Model struct {
 	SettingsAutoPromote bool
 	SettingsResumeJSON  string
 	SettingsPreferences string
+	SettingsRedditSession     string
+	SettingsClearRedditSession bool
 	SettingsError       string
 	TestRunning         bool
 	TestResult          app.KeyTest
@@ -164,6 +166,8 @@ type SettingsThresholdChanged struct{ Text string }
 type SettingsAutoPromoteChanged struct{ Checked bool }
 type SettingsResumeChanged struct{ Text string }
 type SettingsPreferencesChanged struct{ Text string }
+type SettingsRedditSessionChanged struct{ Text string }
+type SettingsClearRedditSessionChanged struct{ Checked bool }
 type SettingsSaveClicked struct{}
 type SettingsSaved struct{}
 type SettingsFailed struct{ Message string }
@@ -229,7 +233,7 @@ type Procedures interface {
 	RenameCompany(ctx context.Context, id int64, name string) (int64, error)
 	MarkCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
 	ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
-	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string) error
+	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string, redditSession string, clearRedditSession bool) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
 	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
 }
@@ -984,6 +988,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsPreferences = msg.Text
 		m.SettingsDirty = true
 		m.SettingsError = ""
+	case SettingsRedditSessionChanged:
+		m.SettingsRedditSession = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
+	case SettingsClearRedditSessionChanged:
+		m.SettingsClearRedditSession = msg.Checked
+		m.SettingsDirty = true
+		m.SettingsError = ""
 	case SettingsSaveClicked:
 		key := m.SettingsKeyInput
 		clearKey := m.SettingsClearKey
@@ -992,11 +1004,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		autoPromote := m.SettingsAutoPromote
 		resumeJSON := m.SettingsResumeJSON
 		preferences := m.SettingsPreferences
+		redditSession := m.SettingsRedditSession
+		clearRedditSession := m.SettingsClearRedditSession
 		m.SettingsSaving = true
 		m.SettingsError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				err := SaveSettings(key, clearKey, model, threshold, autoPromote, resumeJSON, preferences)
+				err := SaveSettings(key, clearKey, model, threshold, autoPromote, resumeJSON, preferences, redditSession, clearRedditSession)
 				if err != nil {
 					return SettingsFailed{Message: err.Error()}
 				}
@@ -1009,6 +1023,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsDirty = false
 		m.SettingsKeyInput = ""
 		m.SettingsClearKey = false
+		m.SettingsRedditSession = ""
+		m.SettingsClearRedditSession = false
 		m.Flash = "Settings saved."
 		m.ErrorMessage = ""
 	case SettingsFailed:
@@ -1322,7 +1338,7 @@ view App(model Model) {
 				<div class="page-head">
 					<div>
 						<h1>Settings</h1>
-						<p class="meta">The master resume and OpenRouter key stay in the local SQLite database.</p>
+						<p class="meta">The master resume, OpenRouter key, and Reddit session stay in the local SQLite database.</p>
 					</div>
 					<button type="button" class="btn primary" onclick={ SettingsSaveClicked{} } disabled={ model.SettingsSaving }>
 						if model.SettingsSaving {
@@ -1385,6 +1401,24 @@ view App(model Model) {
 							<span class="ok-text">{ model.TestResult.SummaryLabel }</span>
 						}
 					</div>
+				</div>
+
+				<div class="panel">
+					<h2>Reddit</h2>
+					<p class="meta">The Reddit plugin is loaded, but its sources cannot sync until a session cookie is added.</p>
+					<label>
+						<span>Session cookie</span>
+						<input class="token" type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={ model.SettingsRedditSession } oninput={ SettingsRedditSessionChanged{Text: event.target.value} } placeholder="reddit_session value" />
+					</label>
+					if model.Settings.RedditSessionSet {
+						<p class="hint">A session is stored. Leave the field empty to keep it.</p>
+						<label class="check">
+							<input type="checkbox" checked={ model.SettingsClearRedditSession } onchange={ SettingsClearRedditSessionChanged{Checked: event.target.checked} } />
+							<span>Clear the stored session</span>
+						</label>
+					} else {
+						<p class="hint">Copy the reddit_session cookie value from a logged-in old.reddit.com browser.</p>
+					}
 				</div>
 
 				<div class="panel">

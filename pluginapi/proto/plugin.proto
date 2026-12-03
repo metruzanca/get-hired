@@ -10,6 +10,9 @@ option go_package = "github.com/metruzanca/get-hired/pluginapi/gen;pluginpb";
 service Host {
   rpc Do(HTTPRequest) returns (HTTPResponse);
   rpc Log(LogRequest) returns (LogResponse);
+  // Setting returns a configuration value the app stores for this plugin.
+  // An unknown key returns an empty value.
+  rpc Setting(SettingRequest) returns (SettingResponse);
 }
 
 // Leads is served by a plugin and called by get-hired. A plugin turns one
@@ -112,3 +115,11 @@ message LogRequest {
 }
 
 message LogResponse {}
+
+message SettingRequest {
+  string key = 1;
+}
+
+message SettingResponse {
+  string value = 1;
+}

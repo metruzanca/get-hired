@@ -94,6 +94,22 @@ func TestHostUsesRequestedUserAgent(t *testing.T) {
 	}
 }
 
+func TestHostSetting(t *testing.T) {
+	host := NewHost(http.DefaultClient, NewCooldown(), "test")
+	if got, err := host.Setting(context.Background(), "session"); err != nil || got != "" {
+		t.Fatalf("unset setting = %q, %v", got, err)
+	}
+	host.SetSettingProvider(func(_ context.Context, key string) (string, error) {
+		if key != "session" {
+			t.Errorf("key = %q", key)
+		}
+		return "cookie", nil
+	})
+	if got, err := host.Setting(context.Background(), "session"); err != nil || got != "cookie" {
+		t.Fatalf("setting = %q, %v", got, err)
+	}
+}
+
 func TestRateLimitBackoff(t *testing.T) {
 	resp := &http.Response{Header: http.Header{}}
 	resp.Header.Set("Retry-After", "42")

@@ -298,6 +298,34 @@ func (s *Store) SaveSettings(ctx context.Context, cfg Settings) error {
 	return tx.Commit()
 }
 
+// PluginSetting returns a configuration value stored for one plugin. Unknown
+// plugins and keys return an empty string.
+func (s *Store) PluginSetting(ctx context.Context, plugin, key string) (string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT value FROM settings WHERE key = ?`, pluginSettingKey(plugin, key)).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return value, err
+}
+
+// SetPluginSetting stores a configuration value for one plugin. The settings
+// table is a key/value store, so this needs no schema change.
+func (s *Store) SetPluginSetting(ctx context.Context, plugin, key, value string) error {
+	now := dbTime(time.Now())
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings(key, value, updated_at) VALUES(?, ?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		pluginSettingKey(plugin, key), value, now,
+	)
+	return err
+}
+
+func pluginSettingKey(plugin, key string) string {
+	return "plugin:" + plugin + ":" + key
+}
+
 func (s *Store) GetSetting(ctx context.Context, key string) (string, bool, error) {
 	var value string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)

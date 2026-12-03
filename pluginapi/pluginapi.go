@@ -10,7 +10,7 @@ import (
 
 // APIVersion is the plugin API version. The host refuses a plugin whose
 // Meta().APIVersion differs.
-const APIVersion = "0.3"
+const APIVersion = "0.4"
 
 // Meta describes a plugin to the host.
 type Meta struct {
@@ -88,6 +88,9 @@ type Host interface {
 	// Do performs an HTTP request through the host. The host owns the user
 	// agent, timeout, redirect policy, response size cap, and rate limiting.
 	Do(ctx context.Context, req HTTPRequest) (HTTPResponse, error)
+	// Setting returns a configuration value the app stores for this plugin.
+	// An unknown key returns an empty value.
+	Setting(ctx context.Context, key string) (string, error)
 	// Logf writes a line to the get-hired log, prefixed with the plugin name.
 	Logf(format string, args ...any)
 }

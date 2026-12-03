@@ -134,6 +134,41 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsRedditSession(t *testing.T) {
+	a, st := testApp(t)
+	ctx := context.Background()
+	base := SettingsInput{
+		Model:       "test/model",
+		Threshold:   "70",
+		ResumeJSON:  `{"basics":{"name":"Ada"}}`,
+		Preferences: "Remote",
+	}
+	base.RedditSession = "session-one"
+	if err := a.SaveSettings(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.PluginSetting(ctx, "reddit", "session"); err != nil || got != "session-one" {
+		t.Fatalf("session = %q, %v", got, err)
+	}
+
+	// An empty input keeps the stored session.
+	base.RedditSession = ""
+	if err := a.SaveSettings(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.PluginSetting(ctx, "reddit", "session"); got != "session-one" {
+		t.Fatalf("session after empty save = %q", got)
+	}
+
+	base.ClearRedditSession = true
+	if err := a.SaveSettings(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.PluginSetting(ctx, "reddit", "session"); got != "" {
+		t.Fatalf("session after clear = %q", got)
+	}
+}
+
 func TestEnsureSourcesSeedsDeclaredSources(t *testing.T) {
 	a, st := testApp(t)
 	ctx := context.Background()

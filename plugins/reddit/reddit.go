@@ -62,7 +62,7 @@ func (r Reddit) Fetch(ctx context.Context, req pluginapi.FetchRequest, host plug
 		target = req.PageURL
 	}
 
-	client, err := newClient(host)
+	client, err := newClient(ctx, host)
 	if err != nil {
 		return pluginapi.FetchResult{}, err
 	}
@@ -94,8 +94,8 @@ func (r Reddit) Fetch(ctx context.Context, req pluginapi.FetchRequest, host plug
 	}, nil
 }
 
-func newClient(host pluginapi.Host) (*oldreddit.Client, error) {
-	session, err := readSession(host)
+func newClient(ctx context.Context, host pluginapi.Host) (*oldreddit.Client, error) {
+	session, err := configuredSession(ctx, host)
 	if err != nil {
 		return nil, err
 	}
@@ -108,18 +108,29 @@ func newClient(host pluginapi.Host) (*oldreddit.Client, error) {
 	return client, nil
 }
 
+// configuredSession prefers the value stored in the app settings and falls
+// back to the session file for a manually configured install.
+func configuredSession(ctx context.Context, host pluginapi.Host) (string, error) {
+	if session, err := host.Setting(ctx, "session"); err != nil {
+		return "", fmt.Errorf("read reddit session setting: %w", err)
+	} else if strings.TrimSpace(session) != "" {
+		return strings.TrimSpace(session), nil
+	}
+	return readSession(host)
+}
+
 func readSession(host pluginapi.Host) (string, error) {
 	path := sessionPath
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return "", fmt.Errorf("reddit session file %s is missing: copy the reddit_session cookie from a logged-in browser into that file and run chmod 600 on it", path)
+			return "", fmt.Errorf("reddit session is not set: add the reddit_session cookie in Settings, or write it to %s and run chmod 600 on it", path)
 		}
 		return "", fmt.Errorf("read reddit session file %s: %w", path, err)
 	}
 	session := strings.TrimSpace(string(data))
 	if session == "" {
-		return "", fmt.Errorf("reddit session file %s is empty", path)
+		return "", fmt.Errorf("reddit session is not set: add the reddit_session cookie in Settings, or write it to %s", path)
 	}
 	if info, statErr := os.Stat(path); statErr == nil {
 		if mode := info.Mode().Perm(); mode&0o077 != 0 {
@@ -314,7 +325,7 @@ func normalizeText(s string) string {
 
 func mapRedditError(err error) error {
 	if errors.Is(err, oldreddit.ErrLoginRequired) || errors.Is(err, oldreddit.ErrNotConfigured) {
-		return fmt.Errorf("reddit login required: the reddit_session cookie is missing or expired; write a fresh cookie to %s and run chmod 600 on it", sessionPath)
+		return fmt.Errorf("reddit login required: add a fresh reddit_session cookie in Settings, or write it to %s and run chmod 600 on it", sessionPath)
 	}
 	var gone *oldreddit.GoneError
 	if errors.As(err, &gone) {
@@ -322,8 +333,11 @@ func mapRedditError(err error) error {
 	}
 	var httpErr *oldreddit.HTTPError
 	if errors.As(err, &httpErr) {
-		if httpErr.StatusCode == http.StatusTooManyRequests {
+		switch httpErr.StatusCode {
+		case http.StatusTooManyRequests:
 			return &pluginapi.RateLimit{Status: http.StatusTooManyRequests, RetryAfter: httpErr.RetryAfter}
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return fmt.Errorf("reddit rejected the request with status %d: add a fresh reddit_session cookie in Settings, or check the session file", httpErr.StatusCode)
 		}
 		return &pluginapi.StatusError{Code: httpErr.StatusCode}
 	}

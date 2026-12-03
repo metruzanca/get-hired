@@ -62,7 +62,9 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 unique. `leads.company_id` links a rated job lead to a company.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
-auto-promote, resume JSON, matching preferences, and the last worker error.
+auto-promote, resume JSON, matching preferences, the last worker error, and
+per-plugin values under `plugin:<plugin>:<key>`. The Reddit session uses
+`plugin:reddit:session` and reaches the plugin through `Host.Setting`.
 
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
 Version 2 adds companies and company aliases. When the schema changes, add a

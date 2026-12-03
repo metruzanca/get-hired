@@ -104,15 +104,19 @@ func (p procedures) SaveSettings(
 	autoPromote bool,
 	resumeJSON string,
 	preferences string,
+	redditSession string,
+	clearRedditSession bool,
 ) error {
 	return p.app.SaveSettings(ctx, app.SettingsInput{
-		APIKey:      key,
-		ClearKey:    clearKey,
-		Model:       model,
-		Threshold:   threshold,
-		AutoPromote: autoPromote,
-		ResumeJSON:  resumeJSON,
-		Preferences: preferences,
+		APIKey:             key,
+		ClearKey:           clearKey,
+		Model:              model,
+		Threshold:          threshold,
+		AutoPromote:        autoPromote,
+		ResumeJSON:         resumeJSON,
+		Preferences:        preferences,
+		RedditSession:      redditSession,
+		ClearRedditSession: clearRedditSession,
 	})
 }
 
@@ -157,7 +161,10 @@ func main() {
 
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	cool := pluginhost.NewCooldown()
-	registry := pluginhost.Load(env("GH_PLUGINS_DIR", "./plugins"), httpClient, cool)
+	registry := pluginhost.LoadWithSettings(env("GH_PLUGINS_DIR", "./plugins"), httpClient, cool,
+		func(ctx context.Context, plugin, key string) (string, error) {
+			return st.PluginSetting(ctx, plugin, key)
+		})
 	defer registry.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())

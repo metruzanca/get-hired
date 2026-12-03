@@ -156,7 +156,7 @@ func TestSettingsProcedure(t *testing.T) {
 	ts := gothicest.NewTestServer(t, s)
 
 	resume := `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`
-	if _, err := ts.Call("SaveSettings", "key", false, "test/model", "70", true, resume, "Remote"); err != nil {
+	if _, err := ts.Call("SaveSettings", "key", false, "test/model", "70", true, resume, "Remote", "session-cookie", false); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := ts.Call("Snapshot")
@@ -169,6 +169,9 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 	if !snap.Settings.Ready || !snap.Settings.KeySet || !snap.Settings.HasResume {
 		t.Fatalf("settings = %+v", snap.Settings)
+	}
+	if !snap.Settings.RedditSessionSet {
+		t.Fatal("expected the reddit session to be marked as stored")
 	}
 }
 
