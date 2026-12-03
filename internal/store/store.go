@@ -83,7 +83,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 2 {
+	if version > 3 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -93,6 +93,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 2 {
 		if err := migrateV2(db); err != nil {
+			return err
+		}
+	}
+	if version < 3 {
+		if err := migrateV3(db); err != nil {
 			return err
 		}
 	}
@@ -228,6 +233,40 @@ func migrateV2(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 2"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV3(db *sql.DB) error {
+	statements := []string{
+		`ALTER TABLE leads ADD COLUMN ats_provider TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_job_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_url TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_apply_url TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_status TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_title TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_company TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_location TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_workplace TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_salary TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_description TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_error TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_checked_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE leads ADD COLUMN ats_details_json TEXT NOT NULL DEFAULT ''`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_ats_status ON leads(ats_status)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v3: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 3"); err != nil {
 		return err
 	}
 	return tx.Commit()

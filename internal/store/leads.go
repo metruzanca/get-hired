@@ -18,7 +18,11 @@ const leadColumns = `
 	l.rating_status, l.rating_attempts, l.rating_error, l.score,
 	l.rating_summary, l.is_job_posting, l.rating_json, l.rating_raw,
 	l.rating_model, l.rated_at, l.prompt_tokens, l.completion_tokens,
-	l.cost_usd, l.tech_stack, l.created_at, l.updated_at`
+	l.cost_usd, l.tech_stack,
+	l.ats_provider, l.ats_job_id, l.ats_url, l.ats_apply_url, l.ats_status,
+	l.ats_title, l.ats_company, l.ats_location, l.ats_workplace, l.ats_salary,
+	l.ats_description, l.ats_error, l.ats_checked_at, l.ats_details_json,
+	l.created_at, l.updated_at`
 
 type UpsertResult struct {
 	NewIDs       []int64
@@ -56,20 +60,38 @@ func (s *Store) UpsertLeads(ctx context.Context, sourceID int64, leads []domain.
 		links := marshalStrings(lead.Links)
 
 		var existingID int64
+		var existingLinks, existingURL string
 		err := tx.QueryRowContext(ctx,
-			`SELECT id FROM leads WHERE source_id = ? AND external_id = ?`,
+			`SELECT id, links, url FROM leads WHERE source_id = ? AND external_id = ?`,
 			sourceID, lead.ExternalID,
-		).Scan(&existingID)
+		).Scan(&existingID, &existingLinks, &existingURL)
 		switch {
 		case err == nil:
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE leads SET url = ?, title = ?, body = ?, author = ?,
-					posted_at = ?, links = ?, updated_at = ?
-				 WHERE id = ?`,
-				lead.URL, lead.Title, lead.Body, lead.Author,
-				dbTime(lead.PostedAt), links, now, existingID,
-			); err != nil {
-				return UpsertResult{}, err
+			resetATS := existingLinks != links || existingURL != lead.URL
+			if resetATS {
+				if _, err := tx.ExecContext(ctx,
+					`UPDATE leads SET url = ?, title = ?, body = ?, author = ?,
+						posted_at = ?, links = ?, updated_at = ?,
+						ats_provider = '', ats_job_id = '', ats_url = '', ats_apply_url = '',
+						ats_status = '', ats_title = '', ats_company = '', ats_location = '',
+						ats_workplace = '', ats_salary = '', ats_description = '',
+						ats_error = '', ats_checked_at = '', ats_details_json = ''
+					 WHERE id = ?`,
+					lead.URL, lead.Title, lead.Body, lead.Author,
+					dbTime(lead.PostedAt), links, now, existingID,
+				); err != nil {
+					return UpsertResult{}, err
+				}
+			} else {
+				if _, err := tx.ExecContext(ctx,
+					`UPDATE leads SET url = ?, title = ?, body = ?, author = ?,
+						posted_at = ?, links = ?, updated_at = ?
+					 WHERE id = ?`,
+					lead.URL, lead.Title, lead.Body, lead.Author,
+					dbTime(lead.PostedAt), links, now, existingID,
+				); err != nil {
+					return UpsertResult{}, err
+				}
 			}
 			result.UpdatedCount++
 		case errors.Is(err, sql.ErrNoRows):
@@ -155,7 +177,7 @@ func (s *Store) GetLead(ctx context.Context, id int64) (domain.Lead, error) {
 
 func scanLead(row scanner) (domain.Lead, error) {
 	var l domain.Lead
-	var posted, rated, created, updated string
+	var posted, rated, checked, created, updated string
 	var links, tech string
 	var locked int
 	var score, isJob, companyID sql.NullInt64
@@ -166,12 +188,17 @@ func scanLead(row scanner) (domain.Lead, error) {
 		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &score,
 		&l.RatingSummary, &isJob, &l.RatingJSON, &l.RatingRaw,
 		&l.RatingModel, &rated, &l.PromptTokens, &l.CompletionTokens,
-		&l.CostUSD, &tech, &created, &updated,
+		&l.CostUSD, &tech,
+		&l.ATSProvider, &l.ATSJobID, &l.ATSURL, &l.ATSApplyURL, &l.ATSStatus,
+		&l.ATSTitle, &l.ATSCompany, &l.ATSLocation, &l.ATSWorkplace, &l.ATSSalary,
+		&l.ATSDescription, &l.ATSError, &checked, &l.ATSDetailsJSON,
+		&created, &updated,
 	)
 	if err != nil {
 		return domain.Lead{}, err
 	}
 	l.PostedAt = parseTime(posted)
+	l.ATSCheckedAt = parseTime(checked)
 	l.CompanyID = 0
 	if companyID.Valid {
 		l.CompanyID = companyID.Int64
@@ -279,5 +306,31 @@ func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
 			st.DoneRatings += count
 		}
 	}
-	return st, rows.Err()
+	if err := rows.Err(); err != nil {
+		return domain.Stats{}, err
+	}
+	atsRows, err := s.db.QueryContext(ctx,
+		`SELECT ats_status, COUNT(*) FROM leads GROUP BY ats_status`)
+	if err != nil {
+		return domain.Stats{}, err
+	}
+	defer atsRows.Close()
+	for atsRows.Next() {
+		var status string
+		var count int
+		if err := atsRows.Scan(&status, &count); err != nil {
+			return domain.Stats{}, err
+		}
+		switch status {
+		case domain.ATSUnchecked, domain.ATSChecking:
+			st.ATSPending += count
+		case domain.ATSOpen:
+			st.ATSOpen += count
+		case domain.ATSClosed:
+			st.ATSClosed += count
+		case domain.ATSError:
+			st.ATSError += count
+		}
+	}
+	return st, atsRows.Err()
 }

@@ -27,6 +27,39 @@ const (
 	RatingError   = "error"
 )
 
+// ATS providers supported for linked job verification.
+const (
+	ATSGreenhouse = "greenhouse"
+	ATSAshby      = "ashby"
+	ATSWorkday    = "workday"
+)
+
+// ATS check statuses. An empty status means the lead has not been checked.
+const (
+	ATSUnchecked = ""
+	ATSChecking  = "checking"
+	ATSOpen      = "open"
+	ATSClosed    = "closed"
+	ATSError     = "error"
+	ATSNone      = "none"
+)
+
+// ATSPosting is the verified data for a job linked from a lead.
+type ATSPosting struct {
+	Provider    string
+	JobID       string
+	URL         string
+	ApplyURL    string
+	Status      string
+	Title       string
+	Company     string
+	Location    string
+	Workplace   string
+	Salary      string
+	Description string
+	DetailsJSON string
+}
+
 // StageInfo describes one board column.
 type StageInfo struct {
 	ID    string
@@ -131,6 +164,20 @@ type Lead struct {
 	CompletionTokens int
 	CostUSD          float64
 	TechStack        []string
+	ATSProvider      string
+	ATSJobID         string
+	ATSURL           string
+	ATSApplyURL      string
+	ATSStatus        string
+	ATSTitle         string
+	ATSCompany       string
+	ATSLocation      string
+	ATSWorkplace     string
+	ATSSalary        string
+	ATSDescription   string
+	ATSError         string
+	ATSCheckedAt     time.Time
+	ATSDetailsJSON   string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -230,4 +277,8 @@ type Stats struct {
 	PromptTokens     int
 	CompletionTokens int
 	CostUSD          float64
+	ATSPending       int
+	ATSOpen          int
+	ATSClosed        int
+	ATSError         int
 }
