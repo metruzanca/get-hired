@@ -69,6 +69,12 @@ type Model struct {
 	Detail        app.LeadDetail
 	StageOptions  []StageOption
 
+	ApplyOpen    bool
+	ApplyLoading bool
+	ApplySaving  bool
+	ApplySession app.ApplyView
+	ApplyError   string
+
 	CompanyOpen       bool
 	CompanyLoading    bool
 	CompanyDetail     app.CompanyDetail
@@ -141,6 +147,18 @@ type DetailFailed struct {
 	ID      int64
 	Message string
 }
+
+type ApplyStartClicked struct{ ID int64 }
+type ApplyFieldChanged struct {
+	Index int
+	Text  string
+}
+type ApplyFillClicked struct{}
+type ApplySubmitClicked struct{}
+type ApplyConfirmClicked struct{}
+type ApplyCancelClicked struct{}
+type ApplyLoaded struct{ View app.ApplyView }
+type ApplyFailed struct{ Message string }
 type MoveClicked struct {
 	ID    int64
 	Stage string
@@ -230,6 +248,11 @@ type Procedures interface {
 	MoveLead(ctx context.Context, id int64, stage string) error
 	SetPriority(ctx context.Context, id int64, priority string) error
 	GetLead(ctx context.Context, id int64) (app.LeadDetail, error)
+	StartApplication(ctx context.Context, leadID int64) (app.ApplyView, error)
+	AnswerApplication(ctx context.Context, sessionID string, fields []app.ApplyField) (app.ApplyView, error)
+	SubmitApplication(ctx context.Context, sessionID string) (app.ApplyView, error)
+	ConfirmApplication(ctx context.Context, sessionID string) (app.ApplyView, error)
+	CancelApplication(ctx context.Context, sessionID string) error
 	RateLead(ctx context.Context, id int64) error
 	RecheckLeadATS(ctx context.Context, id int64) error
 	RecheckAllATS(ctx context.Context) (int64, error)
@@ -560,9 +583,22 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			return DetailLoaded{Detail: detail}
 		}
 	case DrawerClosed:
+		id := m.ApplySession.ID
+		wasApplying := m.ApplyOpen
+		m.ApplyOpen = false
+		m.ApplySaving = false
+		m.ApplySession = app.ApplyView{}
 		m.DetailOpen = false
 		m.DetailLoading = false
 		m.ConfirmDeleteLeadID = 0
+		if wasApplying && id != "" {
+			return m, func() gothic.Msg {
+				if err := CancelApplication(id); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: ""}
+			}
+		}
 	case DetailLoaded:
 		if msg.Detail.ID == m.Detail.ID {
 			m.Detail = msg.Detail
@@ -574,6 +610,96 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.DetailLoading = false
 			m.ErrorMessage = msg.Message
 		}
+	case ApplyStartClicked:
+		id := msg.ID
+		m.ApplyOpen = true
+		m.ApplyLoading = true
+		m.ApplySaving = false
+		m.ApplyError = ""
+		m.ApplySession = app.ApplyView{LeadID: id}
+		return m, func() gothic.Msg {
+			view, err := StartApplication(id)
+			if err != nil {
+				return ApplyFailed{Message: err.Error()}
+			}
+			return ApplyLoaded{View: view}
+		}
+	case ApplyFieldChanged:
+		if msg.Index >= 0 && msg.Index < len(m.ApplySession.Fields) {
+			m.ApplySession.Fields[msg.Index].Value = msg.Text
+		}
+	case ApplyFillClicked:
+		id := m.ApplySession.ID
+		fields := m.ApplySession.Fields
+		m.ApplySaving = true
+		m.ApplyError = ""
+		return m, func() gothic.Msg {
+			view, err := AnswerApplication(id, fields)
+			if err != nil {
+				return ApplyFailed{Message: err.Error()}
+			}
+			return ApplyLoaded{View: view}
+		}
+	case ApplySubmitClicked:
+		id := m.ApplySession.ID
+		fields := m.ApplySession.Fields
+		m.ApplySaving = true
+		m.ApplyError = ""
+		return m, func() gothic.Msg {
+			if _, err := AnswerApplication(id, fields); err != nil {
+				return ApplyFailed{Message: err.Error()}
+			}
+			submitted, submitErr := SubmitApplication(id)
+			if submitErr != nil {
+				return ApplyFailed{Message: submitErr.Error()}
+			}
+			return ApplyLoaded{View: submitted}
+		}
+	case ApplyConfirmClicked:
+		id := m.ApplySession.ID
+		m.ApplySaving = true
+		m.ApplyError = ""
+		return m, func() gothic.Msg {
+			view, err := ConfirmApplication(id)
+			if err != nil {
+				return ApplyFailed{Message: err.Error()}
+			}
+			return ApplyLoaded{View: view}
+		}
+	case ApplyCancelClicked:
+		id := m.ApplySession.ID
+		m.ApplyOpen = false
+		m.ApplySaving = false
+		m.ApplySession = app.ApplyView{}
+		return m, func() gothic.Msg {
+			if err := CancelApplication(id); err != nil {
+				return ActionFailed{Message: err.Error()}
+			}
+			return ActionDone{Message: "Application cancelled."}
+		}
+	case ApplyLoaded:
+		m.ApplyOpen = true
+		m.ApplyLoading = false
+		m.ApplySaving = false
+		m.ApplySession = msg.View
+		m.ApplyError = ""
+		if msg.View.State == "submitted" || msg.View.State == "cancelled" {
+			id := msg.View.LeadID
+			return m, gothic.Sequence(
+				loadSnapshot,
+				func() gothic.Msg {
+					detail, err := GetLead(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return DetailLoaded{Detail: detail}
+				},
+			)
+		}
+	case ApplyFailed:
+		m.ApplyLoading = false
+		m.ApplySaving = false
+		m.ApplyError = msg.Message
 	case MoveClicked:
 		id := msg.ID
 		stage := msg.Stage
@@ -1133,7 +1259,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 }
 
 view App(model Model) {
-	<div class="app" data-auto-refresh={ model.Stats.AutoRefresh }>
+	<div class="app" data-auto-refresh={ model.Stats.AutoRefresh && !model.ApplyOpen }>
 		<button type="button" class="refresh-trigger" data-refresh-trigger onclick={ RefreshRequested{} } aria-hidden="true" tabindex="-1">refresh</button>
 
 		<header class="topbar">
@@ -1557,10 +1683,119 @@ view App(model Model) {
 			<div class="drawer-backdrop" onclick={ DrawerClosed{} }></div>
 			<aside class="drawer">
 				<div class="drawer-head">
-					<span class="drawer-kicker">Lead detail</span>
+					if model.ApplyOpen {
+						<span class="drawer-kicker">Application</span>
+					} else {
+						<span class="drawer-kicker">Lead detail</span>
+					}
 					<button type="button" class="btn ghost" onclick={ DrawerClosed{} }>Close</button>
 				</div>
-				if model.DetailLoading {
+				if model.ApplyOpen {
+					<div class="drawer-title-row">
+						<div>
+							if model.Detail.Company != "" {
+								<p class="drawer-company">{ model.Detail.Company }</p>
+							}
+							<h2>Apply to { model.Detail.DisplayTitle }</h2>
+							<p class="meta">{ model.ApplySession.Provider } · { model.ApplySession.State }</p>
+						</div>
+					</div>
+					if model.ApplyLoading {
+						<p class="empty">Opening the browser and reading the application form...</p>
+					}
+					if model.ApplyError != "" {
+						<p class="error-text">{ model.ApplyError }</p>
+					}
+					if !model.ApplyLoading {
+						if model.ApplySession.Message != "" {
+							<p class="hint">{ model.ApplySession.Message }</p>
+						}
+						if model.ApplySession.State == "submitted" {
+							<div class="section">
+								<h3>Application submitted</h3>
+								<p>{ model.ApplySession.Confirmation }</p>
+								<p class="meta">The lead was moved to Applied. The duplicate check in the browser has the details.</p>
+							</div>
+							<div class="row-actions">
+								<button type="button" class="btn primary" onclick={ DrawerClosed{} }>Done</button>
+							</div>
+						} else if model.ApplySession.State == "needs_login" {
+							<div class="section">
+								<h3>Sign in to continue</h3>
+								<p>Use the browser window to sign in or create the account for this employer. Then click Check again.</p>
+							</div>
+							<div class="row-actions">
+								<button type="button" class="btn primary" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>
+									if model.ApplySaving {
+										<span>Checking...</span>
+									} else {
+										<span>Check again</span>
+									}
+								</button>
+								<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>I submitted it in the browser</button>
+								<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
+							</div>
+						} else {
+							if model.ApplySession.Missing > 0 {
+								<p class="hint">{ model.ApplySession.Missing } required question(s) still need an answer. You can also answer them in the browser window.</p>
+							}
+							for _, field := range model.ApplySession.Fields {
+								<div class="apply-field">
+									<label>
+										<span>
+											{ field.Label }
+											if field.Required {
+												<span class="required-mark">*</span>
+											}
+											if field.NeedsInput {
+												<span class="chip chip-warn">needs answer</span>
+											}
+										</span>
+										if field.IsFile {
+											<p class="hint">Your generated resume PDF is attached automatically.</p>
+										} else if field.Type == "textarea" {
+											<textarea rows="4" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }></textarea>
+										} else if field.Type == "select" || field.Type == "radio" {
+											<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
+												<option value="">Choose...</option>
+												for _, opt := range field.Options {
+													<option value={ opt.Value } selected={ opt.Value == field.Value || opt.Label == field.Value }>{ opt.Label }</option>
+												}
+											</select>
+										} else if field.Type == "checkbox" {
+											<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
+												<option value="">Choose...</option>
+												<option value="Yes" selected={ field.Value == "Yes" }>Yes</option>
+												<option value="No" selected={ field.Value == "No" }>No</option>
+											</select>
+										} else if field.Type == "combobox" {
+											<input type="text" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
+										} else {
+											<input type={ field.Type } value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
+										}
+									</label>
+								</div>
+							}
+							<div class="row-actions">
+								<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>
+									if model.ApplySaving {
+										<span>Working...</span>
+									} else {
+										<span>Save answers and check</span>
+									}
+								</button>
+								<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>Submit application</button>
+								if model.ApplySession.State == "review" {
+									<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>Confirm submitted</button>
+								}
+								<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
+							</div>
+							if model.ApplySession.URL != "" {
+								<a class="btn" href={ model.ApplySession.URL } target="_blank" rel="noreferrer">Open application page ↗</a>
+							}
+						}
+					}
+				} else if model.DetailLoading {
 					<p class="empty">Loading the posting...</p>
 				} else {
 					<div class="drawer-title-row">
@@ -1633,6 +1868,9 @@ view App(model Model) {
 					}
 
 					<div class="row-actions">
+						if model.Detail.ATSApplyURL != "" {
+							<button type="button" class="btn primary" onclick={ ApplyStartClicked{ID: model.Detail.ID} }>Apply</button>
+						}
 						if model.Detail.Priority == "backlog" {
 							<button type="button" class="btn primary" onclick={ PromoteClicked{ID: model.Detail.ID} }>Promote to board</button>
 						} else {

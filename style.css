@@ -929,6 +929,28 @@ label.check {
 	padding-top: 0.2rem;
 }
 
+.apply-field {
+	margin-top: 0.75rem;
+}
+
+.apply-field label > span {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-size: 0.82rem;
+	color: var(--ink-soft, var(--text));
+}
+
+.apply-field input,
+.apply-field textarea,
+.apply-field select {
+	width: 100%;
+}
+
+.required-mark {
+	color: var(--danger);
+	margin-left: 0.15rem;
+}
+
 /* ---- drawer ---- */
 
 .drawer-backdrop {
