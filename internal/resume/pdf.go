@@ -87,7 +87,7 @@ func (r *PDFRenderer) Render(ctx context.Context, resumeJSON string) ([]byte, er
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, node, cli, "export", "resume.pdf", "--theme", r.theme(), "--format", "pdf")
 	cmd.Dir = dir
-	env := append([]string{}, os.Environ()...)
+	env := safeEnv()
 	env = append(env, "PUPPETEER_SKIP_DOWNLOAD=1")
 	if chrome := strings.TrimSpace(r.ChromePath); chrome != "" {
 		env = append(env, "PUPPETEER_EXECUTABLE_PATH="+chrome)
@@ -165,6 +165,27 @@ func resolveChrome() string {
 		}
 	}
 	return ""
+}
+
+func safeEnv() []string {
+	allowed := map[string]bool{
+		"PATH": true, "HOME": true, "TMPDIR": true, "LANG": true, "LC_ALL": true,
+		"TZ": true, "XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true, "XDG_CACHE_HOME": true,
+		"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true, "ALL_PROXY": true,
+		"http_proxy": true, "https_proxy": true, "no_proxy": true, "all_proxy": true,
+		"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
+	}
+	out := make([]string, 0, len(allowed))
+	for _, entry := range os.Environ() {
+		key := entry
+		if i := strings.IndexByte(entry, '='); i >= 0 {
+			key = entry[:i]
+		}
+		if allowed[key] {
+			out = append(out, entry)
+		}
+	}
+	return out
 }
 
 func firstEnv(key, fallback string) string {
