@@ -2,6 +2,7 @@ package ats
 
 import (
 	"testing"
+	"time"
 
 	"github.com/metruzanca/get-hired/internal/domain"
 )
@@ -121,6 +122,20 @@ func TestDetect(t *testing.T) {
 				t.Errorf("apply = %q, want %q", ref.ApplyURL, tc.apply)
 			}
 		})
+	}
+}
+
+func TestDeadlinePassed(t *testing.T) {
+	past := time.Now().Add(-48 * time.Hour).Format("2006-01-02")
+	future := time.Now().Add(48 * time.Hour).Format("2006-01-02")
+	if !deadlinePassed(past) {
+		t.Fatal("past deadline was not detected")
+	}
+	if deadlinePassed(future) {
+		t.Fatal("future deadline was treated as passed")
+	}
+	if deadlinePassed("") {
+		t.Fatal("empty deadline was treated as passed")
 	}
 }
 

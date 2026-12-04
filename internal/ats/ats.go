@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/metruzanca/get-hired/internal/domain"
 )
@@ -230,4 +231,17 @@ func splitPath(path string) []string {
 		}
 	}
 	return out
+}
+
+func deadlinePassed(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	for _, layout := range []string{"2006-01-02", time.RFC3339, "2006-01-02T15:04:05.000Z07:00"} {
+		if when, err := time.Parse(layout, raw); err == nil {
+			return when.Before(time.Now())
+		}
+	}
+	return false
 }

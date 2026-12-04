@@ -28,15 +28,16 @@ type ashbyJob struct {
 	SecondaryLocations []struct {
 		Location string `json:"location"`
 	} `json:"secondaryLocations"`
-	IsListed         bool   `json:"isListed"`
-	IsRemote         bool   `json:"isRemote"`
-	WorkplaceType    string `json:"workplaceType"`
-	DescriptionHTML  string `json:"descriptionHtml"`
-	DescriptionPlain string `json:"descriptionPlain"`
-	PublishedAt      string `json:"publishedAt"`
-	JobURL           string `json:"jobUrl"`
-	ApplyURL         string `json:"applyUrl"`
-	Compensation     struct {
+	IsListed            bool   `json:"isListed"`
+	IsRemote            bool   `json:"isRemote"`
+	WorkplaceType       string `json:"workplaceType"`
+	DescriptionHTML     string `json:"descriptionHtml"`
+	DescriptionPlain    string `json:"descriptionPlain"`
+	PublishedAt         string `json:"publishedAt"`
+	ApplicationDeadline string `json:"applicationDeadline"`
+	JobURL              string `json:"jobUrl"`
+	ApplyURL            string `json:"applyUrl"`
+	Compensation        struct {
 		CompensationTierSummary             string `json:"compensationTierSummary"`
 		ScrapeableCompensationSalarySummary string `json:"scrapeableCompensationSalarySummary"`
 	} `json:"compensation"`
@@ -56,6 +57,7 @@ type ashbyAppData struct {
 		EmploymentType                      string   `json:"employmentType"`
 		DescriptionHTML                     string   `json:"descriptionHtml"`
 		IsListed                            bool     `json:"isListed"`
+		ApplicationDeadline                 string   `json:"applicationDeadline"`
 		CompensationTierSummary             string   `json:"compensationTierSummary"`
 		ScrapeableCompensationSalarySummary string   `json:"scrapeableCompensationSalarySummary"`
 		SecondaryLocationNames              []string `json:"secondaryLocationNames"`
@@ -143,26 +145,31 @@ func ashbyBoardPosting(ref Ref, job ashbyJob) domain.ATSPosting {
 	if page == "" {
 		page = "https://jobs.ashbyhq.com/" + url.PathEscape(ref.Board) + "/" + url.PathEscape(ref.JobID)
 	}
+	status := domain.ATSOpen
+	if deadlinePassed(job.ApplicationDeadline) {
+		status = domain.ATSClosed
+	}
 	return domain.ATSPosting{
 		Provider:    domain.ATSAshby,
 		JobID:       ref.JobID,
 		URL:         page,
 		ApplyURL:    apply,
-		Status:      domain.ATSOpen,
+		Status:      status,
 		Title:       strings.TrimSpace(job.Title),
 		Location:    ashbyLocation(job.Location, job.SecondaryLocations),
 		Workplace:   firstNonEmpty(normalizeWorkplace(job.WorkplaceType), workplaceFromText(job.Location)),
 		Salary:      strings.TrimSpace(job.Compensation.CompensationTierSummary),
 		Description: firstNonEmpty(strings.TrimSpace(job.DescriptionPlain), htmlToText(job.DescriptionHTML)),
 		DetailsJSON: ashbyDetails(map[string]any{
-			"id":             job.ID,
-			"department":     job.Department,
-			"team":           job.Team,
-			"employmentType": job.EmploymentType,
-			"publishedAt":    job.PublishedAt,
-			"isListed":       job.IsListed,
-			"workplaceType":  job.WorkplaceType,
-			"compensation":   job.Compensation,
+			"id":                  job.ID,
+			"department":          job.Department,
+			"team":                job.Team,
+			"employmentType":      job.EmploymentType,
+			"publishedAt":         job.PublishedAt,
+			"applicationDeadline": job.ApplicationDeadline,
+			"isListed":            job.IsListed,
+			"workplaceType":       job.WorkplaceType,
+			"compensation":        job.Compensation,
 		}),
 	}
 }
@@ -178,12 +185,16 @@ func ashbyPagePosting(ref Ref, data *ashbyAppData) domain.ATSPosting {
 	if len(p.SecondaryLocationNames) > 0 {
 		location = strings.TrimSpace(location + "; " + strings.Join(p.SecondaryLocationNames, "; "))
 	}
+	status := domain.ATSOpen
+	if deadlinePassed(p.ApplicationDeadline) {
+		status = domain.ATSClosed
+	}
 	return domain.ATSPosting{
 		Provider:    domain.ATSAshby,
 		JobID:       firstNonEmpty(p.ID, ref.JobID),
 		URL:         page,
 		ApplyURL:    apply,
-		Status:      domain.ATSOpen,
+		Status:      status,
 		Title:       strings.TrimSpace(p.Title),
 		Company:     strings.TrimSpace(data.Organization.Name),
 		Location:    location,

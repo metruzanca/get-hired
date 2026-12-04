@@ -14,14 +14,15 @@ import (
 )
 
 type greenhouseJob struct {
-	ID            int64  `json:"id"`
-	Title         string `json:"title"`
-	AbsoluteURL   string `json:"absolute_url"`
-	UpdatedAt     string `json:"updated_at"`
-	RequisitionID string `json:"requisition_id"`
-	CompanyName   string `json:"company_name"`
-	Content       string `json:"content"`
-	Location      struct {
+	ID                  int64  `json:"id"`
+	Title               string `json:"title"`
+	AbsoluteURL         string `json:"absolute_url"`
+	UpdatedAt           string `json:"updated_at"`
+	RequisitionID       string `json:"requisition_id"`
+	CompanyName         string `json:"company_name"`
+	ApplicationDeadline string `json:"application_deadline"`
+	Content             string `json:"content"`
+	Location            struct {
 		Name string `json:"name"`
 	} `json:"location"`
 	Metadata []struct {
@@ -148,21 +149,26 @@ func greenhousePosting(ref Ref, job greenhouseJob) domain.ATSPosting {
 		offices = append(offices, o.Name)
 	}
 	details := map[string]any{
-		"id":             job.ID,
-		"updated_at":     job.UpdatedAt,
-		"requisition_id": job.RequisitionID,
-		"metadata":       job.Metadata,
-		"pay_ranges":     job.PayInputRanges,
-		"departments":    departments,
-		"offices":        offices,
+		"id":                   job.ID,
+		"updated_at":           job.UpdatedAt,
+		"requisition_id":       job.RequisitionID,
+		"application_deadline": job.ApplicationDeadline,
+		"metadata":             job.Metadata,
+		"pay_ranges":           job.PayInputRanges,
+		"departments":          departments,
+		"offices":              offices,
 	}
 	detailsJSON, _ := json.Marshal(details)
+	status := domain.ATSOpen
+	if deadlinePassed(job.ApplicationDeadline) {
+		status = domain.ATSClosed
+	}
 	return domain.ATSPosting{
 		Provider:    domain.ATSGreenhouse,
 		JobID:       firstNonEmpty(fmt.Sprintf("%d", job.ID), ref.JobID),
 		URL:         page,
 		ApplyURL:    page,
-		Status:      domain.ATSOpen,
+		Status:      status,
 		Title:       strings.TrimSpace(job.Title),
 		Company:     strings.TrimSpace(job.CompanyName),
 		Location:    strings.TrimSpace(job.Location.Name),

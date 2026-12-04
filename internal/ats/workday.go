@@ -17,6 +17,7 @@ type workdayJobResponse struct {
 		Location            string   `json:"location"`
 		AdditionalLocations []string `json:"additionalLocations"`
 		StartDate           string   `json:"startDate"`
+		EndDate             string   `json:"endDate"`
 		TimeType            string   `json:"timeType"`
 		JobReqID            string   `json:"jobReqId"`
 		ExternalURL         string   `json:"externalUrl"`
@@ -76,6 +77,7 @@ func (c *Checker) checkWorkday(ctx context.Context, ref Ref) (domain.ATSPosting,
 	}
 	details, _ := json.Marshal(map[string]any{
 		"startDate":                info.StartDate,
+		"endDate":                  info.EndDate,
 		"timeType":                 info.TimeType,
 		"jobReqId":                 info.JobReqID,
 		"country":                  info.Country.Descriptor,
@@ -84,12 +86,16 @@ func (c *Checker) checkWorkday(ctx context.Context, ref Ref) (domain.ATSPosting,
 		"questionnaireId":          info.QuestionnaireID,
 		"secondaryQuestionnaireId": info.SecondaryQuestionnaireID,
 	})
+	linkStatus := domain.ATSOpen
+	if deadlinePassed(info.EndDate) {
+		linkStatus = domain.ATSClosed
+	}
 	return domain.ATSPosting{
 		Provider:    domain.ATSWorkday,
 		JobID:       firstNonEmpty(strings.TrimSpace(info.JobReqID), ref.JobID),
 		URL:         page,
 		ApplyURL:    apply,
-		Status:      domain.ATSOpen,
+		Status:      linkStatus,
 		Title:       strings.TrimSpace(info.Title),
 		Location:    location,
 		Workplace:   workplace,
