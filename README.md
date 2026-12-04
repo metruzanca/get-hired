@@ -34,10 +34,19 @@ matches in front of you while everything else waits in a searchable backlog.
   `r/RemoteJobs`, `r/forhire`, `r/remotework`, `r/cscareerquestions`, and
   `r/digitalnomad`. It keeps `[Hiring]` posts from `r/forhire` and filters
   hiring words from the two discussion-heavy subreddits.
+- **Linked job verification** for Ashby, Greenhouse, and Workday links. The app
+  fetches the public posting, marks it open or closed, and shows the verified
+  description and details.
+- **Application prefill** that opens the application in Chrome, fills the
+  resume-derived fields, attaches a generated PDF, and brings employer-specific
+  questions back into the lead drawer.
 
 ## Requirements
 
 - Go 1.27 or newer.
+- Node.js 18 or newer for the resume PDF renderer. `make resume-tools`
+  installs the pinned `resume-cli` package. The browser automation downloads
+  its own Playwright driver on first use, but it drives your system Chrome.
 - The latest gothic checkout next to this repository:
 
   ```
@@ -53,6 +62,7 @@ matches in front of you while everything else waits in a searchable backlog.
 
 ```sh
 make build
+make resume-tools   # once, for application PDFs
 ./get-hired
 ```
 
@@ -77,10 +87,12 @@ New leads start in the backlog and are rated in the background.
    a different user agent per request.
 3. New leads are inserted and existing ones have their raw post fields
    refreshed. Stage, priority, and an existing rating are never reset.
-4. The rating worker claims pending leads, calls OpenRouter, stores the result,
+4. The linked-job worker finds Ashby, Greenhouse, and Workday links, checks
+   whether the posting is still open, and stores its verified details.
+5. The rating worker claims pending leads, calls OpenRouter, stores the result,
    links a job posting to its company, and promotes or keeps the lead according
    to the threshold.
-5. The UI polls a snapshot while ratings are in progress.
+6. The UI polls a snapshot while ratings or linked-job checks are in progress.
 
 The HN plugin declares one source, the profile URL
 (`https://news.ycombinator.com/submitted?id=whoishiring`). It follows the newest
@@ -135,6 +147,63 @@ aliases move to the surviving company.
 
 See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
 
+## Linked jobs
+
+A lead often links to an Ashby, Greenhouse, or Workday posting. The app detects
+that link, fetches the public job data, and records whether the posting is still
+open. The lead drawer shows the provider, the verified status, the verified
+description, and a direct application link.
+
+- **Greenhouse** uses the public job board API and recognizes embedded
+  `?gh_jid=` links on company domains.
+- **Ashby** uses the public job board API, with the job page's embedded data as
+  a fallback for unlisted direct links.
+- **Workday** uses the public `wday/cxs` detail endpoint.
+
+A 404 is treated as closed. Network and login failures are recorded as check
+failures, not as closed jobs. Checks run in the background for new leads and
+re-run after `GH_ATS_RECHECK` (24 hours by default). The Sources page has a
+Check linked jobs button, and the drawer has a per-lead Re-check link action.
+Closed jobs are flagged but not moved automatically, so the user-owned priority
+rule still applies. See [`docs/ats.md`](docs/ats.md) for provider details,
+statuses, and troubleshooting.
+
+## Applying
+
+When a verified link has a supported application page, the lead drawer shows an
+Apply button. The app opens a real Chrome window, fills the basic fields from
+the master resume, attaches the generated resume PDF, and brings the remaining
+employer questions back into the drawer. Fill those in the app, click Save
+answers and check, then Submit application.
+
+- The browser uses a persistent profile, so an ATS login survives between
+  applications. No passwords are stored. Sign in once in the window, then click
+  Check again. This is mainly needed for Workday, which requires an account per
+  tenant.
+- Greenhouse and Ashby use their public application pages. Workday walks the
+  wizard and prompts for each page's questions. If a tenant uses a control the
+  automation does not understand, the browser is left open for you to finish,
+  and the drawer has Confirm submitted to record the result.
+- Applications always pass through a review and submit step. There is no silent
+  auto-submit.
+- A successful submission moves the lead to Applied and sets the company applied
+  date when the company does not already have one.
+
+### Application resume PDF
+
+Applications need a document, not JSON. The app renders the master JSON Resume
+with [`resume-cli`](https://github.com/jsonresume/resume-cli) and the `even`
+theme, then stores the PDF in SQLite and reuses it until the resume changes.
+
+```sh
+make resume-tools
+```
+
+`make dev` also runs that target. Set `GH_RESUME_THEME` to use another installed
+theme, or `GH_RESUME_CLI` and `GH_NODE_PATH` when the default paths are wrong.
+The Settings page has a Generate application PDF button and shows when the
+cached PDF is out of date.
+
 ## Configuration
 
 All variables are optional. See [`.env.example`](.env.example).
@@ -149,6 +218,14 @@ All variables are optional. See [`.env.example`](.env.example).
 | `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |
 | `GH_RATING_CONCURRENCY` | `3` | Concurrent rating calls |
 | `GH_SYNC_INTERVAL` | empty | Auto sync interval, for example `3h`. Empty or `0` is manual |
+| `GH_ATS_RECHECK` | `24h` | How often to re-check a linked ATS job |
+| `GH_ATS_RETRY` | `1h` | Retry delay after a failed linked-job check |
+| `GH_CHROME_PATH` | detected | Chrome binary used for application forms and resume PDFs |
+| `GH_APPLY_HEADLESS` | empty | Set to `1` to hide the application browser. Workday usually needs it visible |
+| `GH_BROWSER_DATA_DIR` | user config | Persistent ATS browser profiles |
+| `GH_NODE_PATH` | `node` | Node binary for the resume renderer |
+| `GH_RESUME_CLI` | `tools/resume` | `resume-cli` entry point |
+| `GH_RESUME_THEME` | `even` | `resume-cli` PDF theme |
 
 There is no authentication. Run it on a trusted machine and network, or put
 it behind your own proxy.
@@ -244,8 +321,11 @@ the verified data sources, the filter rules, and the open design decision.
   copy, and ratings.
 - Company notes and the company applied date stay local. They are not sent to
   OpenRouter.
+- Application answers, application records, the generated resume PDF, and ATS
+  browser profiles stay local. The app stores no ATS passwords.
 - The resume, matching preferences, and post text are sent to OpenRouter for
-  rating. The app does not send anything else.
+  rating. The app does not send anything else, and application answers are never
+  sent to OpenRouter.
 - The API key and the Reddit session are stored in SQLite. `OPENROUTER_API_KEY`
   takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
@@ -275,12 +355,18 @@ components.gth           pure components
 main.go                  wiring, plugins, server, procedures
 internal/store           SQLite schema and queries
 internal/pluginhost      loader, host-mediated HTTP, cooldown
+internal/httpx           shared HTTP cooldown and rate-limit helpers
+internal/ats             Ashby, Greenhouse, and Workday linked-job checks
+internal/browser         Playwright session and application form discovery
+internal/apply           application sessions, prefill, submit, and records
+internal/resume          JSON Resume validation and PDF rendering
 internal/openrouter      chat client, prompt, response parsing
 internal/rating          background worker
 internal/app             app service and view models
 pluginapi                nested module: handshake, proto, gRPC wrapper
 plugins/hn-whoishiring   bundled Hacker News source
 plugins/reddit           bundled Reddit subreddit source
+tools/resume             pinned resume-cli install for application PDFs
 docs/                    architecture, companies, plugin authoring, and ADRs
 GLOSSARY.md              domain vocabulary
 ```
@@ -296,6 +382,15 @@ GLOSSARY.md              domain vocabulary
 - The company applied date is manual. A lead's Applied stage does not set it.
 - There is no LinkedIn or TrueUp ingestion. See
   [Manual search workflows](#manual-search-workflows) for the by-hand process.
+- Application automation drives Chrome on the machine running get hired. If you
+  open the app from another Tailscale device, the browser window still opens on
+  the host. Workday login and challenge screens need that visible window.
+- ATS forms change. Greenhouse and Ashby are handled with their public forms;
+  Workday uses a generic wizard walker. When an employer uses a control the
+  automation does not recognize, finish that step in the browser and use Confirm
+  submitted. Application answers and the generated PDF stay local.
+- The resume PDF needs Node.js and `make resume-tools`. Ratings only need the
+  JSON Resume, so the rest of the app works without Node.
 - The board and backlog load into memory. Both are fine for the few hundred
   posts a monthly HN thread produces, not for a large continuous feed.
 - The gothic client subset has some sharp edges with local slice copies and

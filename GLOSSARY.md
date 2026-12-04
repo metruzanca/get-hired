@@ -27,6 +27,45 @@ _Avoid_: GUID, key, slug
 The act of fetching a source's current leads and updating the stored copies.
 _Avoid_: fetch, poll, refresh
 
+## Linked jobs and applications
+
+**ATS**:
+The applicant tracking system that hosts a job and its application form, here
+Ashby, Greenhouse, or Workday.
+_Avoid_: Job site, careers page
+
+**Linked job**:
+The ATS posting found through a lead's links.
+_Avoid_: External job, destination
+
+**Posting check**:
+The background fetch that records whether a linked job is open, closed, or
+unverifiable, and stores its verified details.
+_Avoid_: Link check, scrape
+
+**Verified posting**:
+The title, company, location, workplace, salary, and description returned by
+the ATS, as opposed to values extracted by a rating.
+_Avoid_: Enriched lead, scraped job
+
+**Application session**:
+One interactive attempt to fill and submit an application in the browser.
+_Avoid_: Apply flow, wizard
+
+**Prefill**:
+Filling a form field from the master resume or a remembered answer before the
+user sees it.
+_Avoid_: Autofill, populate
+
+**Additional question**:
+An employer-specific field that could not be prefilled and is shown to the user.
+_Avoid_: Custom field, extra question
+
+**Application record**:
+The stored result of one application attempt, including the submitted answers
+and confirmation.
+_Avoid_: Submission, apply log
+
 ## Companies
 
 **Company**:

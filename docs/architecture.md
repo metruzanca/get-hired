@@ -25,14 +25,18 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 | `main` | Config, server, procedure adapters, plugin lifecycle |
 | `app.gth`, `components.gth` | Model, messages, update, views |
 | `internal/app` | Sync, settings, snapshots, view models |
-| `internal/store` | Schema, queries, migrations, rating and company state |
+| `internal/store` | Schema, queries, migrations, rating, company, ATS, and application state |
 | `internal/pluginhost` | Plugin scan, go-plugin client, HTTP broker, cooldown |
+| `internal/httpx` | Shared HTTP cooldown and rate-limit detection |
+| `internal/ats` | Ashby, Greenhouse, and Workday link detection and checks |
+| `internal/browser` | Playwright session, form discovery, and field filling |
+| `internal/apply` | Application sessions, prefill, submit, and records |
 | `pluginapi` | Handshake, gRPC wrapper, shared wire types |
 | `plugins/hn-whoishiring` | Hacker News profile and thread parser |
 | `plugins/reddit` | Reddit subreddit listing parser |
 | `internal/rating` | Background claim, rate, save loop |
 | `internal/openrouter` | Chat request, schema, response parsing |
-| `internal/resume` | JSON Resume validation and summary |
+| `internal/resume` | JSON Resume validation, summary, and PDF rendering |
 
 ## Schema
 
@@ -51,6 +55,10 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 - Rating: `rating_status`, `rating_attempts`, `rating_error`, `score`,
   `rating_summary`, `is_job_posting`, `rating_json`, `rating_raw`,
   `rating_model`, `rated_at`, `prompt_tokens`, `completion_tokens`, `cost_usd`
+- Linked job: `ats_provider`, `ats_job_id`, `ats_url`, `ats_apply_url`,
+  `ats_status`, `ats_title`, `ats_company`, `ats_location`, `ats_workplace`,
+  `ats_salary`, `ats_description`, `ats_error`, `ats_checked_at`,
+  `ats_details_json`
 
 `companies` holds one tracked company:
 
@@ -66,9 +74,19 @@ auto-promote, resume JSON, matching preferences, the last worker error, and
 per-plugin values under `plugin:<plugin>:<key>`. The Reddit session uses
 `plugin:reddit:session` and reaches the plugin through `Host.Setting`.
 
+Application state lives in three tables:
+
+- `application_files`: cached artifacts such as the generated resume PDF,
+  keyed by kind.
+- `application_answers`: reusable answers keyed by normalized question text.
+- `applications`: one row per attempt, with provider, status, submitted
+  answers, confirmation text, and timestamps.
+
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
-Version 2 adds companies and company aliases. When the schema changes, add a
-new numbered migration. Never edit an earlier version after a database exists.
+Version 2 adds companies and company aliases. Version 3 adds linked-job
+columns. Version 4 adds application files, answers, and records. When the
+schema changes, add a new numbered migration. Never edit an earlier version
+after a database exists.
 
 ## Ingest
 
@@ -122,6 +140,57 @@ A company merge occurs when a rename resolves to an existing company name or
 alias. Leads move to the surviving company, notes append, the earliest company
 applied date wins, the surviving website is kept when present, the old name and
 aliases become aliases, and the source company is removed.
+
+## Linked jobs
+
+`internal/ats` scans a lead's links before its own URL. A direct Ashby,
+Greenhouse, or Workday URL is used as-is. A Greenhouse `gh_jid` link on a
+company domain is resolved to its board token by reading the page. Custom
+career domains are resolved by looking for the provider's embed signatures.
+
+`ats.Checker` fetches public job data:
+
+- Greenhouse: `boards-api.greenhouse.io/v1/boards/{token}/jobs/{id}`.
+- Ashby: `api.ashbyhq.com/posting-api/job-board/{board}`, cached per board for
+  ten minutes, with the job page's `__appData` as the unlisted-job fallback.
+- Workday: `{host}/wday/cxs/{tenant}/{site}{externalPath}`.
+
+A 404 becomes `closed`. Network, rate-limit, and parse failures become `error`
+with the resolved provider and job identity preserved. The `ats.Worker` claims
+one lead at a time, checks it, and stores the normalized posting in the
+`leads.ats_*` columns. Rechecks happen after `GH_ATS_RECHECK`, failed checks
+after `GH_ATS_RETRY`, and leads with no supported link are parked under
+`none`. A sync that changes a lead's links resets its ATS columns so the new
+link is checked.
+
+The view layer prefers verified ATS values over rating-extracted values for
+company, role, location, workplace, and salary. The rating prompt also includes
+the verified description. Closed jobs are flagged, never moved automatically.
+
+## Applications
+
+`internal/apply.Manager` owns interactive sessions. It is intentionally
+serialized because a person answers one application at a time.
+
+1. `Start` resolves the provider, renders the application PDF, launches Chrome
+   with a persistent profile, opens the application page, and discovers form
+   fields with `internal/browser`.
+2. Known fields are filled from `resume.ProfileFromJSON` and remembered answers.
+   The resume PDF is attached to the file input whose label names a resume.
+3. The remaining fields are returned to the gothic drawer. `Answer` writes the
+   user's answers back into the page, saves them for future applications, and
+   discovers the next page when a wizard advances.
+4. `Submit` clicks the primary submit or continue button. Continue buttons walk
+   the wizard. Submit buttons wait for a confirmation phrase. If the page needs
+   manual attention, the session enters review and the user can confirm.
+5. A confirmed submission writes an `applications` row, moves the lead to
+   Applied, and sets the company applied date when it is empty.
+
+Greenhouse uses its embed application URL so the form is not hidden behind a
+job-page Apply button. Ashby uses its application URL. Workday uses `/apply`,
+clicks Apply Manually when needed, and parks on login pages so the user can sign
+in. No passwords are stored: the persistent browser profile keeps session
+cookies, and the login screen is shown again when the session expires.
 
 ## Stages and priorities
 
