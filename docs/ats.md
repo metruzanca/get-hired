@@ -51,10 +51,11 @@ the company applied date if it is empty.
 ### Greenhouse
 
 The app uses the public embed URL
-`https://boards.greenhouse.io/embed/job_app?for={board}&token={job}`. The
-public job API supplies the question schema, and the form field IDs match the
-API names (`first_name`, `email`, `question_123`). The submission endpoint
-requires the employer's API key, so submission goes through the public form.
+`https://boards.greenhouse.io/embed/job_app?for={board}&token={job}`. The form
+field IDs match the public API names (`first_name`, `email`, `question_123`).
+The submission endpoint requires the employer's API key, so submission goes
+through the public form. The app discovers the rendered fields and fills them
+with the same names.
 
 ### Ashby
 
@@ -66,10 +67,15 @@ questions. The form is reactive, so filling uses real input events.
 
 Workday requires an account per tenant. The browser profile under
 `GH_BROWSER_DATA_DIR` keeps the session. Sign in or create the account in the
-visible browser, then click Check again. The app clicks Apply Manually when the
-choice is present and walks each wizard page. Workday uses custom comboboxes
-and disclosure pages, so a tenant can need a manual step. Finish it in the
-browser and click Confirm submitted; the application is still recorded.
+visible browser, then click Check again.
+
+On the apply choice page the app prefers Autofill with Resume, then Use My Last
+Application, then Apply Manually. Autofill attaches the generated PDF through
+the page's file input or the native file chooser. The wizard is then walked
+page by page. Workday uses custom comboboxes and disclosure pages, so a tenant
+can need a manual step. Finish it in the browser and click Confirm submitted;
+the application is still recorded. The generated PDF is also copied to
+`GH_RESUME_FILE` so you can attach it by hand.
 
 ## Files and privacy
 
