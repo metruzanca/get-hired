@@ -53,9 +53,10 @@ func (c *Checker) CheckRef(ctx context.Context, ref Ref) (domain.ATSPosting, err
 // ResolveLead scans a lead's links before its own URL. The post URL is often
 // the discussion page, while the job is in one of the links.
 func (c *Checker) ResolveLead(ctx context.Context, lead domain.Lead) (Ref, bool) {
-	candidates := make([]string, 0, len(lead.Links)+1)
+	candidates := make([]string, 0, len(lead.Links)+4)
 	candidates = append(candidates, lead.Links...)
 	candidates = append(candidates, lead.URL)
+	candidates = append(candidates, urlsFromText(lead.Body)...)
 	seen := map[string]bool{}
 	embedded := make([]string, 0, 3)
 	for _, raw := range candidates {
@@ -89,7 +90,20 @@ var (
 	ghJIDAnyPattern     = regexp.MustCompile(`(?i)(?:gh_jid|token)=(\d+)`)
 	ashbyAnyURLPattern  = regexp.MustCompile(`(?i)https?://jobs\.ashbyhq\.com/[a-z0-9_.-]+/[0-9a-f-]{20,}`)
 	workdayAnyPattern   = regexp.MustCompile(`(?i)https?://[a-z0-9-]+\.(?:wd\d+\.myworkdayjobs\.com|myworkdaysite\.com)/[^"'\s<>\\]+`)
+	bodyURLPattern      = regexp.MustCompile(`https?://[^\s<>"']+`)
 )
+
+func urlsFromText(text string) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	matches := bodyURLPattern.FindAllString(text, 10)
+	out := make([]string, 0, len(matches))
+	for _, match := range matches {
+		out = append(out, strings.TrimRight(match, ").,;"))
+	}
+	return out
+}
 
 func (c *Checker) resolveEmbedded(ctx context.Context, raw string) (Ref, bool) {
 	body, status, err := c.fetcher.Get(ctx, raw)

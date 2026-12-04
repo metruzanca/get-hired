@@ -499,7 +499,7 @@ func (a *App) StartApplication(ctx context.Context, leadID int64) (ApplyView, er
 func (a *App) AnswerApplication(ctx context.Context, sessionID string, fields []ApplyField) (ApplyView, error) {
 	values := make(map[string]string, len(fields))
 	for _, field := range fields {
-		if field.IsFile || strings.TrimSpace(field.Value) == "" {
+		if field.IsFile {
 			continue
 		}
 		values[field.Key] = field.Value

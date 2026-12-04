@@ -137,7 +137,7 @@ func greenhousePosting(ref Ref, job greenhouseJob) domain.ATSPosting {
 		}
 	}
 	if workplace == "" {
-		workplace = normalizeWorkplace(job.Location.Name)
+		workplace = firstNonEmpty(normalizeWorkplace(job.Location.Name), workplaceFromText(job.Location.Name))
 	}
 	departments := make([]string, 0, len(job.Departments))
 	for _, d := range job.Departments {

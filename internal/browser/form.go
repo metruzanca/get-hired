@@ -86,6 +86,7 @@ const discoverFieldsJS = `() => {
     el.setAttribute('data-gh-field', String(idx));
     const required = !!(el.required || el.getAttribute('aria-required') === 'true' ||
       /\*\s*$/.test(label) || /\(required\)/i.test(label) || /^required\b/i.test(label));
+    const value = type === 'checkbox' ? (el.checked ? 'Yes' : '') : (el.value || '');
     const field = {
       key: (el.name || el.id || norm(label) || ('field_' + idx)).trim(),
       selector: '[data-gh-field="' + idx + '"]',
@@ -93,7 +94,7 @@ const discoverFieldsJS = `() => {
       type: type,
       required: required,
       options: [],
-      value: el.value || '',
+      value: value,
       placeholder: placeholder,
       section: sectionOf(el)
     };
@@ -134,10 +135,33 @@ const discoverFieldsJS = `() => {
     const first = els[0];
     const idx = out.length;
     first.setAttribute('data-gh-field', String(idx));
+    let groupLabel = '';
+    const scope = first.closest('fieldset, [role="radiogroup"], [role="group"]');
+    if (scope) {
+      const legend = scope.querySelector('legend');
+      if (legend && textOf(legend)) groupLabel = textOf(legend);
+      if (!groupLabel && scope.getAttribute('aria-label')) groupLabel = scope.getAttribute('aria-label').trim();
+      const by = scope.getAttribute('aria-labelledby');
+      if (!groupLabel && by) {
+        const l = document.getElementById(by.split(/\s+/)[0]);
+        if (l && textOf(l)) groupLabel = textOf(l);
+      }
+    }
+    if (!groupLabel) {
+      let p = first.parentElement;
+      for (let i = 0; i < 3 && p; i++, p = p.parentElement) {
+        const prev = p.previousElementSibling;
+        const t = textOf(prev);
+        if (prev && t && t.length < 220 && /^(LABEL|LEGEND|H[1-4]|P|DIV)$/.test(prev.tagName)) {
+          groupLabel = t;
+          break;
+        }
+      }
+    }
     const field = {
       key: group,
       selector: '[data-gh-field="' + idx + '"]',
-      label: labelFor(first) || group,
+      label: groupLabel || labelFor(first) || group,
       type: 'radio',
       required: els.some(e => e.required),
       options: [],
@@ -147,9 +171,10 @@ const discoverFieldsJS = `() => {
     };
     els.forEach((el, i) => {
       el.setAttribute('data-gh-option', String(i));
+      const optionLabel = labelFor(el) || el.value || ('Option ' + (i + 1));
       field.options.push({
-        label: labelFor(el) || el.value || ('Option ' + (i + 1)),
-        value: el.value || '',
+        label: optionLabel,
+        value: optionLabel,
         selector: '[data-gh-option="' + i + '"]'
       });
     });
@@ -212,17 +237,22 @@ func (s *Session) DiscoverButtons() ([]Button, error) {
 	return buttons, nil
 }
 
-// Fill writes values into fields. Unknown or empty values are skipped.
+// Fill writes values into fields. Fields not present in values are left
+// untouched. Text fields present with an empty value are cleared.
 func (s *Session) Fill(fields []Field, values map[string]string) error {
 	for _, field := range fields {
-		value := strings.TrimSpace(values[field.Key])
-		if value == "" {
+		value, present := values[field.Key]
+		if !present {
 			continue
 		}
+		value = strings.TrimSpace(value)
 		switch field.Type {
 		case "file":
 			continue
 		case "radio":
+			if value == "" {
+				continue
+			}
 			chosen := ""
 			for _, opt := range field.Options {
 				if strings.EqualFold(strings.TrimSpace(opt.Label), value) || strings.EqualFold(strings.TrimSpace(opt.Value), value) {
@@ -247,6 +277,9 @@ func (s *Session) Fill(fields []Field, values map[string]string) error {
 				}
 			}
 		case "select":
+			if value == "" {
+				continue
+			}
 			labels := []string{value}
 			if _, err := s.page.SelectOption(field.Selector, playwright.SelectOptionValues{Labels: &labels}); err != nil {
 				values := []string{value}
@@ -255,6 +288,9 @@ func (s *Session) Fill(fields []Field, values map[string]string) error {
 				}
 			}
 		case "combobox":
+			if value == "" {
+				continue
+			}
 			if err := s.page.Fill(field.Selector, value); err != nil {
 				return fmt.Errorf("fill %s: %w", field.Label, err)
 			}

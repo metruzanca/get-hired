@@ -12,19 +12,22 @@ import (
 
 type workdayJobResponse struct {
 	JobPostingInfo struct {
-		Title                    string   `json:"title"`
-		JobDescription           string   `json:"jobDescription"`
-		Location                 string   `json:"location"`
-		AdditionalLocations      []string `json:"additionalLocations"`
-		StartDate                string   `json:"startDate"`
-		TimeType                 string   `json:"timeType"`
-		JobReqID                 string   `json:"jobReqId"`
-		ExternalURL              string   `json:"externalUrl"`
-		Country                  string   `json:"country"`
-		RemoteType               string   `json:"remoteType"`
-		CanApply                 bool     `json:"canApply"`
-		QuestionnaireID          string   `json:"questionnaireId"`
-		SecondaryQuestionnaireID string   `json:"secondaryQuestionnaireId"`
+		Title               string   `json:"title"`
+		JobDescription      string   `json:"jobDescription"`
+		Location            string   `json:"location"`
+		AdditionalLocations []string `json:"additionalLocations"`
+		StartDate           string   `json:"startDate"`
+		TimeType            string   `json:"timeType"`
+		JobReqID            string   `json:"jobReqId"`
+		ExternalURL         string   `json:"externalUrl"`
+		Country             struct {
+			Descriptor string `json:"descriptor"`
+			ID         string `json:"id"`
+		} `json:"country"`
+		RemoteType               *string `json:"remoteType"`
+		CanApply                 bool    `json:"canApply"`
+		QuestionnaireID          string  `json:"questionnaireId"`
+		SecondaryQuestionnaireID string  `json:"secondaryQuestionnaireId"`
 	} `json:"jobPostingInfo"`
 }
 
@@ -63,12 +66,20 @@ func (c *Checker) checkWorkday(ctx context.Context, ref Ref) (domain.ATSPosting,
 	if len(info.AdditionalLocations) > 0 {
 		location = strings.Join(nonEmpty(append([]string{location}, info.AdditionalLocations...)...), "; ")
 	}
+	remoteType := ""
+	if info.RemoteType != nil {
+		remoteType = *info.RemoteType
+	}
+	workplace := normalizeWorkplace(remoteType)
+	if workplace == "" {
+		workplace = workplaceFromText(location)
+	}
 	details, _ := json.Marshal(map[string]any{
 		"startDate":                info.StartDate,
 		"timeType":                 info.TimeType,
 		"jobReqId":                 info.JobReqID,
-		"country":                  info.Country,
-		"remoteType":               info.RemoteType,
+		"country":                  info.Country.Descriptor,
+		"remoteType":               remoteType,
 		"canApply":                 info.CanApply,
 		"questionnaireId":          info.QuestionnaireID,
 		"secondaryQuestionnaireId": info.SecondaryQuestionnaireID,
@@ -81,7 +92,7 @@ func (c *Checker) checkWorkday(ctx context.Context, ref Ref) (domain.ATSPosting,
 		Status:      domain.ATSOpen,
 		Title:       strings.TrimSpace(info.Title),
 		Location:    location,
-		Workplace:   normalizeWorkplace(info.RemoteType),
+		Workplace:   workplace,
 		Description: htmlToText(info.JobDescription),
 		DetailsJSON: string(details),
 	}, nil

@@ -94,6 +94,7 @@ type session struct {
 // intentionally serialized: a person is answering one form at a time.
 type Manager struct {
 	mu       sync.Mutex
+	opMu     sync.Mutex
 	sessions map[string]*session
 	store    *store.Store
 	resumes  ResumeSource
@@ -114,6 +115,8 @@ func New(st *store.Store, resumes ResumeSource, opts Options) *Manager {
 
 // Start opens the application page and pre-fills what the resume provides.
 func (m *Manager) Start(ctx context.Context, lead domain.Lead) (View, error) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	ref, ok := ats.Detect(lead.ATSApplyURL)
 	if !ok && lead.ATSURL != "" {
 		ref, ok = ats.Detect(lead.ATSURL)
@@ -212,6 +215,8 @@ func (m *Manager) Start(ctx context.Context, lead domain.Lead) (View, error) {
 // Answer fills the user's answers, advances to a new page when needed, and
 // remembers reusable answers.
 func (m *Manager) Answer(ctx context.Context, id string, values map[string]string) (View, error) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	s, ok := m.sessions[id]
 	m.mu.Unlock()
@@ -241,6 +246,8 @@ func (m *Manager) Answer(ctx context.Context, id string, values map[string]strin
 // Submit clicks the primary button. A continue button advances the wizard and
 // returns the next page; a submit button waits for the confirmation.
 func (m *Manager) Submit(ctx context.Context, id string) (View, error) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	s, ok := m.sessions[id]
 	m.mu.Unlock()
@@ -297,6 +304,8 @@ func (m *Manager) Submit(ctx context.Context, id string) (View, error) {
 
 // Confirm manually records an application the user finished in the browser.
 func (m *Manager) Confirm(ctx context.Context, id string) (View, error) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	s, ok := m.sessions[id]
 	m.mu.Unlock()
@@ -308,6 +317,8 @@ func (m *Manager) Confirm(ctx context.Context, id string) (View, error) {
 
 // Cancel closes the browser and marks the attempt cancelled.
 func (m *Manager) Cancel(ctx context.Context, id string) error {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	s, ok := m.sessions[id]
 	if ok {
@@ -336,6 +347,8 @@ func (m *Manager) Status(id string) (View, bool) {
 
 // CloseAll closes every open browser. It is called on shutdown.
 func (m *Manager) CloseAll() {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	sessions := make([]*session, 0, len(m.sessions))
 	for _, s := range m.sessions {
@@ -499,6 +512,9 @@ func viewFor(s *session) View {
 			value = field.Value
 		}
 		isFile := field.Type == "file"
+		if isFile && !relevantFileField(field.Label) {
+			continue
+		}
 		needs := field.Required && strings.TrimSpace(value) == "" && !isFile
 		if field.Type == "checkbox" && value != "" {
 			needs = false
@@ -544,6 +560,16 @@ func applicationURL(ref ats.Ref, fallback string) string {
 		return fallback
 	}
 	return ref.ApplyURL
+}
+
+func relevantFileField(label string) bool {
+	label = strings.ToLower(label)
+	for _, token := range []string{"resume", "cv", "curriculum", "cover letter", "attach"} {
+		if strings.Contains(label, token) {
+			return true
+		}
+	}
+	return false
 }
 
 func uploadResume(b *browser.Session, fields []browser.Field, name string, data []byte) error {

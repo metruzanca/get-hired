@@ -20,6 +20,65 @@ func (fakeResumes) EnsureResumePDF(context.Context, bool) ([]byte, string, error
 	return []byte("%PDF-1.4\nfake resume\n"), "resume.pdf", nil
 }
 
+func TestApplyDetectsLoginPage(t *testing.T) {
+	if _, err := exec.LookPath("google-chrome"); err != nil {
+		t.Skip("google-chrome is not installed")
+	}
+	t.Setenv("GH_BROWSER_DATA_DIR", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<html><body><form method="POST">
+			<label for="email">Email</label><input id="email" name="email" type="email">
+			<label for="password">Password</label><input id="password" name="password" type="password">
+			<button type="submit">Sign in</button>
+		</form></body></html>`)
+	}))
+	defer srv.Close()
+
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.SaveSettings(ctx, store.Settings{
+		OpenRouterModel: "fake", Threshold: 65, AutoPromote: true,
+		ResumeJSON: `{"basics":{"name":"Ada Lovelace","email":"ada@example.com"}}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	src, err := st.AddSource(ctx, "test", "https://example.com/jobs", "Example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upserted, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{ExternalID: "1", Title: "Acme | Engineer"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leadID := upserted.NewIDs[0]
+	if err := st.CompleteATSCheck(ctx, leadID, domain.ATSPosting{
+		Provider: domain.ATSWorkday,
+		JobID:    "R1",
+		URL:      srv.URL,
+		ApplyURL: srv.URL,
+		Status:   domain.ATSOpen,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	lead, err := st.GetLead(ctx, leadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := New(st, fakeResumes{}, Options{Headless: true, Timeout: 20 * time.Second})
+	defer mgr.CloseAll()
+	view, err := mgr.Start(ctx, lead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.State != StateNeedsLogin {
+		t.Fatalf("state = %q", view.State)
+	}
+}
+
 func TestApplyFlow(t *testing.T) {
 	if _, err := exec.LookPath("google-chrome"); err != nil {
 		t.Skip("google-chrome is not installed")

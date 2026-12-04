@@ -34,8 +34,8 @@ type Session struct {
 }
 
 var (
-	driverOnce sync.Once
-	driverErr  error
+	driverMu    sync.Mutex
+	driverReady bool
 )
 
 // Launch starts a persistent Chrome context. The profile directory keeps
@@ -50,15 +50,18 @@ func Launch(ctx context.Context, opts Options) (*Session, error) {
 	if err := os.Chmod(opts.ProfileDir, 0o700); err != nil {
 		return nil, fmt.Errorf("secure browser profile: %w", err)
 	}
-	driverOnce.Do(func() {
-		driverErr = playwright.Install(&playwright.RunOptions{
+	driverMu.Lock()
+	if !driverReady {
+		if err := playwright.Install(&playwright.RunOptions{
 			SkipInstallBrowsers: true,
 			Verbose:             false,
-		})
-	})
-	if driverErr != nil {
-		return nil, fmt.Errorf("install playwright driver: %w", driverErr)
+		}); err != nil {
+			driverMu.Unlock()
+			return nil, fmt.Errorf("install playwright driver: %w", err)
+		}
+		driverReady = true
 	}
+	driverMu.Unlock()
 	pw, err := playwright.Run()
 	if err != nil {
 		return nil, fmt.Errorf("start playwright: %w", err)

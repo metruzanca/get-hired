@@ -108,7 +108,9 @@ func matchField(f browser.Field, profile resume.Profile, saved map[string]string
 		return value(profile.GitHub)
 	case has("portfolio", "website", "personal site", "personal website") || exact("url", "web site"):
 		return value(profile.Website)
-	case exact("country", "country of residence", "country region") || has("country of residence"):
+	case has("country code"):
+		return value(profile.CountryCode)
+	case exact("country", "country of residence", "country region") || has("country of residence", "which country", "country you intend", "country of work"):
 		return value(profile.Country)
 	case exact("city", "town") || has("current city"):
 		return value(profile.City)

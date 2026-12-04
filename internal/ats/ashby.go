@@ -151,7 +151,7 @@ func ashbyBoardPosting(ref Ref, job ashbyJob) domain.ATSPosting {
 		Status:      domain.ATSOpen,
 		Title:       strings.TrimSpace(job.Title),
 		Location:    ashbyLocation(job.Location, job.SecondaryLocations),
-		Workplace:   normalizeWorkplace(job.WorkplaceType),
+		Workplace:   firstNonEmpty(normalizeWorkplace(job.WorkplaceType), workplaceFromText(job.Location)),
 		Salary:      strings.TrimSpace(job.Compensation.CompensationTierSummary),
 		Description: firstNonEmpty(strings.TrimSpace(job.DescriptionPlain), htmlToText(job.DescriptionHTML)),
 		DetailsJSON: ashbyDetails(map[string]any{
@@ -187,7 +187,7 @@ func ashbyPagePosting(ref Ref, data *ashbyAppData) domain.ATSPosting {
 		Title:       strings.TrimSpace(p.Title),
 		Company:     strings.TrimSpace(data.Organization.Name),
 		Location:    location,
-		Workplace:   normalizeWorkplace(p.WorkplaceType),
+		Workplace:   firstNonEmpty(normalizeWorkplace(p.WorkplaceType), workplaceFromText(location)),
 		Salary:      strings.TrimSpace(p.CompensationTierSummary),
 		Description: htmlToText(p.DescriptionHTML),
 		DetailsJSON: ashbyDetails(map[string]any{
@@ -314,6 +314,20 @@ func normalizeWorkplace(value string) string {
 	case "hybrid", "flex":
 		return "hybrid"
 	case "onsite", "on-site", "on site", "office":
+		return "onsite"
+	default:
+		return ""
+	}
+}
+
+func workplaceFromText(text string) string {
+	lower := strings.ToLower(text)
+	switch {
+	case strings.Contains(lower, "remote"):
+		return "remote"
+	case strings.Contains(lower, "hybrid"):
+		return "hybrid"
+	case strings.Contains(lower, "on-site"), strings.Contains(lower, "onsite"), strings.Contains(lower, "in office"):
 		return "onsite"
 	default:
 		return ""

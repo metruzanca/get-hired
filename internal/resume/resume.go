@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 const maxBytes = 256 << 10
@@ -83,6 +86,7 @@ type Profile struct {
 	City           string
 	Region         string
 	Country        string
+	CountryCode    string
 	PostalCode     string
 	Address        string
 	LinkedIn       string
@@ -126,24 +130,30 @@ func ProfileFromJSON(raw string) Profile {
 	}
 	name := strings.TrimSpace(doc.Basics.Name)
 	first, last := splitName(name)
+	countryCode := strings.TrimSpace(doc.Basics.Location.CountryCode)
+	country := countryName(countryCode)
+	if country == "" {
+		country = countryCode
+	}
 	location := strings.TrimSpace(strings.Join(nonEmpty(
 		doc.Basics.Location.City,
 		doc.Basics.Location.Region,
-		doc.Basics.Location.CountryCode,
+		country,
 	), ", "))
 	p := Profile{
-		FirstName:  first,
-		LastName:   last,
-		FullName:   name,
-		Email:      strings.TrimSpace(doc.Basics.Email),
-		Phone:      strings.TrimSpace(doc.Basics.Phone),
-		Website:    strings.TrimSpace(doc.Basics.URL),
-		Location:   location,
-		City:       strings.TrimSpace(doc.Basics.Location.City),
-		Region:     strings.TrimSpace(doc.Basics.Location.Region),
-		Country:    strings.TrimSpace(doc.Basics.Location.CountryCode),
-		PostalCode: strings.TrimSpace(doc.Basics.Location.PostalCode),
-		Address:    strings.TrimSpace(doc.Basics.Location.Address),
+		FirstName:   first,
+		LastName:    last,
+		FullName:    name,
+		Email:       strings.TrimSpace(doc.Basics.Email),
+		Phone:       strings.TrimSpace(doc.Basics.Phone),
+		Website:     strings.TrimSpace(doc.Basics.URL),
+		Location:    location,
+		City:        strings.TrimSpace(doc.Basics.Location.City),
+		Region:      strings.TrimSpace(doc.Basics.Location.Region),
+		Country:     country,
+		CountryCode: countryCode,
+		PostalCode:  strings.TrimSpace(doc.Basics.Location.PostalCode),
+		Address:     strings.TrimSpace(doc.Basics.Location.Address),
 	}
 	for _, profile := range doc.Basics.Profiles {
 		switch strings.ToLower(strings.TrimSpace(profile.Network)) {
@@ -161,6 +171,18 @@ func ProfileFromJSON(raw string) Profile {
 		}
 	}
 	return p
+}
+
+func countryName(code string) string {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if code == "" {
+		return ""
+	}
+	region, err := language.ParseRegion(code)
+	if err != nil {
+		return code
+	}
+	return display.English.Regions().Name(region)
 }
 
 func splitName(full string) (string, string) {

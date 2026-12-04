@@ -198,6 +198,7 @@ func TestCheckWorkday(t *testing.T) {
 			"jobReqId":"R123",
 			"externalUrl":"https://acme.wd1.myworkdayjobs.com/External/job/Remote/Engineer_R123",
 			"remoteType":"Remote",
+			"country":{"descriptor":"United States","id":"abc"},
 			"canApply":true
 		}}`)
 	})
