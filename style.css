@@ -642,6 +642,12 @@ label.check {
 	border-color: color-mix(in srgb, var(--ok) 30%, var(--border));
 }
 
+.chip-error {
+	color: var(--danger);
+	background: var(--danger-soft);
+	border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+}
+
 .tech {
 	display: flex;
 	flex-wrap: wrap;
