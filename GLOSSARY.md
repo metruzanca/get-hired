@@ -83,8 +83,9 @@ company keeps its identity and absorbs the source company's leads and aliases.
 _Avoid_: Dedupe, collapse
 
 **Company applied date**:
-The date the user records that they applied to a company. It is company-level
-metadata and does not change any lead's stage.
+The date the user records that they applied to a company. A successful in-app
+application fills it when empty. It is company-level metadata and does not
+change any lead's stage.
 _Avoid_: Application date, applied stage
 
 ## Board and workflow

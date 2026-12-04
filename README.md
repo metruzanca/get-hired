@@ -134,9 +134,10 @@ name. Unrated leads and posts marked as not a job do not create companies.
 Existing rated leads are backfilled once on the schema 2 migration.
 
 A company carries notes, a website, and a company applied date. The applied date
-is manual and independent of lead stages. If a lead is in Applied, Interviewing,
-or Offer but the company has no applied date, the company detail suggests one.
-Moving a lead never sets or clears the company applied date.
+is manual, except that a successful in-app application fills it when it is
+empty. If a lead is in Applied, Interviewing, or Offer but the company has no
+applied date, the company detail suggests one. Moving a lead never sets or
+clears the company applied date.
 
 The Companies tab searches company names, company aliases, websites, and notes.
 It filters by all companies, companies with a company applied date, companies
@@ -380,7 +381,8 @@ GLOSSARY.md              domain vocabulary
 - Plugins are trusted local executables. Only run plugins you built or reviewed.
 - Companies come only from rated job postings. If ratings are not configured,
   the Companies tab stays empty until you add companies manually.
-- The company applied date is manual. A lead's Applied stage does not set it.
+- The company applied date is normally manual. A successful in-app application
+  sets it when it is empty; moving a lead to Applied by hand does not.
 - There is no LinkedIn or TrueUp ingestion. See
   [Manual search workflows](#manual-search-workflows) for the by-hand process.
 - Application automation drives Chrome on the machine running get hired. If you

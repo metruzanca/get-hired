@@ -41,9 +41,10 @@ with the old name links to the surviving company.
 
 ## Company applied date
 
-The company applied date is manual. It is independent of every lead's stage.
-Setting it does not move a lead, and moving a lead to the Applied stage does not
-set it.
+The company applied date is normally manual. Setting it does not move a lead,
+and moving a lead to the Applied stage does not set it. A successful in-app
+application fills it when it is empty, because the app knows the submission
+happened.
 
 The company detail suggests an applied date when a lead is in the Applied,
 Interviewing, or Offer stage and the company has no applied date, but the user

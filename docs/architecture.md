@@ -132,9 +132,9 @@ remains separate.
 Existing rated job leads are backfilled once after the version 2 migration.
 Unrated leads are linked when their rating finishes.
 
-The company applied date is manual and independent of lead stages. A company
-remains after its last lead is deleted or unlinked, so notes and the applied
-date survive.
+The company applied date is normally manual and independent of lead stages. A
+successful in-app application fills it when it is empty. A company remains after
+its last lead is deleted or unlinked, so notes and the applied date survive.
 
 A company merge occurs when a rename resolves to an existing company name or
 alias. Leads move to the surviving company, notes append, the earliest company
