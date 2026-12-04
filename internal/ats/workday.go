@@ -39,7 +39,7 @@ func (c *Checker) checkWorkday(ctx context.Context, ref Ref) (domain.ATSPosting,
 	if err != nil {
 		return base, err
 	}
-	if status == http.StatusNotFound {
+	if status == http.StatusNotFound || status == http.StatusGone {
 		base.Status = domain.ATSClosed
 		return base, nil
 	}

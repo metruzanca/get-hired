@@ -79,7 +79,7 @@ func (c *Checker) ashbyJobs(ctx context.Context, board string) (map[string]ashby
 	if err != nil {
 		return nil, err
 	}
-	if status == http.StatusNotFound {
+	if status == http.StatusNotFound || status == http.StatusGone {
 		return nil, fmt.Errorf("ashby board %q was not found", board)
 	}
 	if status != http.StatusOK {
@@ -114,7 +114,7 @@ func (c *Checker) checkAshby(ctx context.Context, ref Ref) (domain.ATSPosting, e
 		}
 		return base, pageErr
 	}
-	if status == http.StatusNotFound {
+	if status == http.StatusNotFound || status == http.StatusGone {
 		base.Status = domain.ATSClosed
 		return base, nil
 	}
