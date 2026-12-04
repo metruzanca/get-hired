@@ -56,6 +56,26 @@ func (p procedures) GetLead(ctx context.Context, id int64) (app.LeadDetail, erro
 	return p.app.GetLead(ctx, id)
 }
 
+func (p procedures) StartApplication(ctx context.Context, leadID int64) (app.ApplyView, error) {
+	return p.app.StartApplication(ctx, leadID)
+}
+
+func (p procedures) AnswerApplication(ctx context.Context, sessionID string, fields []app.ApplyField) (app.ApplyView, error) {
+	return p.app.AnswerApplication(ctx, sessionID, fields)
+}
+
+func (p procedures) SubmitApplication(ctx context.Context, sessionID string) (app.ApplyView, error) {
+	return p.app.SubmitApplication(ctx, sessionID)
+}
+
+func (p procedures) ConfirmApplication(ctx context.Context, sessionID string) (app.ApplyView, error) {
+	return p.app.ConfirmApplication(ctx, sessionID)
+}
+
+func (p procedures) CancelApplication(ctx context.Context, sessionID string) error {
+	return p.app.CancelApplication(ctx, sessionID)
+}
+
 func (p procedures) RecheckLeadATS(ctx context.Context, id int64) error {
 	return p.app.RecheckLeadATS(ctx, id)
 }
@@ -190,6 +210,7 @@ func main() {
 	atsWorker := ats.New(st, ats.NewChecker(httpClient))
 	application = app.New(st, registry, worker, os.Getenv("OPENROUTER_API_KEY"))
 	application.SetATSWorker(atsWorker)
+	defer application.CloseApplications()
 	worker.Start(ctx)
 	defer worker.Stop()
 	atsWorker.Start(ctx)

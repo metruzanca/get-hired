@@ -70,6 +70,111 @@ func Parse(raw string) (Summary, error) {
 	}, nil
 }
 
+// Profile holds the fields application forms commonly ask for, derived from
+// the master JSON Resume.
+type Profile struct {
+	FirstName      string
+	LastName       string
+	FullName       string
+	Email          string
+	Phone          string
+	Website        string
+	Location       string
+	City           string
+	Region         string
+	Country        string
+	PostalCode     string
+	Address        string
+	LinkedIn       string
+	GitHub         string
+	CurrentCompany string
+	CurrentTitle   string
+}
+
+type profileDocument struct {
+	Basics struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Phone    string `json:"phone"`
+		URL      string `json:"url"`
+		Location struct {
+			Address     string `json:"address"`
+			PostalCode  string `json:"postalCode"`
+			City        string `json:"city"`
+			Region      string `json:"region"`
+			CountryCode string `json:"countryCode"`
+		} `json:"location"`
+		Profiles []struct {
+			Network  string `json:"network"`
+			Username string `json:"username"`
+			URL      string `json:"url"`
+		} `json:"profiles"`
+	} `json:"basics"`
+	Work []struct {
+		Name     string `json:"name"`
+		Position string `json:"position"`
+		EndDate  string `json:"endDate"`
+	} `json:"work"`
+}
+
+// ProfileFromJSON derives application prefill values from a JSON Resume
+// document. Invalid JSON returns an empty profile.
+func ProfileFromJSON(raw string) Profile {
+	var doc profileDocument
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc); err != nil {
+		return Profile{}
+	}
+	name := strings.TrimSpace(doc.Basics.Name)
+	first, last := splitName(name)
+	location := strings.TrimSpace(strings.Join(nonEmpty(
+		doc.Basics.Location.City,
+		doc.Basics.Location.Region,
+		doc.Basics.Location.CountryCode,
+	), ", "))
+	p := Profile{
+		FirstName:  first,
+		LastName:   last,
+		FullName:   name,
+		Email:      strings.TrimSpace(doc.Basics.Email),
+		Phone:      strings.TrimSpace(doc.Basics.Phone),
+		Website:    strings.TrimSpace(doc.Basics.URL),
+		Location:   location,
+		City:       strings.TrimSpace(doc.Basics.Location.City),
+		Region:     strings.TrimSpace(doc.Basics.Location.Region),
+		Country:    strings.TrimSpace(doc.Basics.Location.CountryCode),
+		PostalCode: strings.TrimSpace(doc.Basics.Location.PostalCode),
+		Address:    strings.TrimSpace(doc.Basics.Location.Address),
+	}
+	for _, profile := range doc.Basics.Profiles {
+		switch strings.ToLower(strings.TrimSpace(profile.Network)) {
+		case "linkedin":
+			p.LinkedIn = strings.TrimSpace(profile.URL)
+		case "github":
+			p.GitHub = strings.TrimSpace(profile.URL)
+		}
+	}
+	for _, job := range doc.Work {
+		if strings.TrimSpace(job.EndDate) == "" {
+			p.CurrentCompany = strings.TrimSpace(job.Name)
+			p.CurrentTitle = strings.TrimSpace(job.Position)
+			break
+		}
+	}
+	return p
+}
+
+func splitName(full string) (string, string) {
+	parts := strings.Fields(full)
+	switch len(parts) {
+	case 0:
+		return "", ""
+	case 1:
+		return parts[0], ""
+	default:
+		return parts[0], strings.Join(parts[1:], " ")
+	}
+}
+
 func nonEmpty(values ...string) []string {
 	out := make([]string, 0, len(values))
 	for _, v := range values {

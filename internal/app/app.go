@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metruzanca/get-hired/internal/apply"
 	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/openrouter"
@@ -30,6 +31,7 @@ type App struct {
 	Registry *pluginhost.Registry
 	Worker   *rating.Worker
 	ATS      *ats.Worker
+	Apply    *apply.Manager
 	PDF      *resume.PDFRenderer
 
 	envKey string
@@ -37,11 +39,13 @@ type App struct {
 }
 
 func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKey string) *App {
-	return &App{
+	a := &App{
 		Store: st, Registry: reg, Worker: worker,
 		PDF:    resume.NewPDFRenderer(),
 		envKey: strings.TrimSpace(envKey),
 	}
+	a.Apply = apply.New(st, a, apply.OptionsFromEnv())
+	return a
 }
 
 // SetATSWorker wires the linked-job checker. It is optional so tests and
@@ -471,6 +475,54 @@ func validateAppliedOn(raw string) (string, error) {
 		return "", fmt.Errorf("applied date must use YYYY-MM-DD")
 	}
 	return raw, nil
+}
+
+// ---- applications ----
+
+// ApplyView is the apply drawer payload.
+type ApplyView = apply.View
+
+// ApplyField is one application question.
+type ApplyField = apply.Field
+
+// ApplyOption is one selectable answer.
+type ApplyOption = apply.Option
+
+func (a *App) StartApplication(ctx context.Context, leadID int64) (ApplyView, error) {
+	lead, err := a.Store.GetLead(ctx, leadID)
+	if err != nil {
+		return ApplyView{}, err
+	}
+	return a.Apply.Start(ctx, lead)
+}
+
+func (a *App) AnswerApplication(ctx context.Context, sessionID string, fields []ApplyField) (ApplyView, error) {
+	values := make(map[string]string, len(fields))
+	for _, field := range fields {
+		if field.IsFile || strings.TrimSpace(field.Value) == "" {
+			continue
+		}
+		values[field.Key] = field.Value
+	}
+	return a.Apply.Answer(ctx, sessionID, values)
+}
+
+func (a *App) SubmitApplication(ctx context.Context, sessionID string) (ApplyView, error) {
+	return a.Apply.Submit(ctx, sessionID)
+}
+
+func (a *App) ConfirmApplication(ctx context.Context, sessionID string) (ApplyView, error) {
+	return a.Apply.Confirm(ctx, sessionID)
+}
+
+func (a *App) CancelApplication(ctx context.Context, sessionID string) error {
+	return a.Apply.Cancel(ctx, sessionID)
+}
+
+func (a *App) CloseApplications() {
+	if a.Apply != nil {
+		a.Apply.CloseAll()
+	}
 }
 
 // ---- linked jobs ----

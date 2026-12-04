@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,11 +41,23 @@ func New(st *store.Store, checker JobChecker) *Worker {
 		store:       st,
 		checker:     checker,
 		wake:        make(chan struct{}),
-		recheck:     24 * time.Hour,
-		retry:       time.Hour,
+		recheck:     envDuration("GH_ATS_RECHECK", 24*time.Hour),
+		retry:       envDuration("GH_ATS_RETRY", time.Hour),
 		noneTTL:     7 * 24 * time.Hour,
 		callTimeout: 30 * time.Second,
 	}
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
 }
 
 func (w *Worker) Start(ctx context.Context) {
