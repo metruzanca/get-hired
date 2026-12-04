@@ -651,8 +651,12 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ApplySaving = true
 		m.ApplyError = ""
 		return m, func() gothic.Msg {
-			if _, err := AnswerApplication(id, fields); err != nil {
-				return ApplyFailed{Message: err.Error()}
+			answered, answerErr := AnswerApplication(id, fields)
+			if answerErr != nil {
+				return ApplyFailed{Message: answerErr.Error()}
+			}
+			if answered.State == "needs_login" {
+				return ApplyLoaded{View: answered}
 			}
 			submitted, submitErr := SubmitApplication(id)
 			if submitErr != nil {

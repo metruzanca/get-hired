@@ -8249,14 +8249,17 @@ function update(m, msg) {
     m.ApplySaving = true;
     m.ApplyError = "";
     return [m, async () => {
-  let _, err;
+  let answered, answerErr;
   try {
-    _ = await AnswerApplication(id, fields);
+    answered = await AnswerApplication(id, fields);
   } catch (__gothicErr9) {
-    err = __gothicErr9;
+    answerErr = __gothicErr9;
   }
-  if (err != null) {
-    return {tag: "ApplyFailed", Message: err.message};
+  if (answerErr != null) {
+    return {tag: "ApplyFailed", Message: answerErr.message};
+  }
+  if (answered.State == "needs_login") {
+    return {tag: "ApplyLoaded", View: answered};
   }
   let submitted, submitErr;
   try {
