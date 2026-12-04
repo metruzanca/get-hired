@@ -69,6 +69,7 @@ func (w *Worker) Start(ctx context.Context) {
 	}
 	w.wg.Add(1)
 	go w.loop()
+	w.Wake()
 }
 
 func (w *Worker) Stop() {

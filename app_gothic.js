@@ -6305,14 +6305,17 @@ renderList15(model.Plugins);
     () => { const frag = document.createDocumentFragment();
     const e5 = document.createElement("p");
     e5.setAttribute("class", "hint");
-    e5.appendChild(document.createTextNode("Your generated resume PDF is attached automatically."));
+    e5.appendChild(document.createComment("g:text:162:open"));
+    e5.appendChild(document.createTextNode(String(field.Note)));
+    e5.appendChild(document.createComment("g:text:162:close"));
   frag.appendChild(e5);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:if:174:open"));
   frag.appendChild(document.createComment("g:if:174:close"));
   return frag; },
-    (region) => {  },
+    (region) => {   text(region, "162", field.Note);
+ },
     (region) => {   ifBlock(region, "174",
     field.Type == "textarea",
     () => { const frag = document.createDocumentFragment();
@@ -6352,17 +6355,17 @@ renderList15(model.Plugins);
   const e0 = document.createElement("option");
   e0.setAttribute("data-gothic-attr-44", "value");
   e0.setAttribute("data-gothic-attr-45", "selected");
-  e0.appendChild(document.createComment("g:text:162:open"));
+  e0.appendChild(document.createComment("g:text:163:open"));
   e0.appendChild(document.createTextNode(String(opt.Label)));
-  e0.appendChild(document.createComment("g:text:162:close"));
+  e0.appendChild(document.createComment("g:text:163:close"));
   attr(e0, "44", opt.Value);
   attr(e0, "45", opt.Value == field.Value || opt.Label == field.Value);
-  text(e0, "162", opt.Label);
+  text(e0, "163", opt.Label);
   return e0;
 }, (node, opt, __i17) => {
   attr(node, "44", opt.Value);
   attr(node, "45", opt.Value == field.Value || opt.Label == field.Value);
-  text(node, "162", opt.Label);
+  text(node, "163", opt.Label);
 });
 renderList17(field.Options);
  },
@@ -6457,14 +6460,17 @@ renderList17(field.Options);
     () => { const frag = document.createDocumentFragment();
     const e5 = document.createElement("p");
     e5.setAttribute("class", "hint");
-    e5.appendChild(document.createTextNode("Your generated resume PDF is attached automatically."));
+    e5.appendChild(document.createComment("g:text:162:open"));
+    e5.appendChild(document.createTextNode(String(field.Note)));
+    e5.appendChild(document.createComment("g:text:162:close"));
   frag.appendChild(e5);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:if:174:open"));
   frag.appendChild(document.createComment("g:if:174:close"));
   return frag; },
-    (region) => {  },
+    (region) => {   text(region, "162", field.Note);
+ },
     (region) => {   ifBlock(region, "174",
     field.Type == "textarea",
     () => { const frag = document.createDocumentFragment();
@@ -6504,17 +6510,17 @@ renderList17(field.Options);
   const e0 = document.createElement("option");
   e0.setAttribute("data-gothic-attr-44", "value");
   e0.setAttribute("data-gothic-attr-45", "selected");
-  e0.appendChild(document.createComment("g:text:162:open"));
+  e0.appendChild(document.createComment("g:text:163:open"));
   e0.appendChild(document.createTextNode(String(opt.Label)));
-  e0.appendChild(document.createComment("g:text:162:close"));
+  e0.appendChild(document.createComment("g:text:163:close"));
   attr(e0, "44", opt.Value);
   attr(e0, "45", opt.Value == field.Value || opt.Label == field.Value);
-  text(e0, "162", opt.Label);
+  text(e0, "163", opt.Label);
   return e0;
 }, (node, opt, __i17) => {
   attr(node, "44", opt.Value);
   attr(node, "45", opt.Value == field.Value || opt.Label == field.Value);
-  text(node, "162", opt.Label);
+  text(node, "163", opt.Label);
 });
 renderList17(field.Options);
  },
@@ -6672,15 +6678,15 @@ renderList16(model.ApplySession.Fields);
     e245.appendChild(document.createComment("g:if:183:open"));
     e245.appendChild(document.createComment("g:if:183:close"));
     const e247 = document.createElement("h2");
-    e247.appendChild(document.createComment("g:text:165:open"));
+    e247.appendChild(document.createComment("g:text:166:open"));
     e247.appendChild(document.createTextNode(String(model.Detail.DisplayTitle)));
-    e247.appendChild(document.createComment("g:text:165:close"));
+    e247.appendChild(document.createComment("g:text:166:close"));
     e245.appendChild(e247);
     const e248 = document.createElement("p");
     e248.setAttribute("class", "meta");
-    e248.appendChild(document.createComment("g:text:166:open"));
+    e248.appendChild(document.createComment("g:text:167:open"));
     e248.appendChild(document.createTextNode(String(model.Detail.MetaLabel)));
-    e248.appendChild(document.createComment("g:text:166:close"));
+    e248.appendChild(document.createComment("g:text:167:close"));
     e245.appendChild(e248);
     e241.appendChild(e245);
   frag.appendChild(e241);
@@ -6748,9 +6754,9 @@ renderList16(model.ApplySession.Fields);
     e297.appendChild(e298);
     const e299 = document.createElement("div");
     e299.setAttribute("class", "post-body");
-    e299.appendChild(document.createComment("g:text:186:open"));
+    e299.appendChild(document.createComment("g:text:187:open"));
     e299.appendChild(document.createTextNode(String(model.Detail.Body)));
-    e299.appendChild(document.createComment("g:text:186:close"));
+    e299.appendChild(document.createComment("g:text:187:close"));
     e297.appendChild(e299);
   frag.appendChild(e297);
   frag.appendChild(document.createComment("g:if:207:open"));
@@ -6771,9 +6777,9 @@ renderList16(model.ApplySession.Fields);
     (model.Detail.HasScore),
     () => { const frag = document.createDocumentFragment();
     const e243 = document.createElement("span");
-    e243.appendChild(document.createComment("g:text:163:open"));
+    e243.appendChild(document.createComment("g:text:164:open"));
     e243.appendChild(document.createTextNode(String((model.Detail.Score))));
-    e243.appendChild(document.createComment("g:text:163:close"));
+    e243.appendChild(document.createComment("g:text:164:close"));
   frag.appendChild(e243);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6781,7 +6787,7 @@ renderList16(model.ApplySession.Fields);
     e244.appendChild(document.createTextNode("?"));
   frag.appendChild(e244);
   return frag; },
-    (region) => {   text(region, "163", (model.Detail.Score));
+    (region) => {   text(region, "164", (model.Detail.Score));
  },
     (region) => {  });
   ifBlock(region, "183",
@@ -6789,31 +6795,31 @@ renderList16(model.ApplySession.Fields);
     () => { const frag = document.createDocumentFragment();
     const e246 = document.createElement("p");
     e246.setAttribute("class", "drawer-company");
-    e246.appendChild(document.createComment("g:text:164:open"));
+    e246.appendChild(document.createComment("g:text:165:open"));
     e246.appendChild(document.createTextNode(String(model.Detail.Company)));
-    e246.appendChild(document.createComment("g:text:164:close"));
+    e246.appendChild(document.createComment("g:text:165:close"));
   frag.appendChild(e246);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "164", model.Detail.Company);
+    (region) => {   text(region, "165", model.Detail.Company);
  },
     (region) => {  });
-  text(region, "165", model.Detail.DisplayTitle);
-  text(region, "166", model.Detail.MetaLabel);
+  text(region, "166", model.Detail.DisplayTitle);
+  text(region, "167", model.Detail.MetaLabel);
   ifBlock(region, "184",
     model.Detail.WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e250 = document.createElement("span");
     e250.setAttribute("class", "chip");
-    e250.appendChild(document.createComment("g:text:167:open"));
+    e250.appendChild(document.createComment("g:text:168:open"));
     e250.appendChild(document.createTextNode(String(model.Detail.WorkplaceLabel)));
-    e250.appendChild(document.createComment("g:text:167:close"));
+    e250.appendChild(document.createComment("g:text:168:close"));
   frag.appendChild(e250);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "167", model.Detail.WorkplaceLabel);
+    (region) => {   text(region, "168", model.Detail.WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "185",
@@ -6821,14 +6827,14 @@ renderList16(model.ApplySession.Fields);
     () => { const frag = document.createDocumentFragment();
     const e251 = document.createElement("span");
     e251.setAttribute("class", "chip");
-    e251.appendChild(document.createComment("g:text:168:open"));
+    e251.appendChild(document.createComment("g:text:169:open"));
     e251.appendChild(document.createTextNode(String(model.Detail.Location)));
-    e251.appendChild(document.createComment("g:text:168:close"));
+    e251.appendChild(document.createComment("g:text:169:close"));
   frag.appendChild(e251);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "168", model.Detail.Location);
+    (region) => {   text(region, "169", model.Detail.Location);
  },
     (region) => {  });
   ifBlock(region, "186",
@@ -6836,14 +6842,14 @@ renderList16(model.ApplySession.Fields);
     () => { const frag = document.createDocumentFragment();
     const e252 = document.createElement("span");
     e252.setAttribute("class", "chip");
-    e252.appendChild(document.createComment("g:text:169:open"));
+    e252.appendChild(document.createComment("g:text:170:open"));
     e252.appendChild(document.createTextNode(String(model.Detail.Salary)));
-    e252.appendChild(document.createComment("g:text:169:close"));
+    e252.appendChild(document.createComment("g:text:170:close"));
   frag.appendChild(e252);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "169", model.Detail.Salary);
+    (region) => {   text(region, "170", model.Detail.Salary);
  },
     (region) => {  });
   ifBlock(region, "187",
@@ -6851,14 +6857,14 @@ renderList16(model.ApplySession.Fields);
     () => { const frag = document.createDocumentFragment();
     const e253 = document.createElement("span");
     e253.setAttribute("class", "chip");
-    e253.appendChild(document.createComment("g:text:170:open"));
+    e253.appendChild(document.createComment("g:text:171:open"));
     e253.appendChild(document.createTextNode(String(model.Detail.Seniority)));
-    e253.appendChild(document.createComment("g:text:170:close"));
+    e253.appendChild(document.createComment("g:text:171:close"));
   frag.appendChild(e253);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "170", model.Detail.Seniority);
+    (region) => {   text(region, "171", model.Detail.Seniority);
  },
     (region) => {  });
   ifBlock(region, "188",
@@ -6866,14 +6872,14 @@ renderList16(model.ApplySession.Fields);
     () => { const frag = document.createDocumentFragment();
     const e254 = document.createElement("span");
     e254.setAttribute("class", "chip");
-    e254.appendChild(document.createComment("g:text:171:open"));
+    e254.appendChild(document.createComment("g:text:172:open"));
     e254.appendChild(document.createTextNode(String(model.Detail.VisaLabel)));
-    e254.appendChild(document.createComment("g:text:171:close"));
+    e254.appendChild(document.createComment("g:text:172:close"));
   frag.appendChild(e254);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "171", model.Detail.VisaLabel);
+    (region) => {   text(region, "172", model.Detail.VisaLabel);
  },
     (region) => {  });
   ifBlock(region, "189",
@@ -6893,17 +6899,17 @@ renderList16(model.ApplySession.Fields);
   e0.setAttribute("type", "button");
   e0.setAttribute("data-gothic-class-10", "active");
   e0.setAttribute("data-gothic-on", "115");
-  e0.appendChild(document.createComment("g:text:177:open"));
+  e0.appendChild(document.createComment("g:text:178:open"));
   e0.appendChild(document.createTextNode(String(option.Label)));
-  e0.appendChild(document.createComment("g:text:177:close"));
+  e0.appendChild(document.createComment("g:text:178:close"));
   classToggle(e0, "10", option.ID == model.Detail.Stage);
   on(e0, "115", "click", (event) => dispatch({tag: "MoveClicked", ID: model.Detail.ID, Stage: option.ID}));
-  text(e0, "177", option.Label);
+  text(e0, "178", option.Label);
   return e0;
 }, (node, option, __i18) => {
   classToggle(node, "10", option.ID == model.Detail.Stage);
   on(node, "115", "click", (event) => dispatch({tag: "MoveClicked", ID: model.Detail.ID, Stage: option.ID}));
-  text(node, "177", option.Label);
+  text(node, "178", option.Label);
 });
 renderList18(model.StageOptions);
   ifBlock(region, "196",
@@ -6945,7 +6951,7 @@ renderList18(model.StageOptions);
  });
   on(region, "119", "click", (event) => dispatch({tag: "RateLeadClicked", ID: model.Detail.ID}));
   on(region, "120", "click", (event) => dispatch({tag: "DeleteLeadClicked", ID: model.Detail.ID}));
-  text(region, "186", model.Detail.Body);
+  text(region, "187", model.Detail.Body);
   attr(region, "59", model.Detail.URL);
   ifBlock(region, "190",
     model.Detail.ATSHas,
@@ -6958,13 +6964,13 @@ renderList18(model.StageOptions);
     const e258 = document.createElement("p");
     const e259 = document.createElement("span");
     e259.setAttribute("class", "chip { model.Detail.ATSStatusClass }");
-    e259.appendChild(document.createComment("g:text:172:open"));
-    e259.appendChild(document.createTextNode(String(model.Detail.ATSLabel)));
-    e259.appendChild(document.createComment("g:text:172:close"));
-    e259.appendChild(document.createTextNode("·"));
     e259.appendChild(document.createComment("g:text:173:open"));
-    e259.appendChild(document.createTextNode(String(model.Detail.ATSStatusLabel)));
+    e259.appendChild(document.createTextNode(String(model.Detail.ATSLabel)));
     e259.appendChild(document.createComment("g:text:173:close"));
+    e259.appendChild(document.createTextNode("·"));
+    e259.appendChild(document.createComment("g:text:174:open"));
+    e259.appendChild(document.createTextNode(String(model.Detail.ATSStatusLabel)));
+    e259.appendChild(document.createComment("g:text:174:close"));
     e258.appendChild(e259);
     e258.appendChild(document.createComment("g:if:191:open"));
     e258.appendChild(document.createComment("g:if:191:close"));
@@ -6988,22 +6994,22 @@ renderList18(model.StageOptions);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "172", model.Detail.ATSLabel);
-  text(region, "173", model.Detail.ATSStatusLabel);
+    (region) => {   text(region, "173", model.Detail.ATSLabel);
+  text(region, "174", model.Detail.ATSStatusLabel);
   ifBlock(region, "191",
     model.Detail.ATSCheckedLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e260 = document.createElement("span");
     e260.setAttribute("class", "meta");
     e260.appendChild(document.createTextNode("checked"));
-    e260.appendChild(document.createComment("g:text:174:open"));
+    e260.appendChild(document.createComment("g:text:175:open"));
     e260.appendChild(document.createTextNode(String(model.Detail.ATSCheckedLabel)));
-    e260.appendChild(document.createComment("g:text:174:close"));
+    e260.appendChild(document.createComment("g:text:175:close"));
   frag.appendChild(e260);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "174", model.Detail.ATSCheckedLabel);
+    (region) => {   text(region, "175", model.Detail.ATSCheckedLabel);
  },
     (region) => {  });
   ifBlock(region, "192",
@@ -7011,14 +7017,14 @@ renderList18(model.StageOptions);
     () => { const frag = document.createDocumentFragment();
     const e261 = document.createElement("p");
     e261.setAttribute("class", "error-text");
-    e261.appendChild(document.createComment("g:text:175:open"));
+    e261.appendChild(document.createComment("g:text:176:open"));
     e261.appendChild(document.createTextNode(String(model.Detail.ATSError)));
-    e261.appendChild(document.createComment("g:text:175:close"));
+    e261.appendChild(document.createComment("g:text:176:close"));
   frag.appendChild(e261);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "175", model.Detail.ATSError);
+    (region) => {   text(region, "176", model.Detail.ATSError);
  },
     (region) => {  });
   ifBlock(region, "193",
@@ -7029,14 +7035,14 @@ renderList18(model.StageOptions);
     const e263 = document.createElement("summary");
     e263.appendChild(document.createTextNode("Verified job description"));
     e262.appendChild(e263);
-    e262.appendChild(document.createComment("g:text:176:open"));
+    e262.appendChild(document.createComment("g:text:177:open"));
     e262.appendChild(document.createTextNode(String(model.Detail.ATSDescription)));
-    e262.appendChild(document.createComment("g:text:176:close"));
+    e262.appendChild(document.createComment("g:text:177:close"));
   frag.appendChild(e262);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "176", model.Detail.ATSDescription);
+    (region) => {   text(region, "177", model.Detail.ATSDescription);
  },
     (region) => {  });
   on(region, "114", "click", (event) => dispatch({tag: "ATSRecheckClicked", ID: model.Detail.ID}));
@@ -7107,9 +7113,9 @@ renderList18(model.StageOptions);
     e280.appendChild(document.createTextNode("Rating"));
     e279.appendChild(e280);
     const e281 = document.createElement("p");
-    e281.appendChild(document.createComment("g:text:178:open"));
+    e281.appendChild(document.createComment("g:text:179:open"));
     e281.appendChild(document.createTextNode(String(model.Detail.Summary)));
-    e281.appendChild(document.createComment("g:text:178:close"));
+    e281.appendChild(document.createComment("g:text:179:close"));
     e279.appendChild(e281);
     e279.appendChild(document.createComment("g:if:200:open"));
     e279.appendChild(document.createComment("g:if:200:close"));
@@ -7117,20 +7123,20 @@ renderList18(model.StageOptions);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "178", model.Detail.Summary);
+    (region) => {   text(region, "179", model.Detail.Summary);
   ifBlock(region, "200",
     model.Detail.Verdict != "",
     () => { const frag = document.createDocumentFragment();
     const e282 = document.createElement("p");
     e282.setAttribute("class", "meta");
-    e282.appendChild(document.createComment("g:text:179:open"));
+    e282.appendChild(document.createComment("g:text:180:open"));
     e282.appendChild(document.createTextNode(String(model.Detail.Verdict)));
-    e282.appendChild(document.createComment("g:text:179:close"));
+    e282.appendChild(document.createComment("g:text:180:close"));
   frag.appendChild(e282);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "179", model.Detail.Verdict);
+    (region) => {   text(region, "180", model.Detail.Verdict);
  },
     (region) => {  });
  },
@@ -7153,13 +7159,13 @@ renderList18(model.StageOptions);
   return frag; },
     (region) => {   const renderList19 = list(region, "19", (item, __i19) => {
   const e0 = document.createElement("li");
-  e0.appendChild(document.createComment("g:text:180:open"));
+  e0.appendChild(document.createComment("g:text:181:open"));
   e0.appendChild(document.createTextNode(String(item)));
-  e0.appendChild(document.createComment("g:text:180:close"));
-  text(e0, "180", item);
+  e0.appendChild(document.createComment("g:text:181:close"));
+  text(e0, "181", item);
   return e0;
 }, (node, item, __i19) => {
-  text(node, "180", item);
+  text(node, "181", item);
 });
 renderList19(model.Detail.Strengths);
  },
@@ -7182,13 +7188,13 @@ renderList19(model.Detail.Strengths);
   return frag; },
     (region) => {   const renderList20 = list(region, "20", (item, __i20) => {
   const e0 = document.createElement("li");
-  e0.appendChild(document.createComment("g:text:181:open"));
+  e0.appendChild(document.createComment("g:text:182:open"));
   e0.appendChild(document.createTextNode(String(item)));
-  e0.appendChild(document.createComment("g:text:181:close"));
-  text(e0, "181", item);
+  e0.appendChild(document.createComment("g:text:182:close"));
+  text(e0, "182", item);
   return e0;
 }, (node, item, __i20) => {
-  text(node, "181", item);
+  text(node, "182", item);
 });
 renderList20(model.Detail.Gaps);
  },
@@ -7212,13 +7218,13 @@ renderList20(model.Detail.Gaps);
   return frag; },
     (region) => {   const renderList21 = list(region, "21", (item, __i21) => {
   const e0 = document.createElement("li");
-  e0.appendChild(document.createComment("g:text:182:open"));
+  e0.appendChild(document.createComment("g:text:183:open"));
   e0.appendChild(document.createTextNode(String(item)));
-  e0.appendChild(document.createComment("g:text:182:close"));
-  text(e0, "182", item);
+  e0.appendChild(document.createComment("g:text:183:close"));
+  text(e0, "183", item);
   return e0;
 }, (node, item, __i21) => {
-  text(node, "182", item);
+  text(node, "183", item);
 });
 renderList21(model.Detail.RedFlags);
  },
@@ -7233,9 +7239,9 @@ renderList21(model.Detail.RedFlags);
     e292.appendChild(e293);
     const e294 = document.createElement("p");
     e294.setAttribute("class", "error-text");
-    e294.appendChild(document.createComment("g:text:183:open"));
+    e294.appendChild(document.createComment("g:text:184:open"));
     e294.appendChild(document.createTextNode(String(model.Detail.RatingError)));
-    e294.appendChild(document.createComment("g:text:183:close"));
+    e294.appendChild(document.createComment("g:text:184:close"));
     e292.appendChild(e294);
     e292.appendChild(document.createComment("g:if:205:open"));
     e292.appendChild(document.createComment("g:if:205:close"));
@@ -7243,20 +7249,20 @@ renderList21(model.Detail.RedFlags);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "183", model.Detail.RatingError);
+    (region) => {   text(region, "184", model.Detail.RatingError);
   ifBlock(region, "205",
     model.Detail.RatingRaw != "",
     () => { const frag = document.createDocumentFragment();
     const e295 = document.createElement("pre");
     e295.setAttribute("class", "raw-response");
-    e295.appendChild(document.createComment("g:text:184:open"));
+    e295.appendChild(document.createComment("g:text:185:open"));
     e295.appendChild(document.createTextNode(String(model.Detail.RatingRaw)));
-    e295.appendChild(document.createComment("g:text:184:close"));
+    e295.appendChild(document.createComment("g:text:185:close"));
   frag.appendChild(e295);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "184", model.Detail.RatingRaw);
+    (region) => {   text(region, "185", model.Detail.RatingRaw);
  },
     (region) => {  });
  },
@@ -7266,14 +7272,14 @@ renderList21(model.Detail.RedFlags);
     () => { const frag = document.createDocumentFragment();
     const e296 = document.createElement("p");
     e296.setAttribute("class", "meta");
-    e296.appendChild(document.createComment("g:text:185:open"));
+    e296.appendChild(document.createComment("g:text:186:open"));
     e296.appendChild(document.createTextNode(String(model.Detail.RatingMetaLabel)));
-    e296.appendChild(document.createComment("g:text:185:close"));
+    e296.appendChild(document.createComment("g:text:186:close"));
   frag.appendChild(e296);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "185", model.Detail.RatingMetaLabel);
+    (region) => {   text(region, "186", model.Detail.RatingMetaLabel);
  },
     (region) => {  });
   ifBlock(region, "207",
@@ -7299,17 +7305,17 @@ renderList21(model.Detail.RedFlags);
   e1.setAttribute("data-gothic-attr-58", "href");
   e1.setAttribute("target", "_blank");
   e1.setAttribute("rel", "noreferrer");
-  e1.appendChild(document.createComment("g:text:187:open"));
+  e1.appendChild(document.createComment("g:text:188:open"));
   e1.appendChild(document.createTextNode(String(link.Label)));
-  e1.appendChild(document.createComment("g:text:187:close"));
+  e1.appendChild(document.createComment("g:text:188:close"));
   e1.appendChild(document.createTextNode("↗"));
   e0.appendChild(e1);
   attr(e0, "58", link.URL);
-  text(e0, "187", link.Label);
+  text(e0, "188", link.Label);
   return e0;
 }, (node, link, __i22) => {
   attr(node, "58", link.URL);
-  text(node, "187", link.Label);
+  text(node, "188", link.Label);
 });
 renderList22(model.Detail.Links);
  },
@@ -7361,9 +7367,9 @@ renderList22(model.Detail.Links);
     e311.setAttribute("class", "drawer-title-row");
     const e312 = document.createElement("div");
     const e313 = document.createElement("h2");
-    e313.appendChild(document.createComment("g:text:188:open"));
+    e313.appendChild(document.createComment("g:text:189:open"));
     e313.appendChild(document.createTextNode(String(model.CompanyDetail.Name)));
-    e313.appendChild(document.createComment("g:text:188:close"));
+    e313.appendChild(document.createComment("g:text:189:close"));
     e312.appendChild(e313);
     e312.appendChild(document.createComment("g:if:210:open"));
     e312.appendChild(document.createComment("g:if:210:close"));
@@ -7373,15 +7379,15 @@ renderList22(model.Detail.Links);
   frag.appendChild(e311);
     const e316 = document.createElement("p");
     e316.setAttribute("class", "meta");
-    e316.appendChild(document.createComment("g:text:191:open"));
+    e316.appendChild(document.createComment("g:text:192:open"));
     e316.appendChild(document.createTextNode(String(model.CompanyDetail.LeadLabel)));
-    e316.appendChild(document.createComment("g:text:191:close"));
+    e316.appendChild(document.createComment("g:text:192:close"));
   frag.appendChild(e316);
     const e317 = document.createElement("p");
     e317.setAttribute("class", "meta");
-    e317.appendChild(document.createComment("g:text:192:open"));
+    e317.appendChild(document.createComment("g:text:193:open"));
     e317.appendChild(document.createTextNode(String(model.CompanyDetail.SeenLabel)));
-    e317.appendChild(document.createComment("g:text:192:close"));
+    e317.appendChild(document.createComment("g:text:193:close"));
   frag.appendChild(e317);
   frag.appendChild(document.createComment("g:if:212:open"));
   frag.appendChild(document.createComment("g:if:212:close"));
@@ -7495,20 +7501,20 @@ renderList22(model.Detail.Links);
   frag.appendChild(e359);
   return frag; },
     (region) => {  },
-    (region) => {   text(region, "188", model.CompanyDetail.Name);
+    (region) => {   text(region, "189", model.CompanyDetail.Name);
   ifBlock(region, "210",
     model.CompanyDetail.AppliedLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e314 = document.createElement("span");
     e314.setAttribute("class", "chip chip-ok");
-    e314.appendChild(document.createComment("g:text:189:open"));
+    e314.appendChild(document.createComment("g:text:190:open"));
     e314.appendChild(document.createTextNode(String(model.CompanyDetail.AppliedLabel)));
-    e314.appendChild(document.createComment("g:text:189:close"));
+    e314.appendChild(document.createComment("g:text:190:close"));
   frag.appendChild(e314);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "189", model.CompanyDetail.AppliedLabel);
+    (region) => {   text(region, "190", model.CompanyDetail.AppliedLabel);
  },
     (region) => {  });
   ifBlock(region, "211",
@@ -7516,18 +7522,18 @@ renderList22(model.Detail.Links);
     () => { const frag = document.createDocumentFragment();
     const e315 = document.createElement("span");
     e315.setAttribute("class", "chip chip-warn");
-    e315.appendChild(document.createComment("g:text:190:open"));
+    e315.appendChild(document.createComment("g:text:191:open"));
     e315.appendChild(document.createTextNode(String(model.CompanyDetail.OpenLabel)));
-    e315.appendChild(document.createComment("g:text:190:close"));
+    e315.appendChild(document.createComment("g:text:191:close"));
   frag.appendChild(e315);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "190", model.CompanyDetail.OpenLabel);
+    (region) => {   text(region, "191", model.CompanyDetail.OpenLabel);
  },
     (region) => {  });
-  text(region, "191", model.CompanyDetail.LeadLabel);
-  text(region, "192", model.CompanyDetail.SeenLabel);
+  text(region, "192", model.CompanyDetail.LeadLabel);
+  text(region, "193", model.CompanyDetail.SeenLabel);
   ifBlock(region, "214",
     model.CompanyDetail.Applied,
     () => { const frag = document.createDocumentFragment();
@@ -7565,14 +7571,14 @@ renderList22(model.Detail.Links);
     () => { const frag = document.createDocumentFragment();
     const e339 = document.createElement("p");
     e339.setAttribute("class", "error-text");
-    e339.appendChild(document.createComment("g:text:194:open"));
+    e339.appendChild(document.createComment("g:text:195:open"));
     e339.appendChild(document.createTextNode(String(model.CompanyMetaError)));
-    e339.appendChild(document.createComment("g:text:194:close"));
+    e339.appendChild(document.createComment("g:text:195:close"));
   frag.appendChild(e339);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "194", model.CompanyMetaError);
+    (region) => {   text(region, "195", model.CompanyMetaError);
  },
     (region) => {  });
   on(region, "131", "click", (event) => dispatch({tag: "CompanySaveClicked"}));
@@ -7610,14 +7616,14 @@ renderList22(model.Detail.Links);
     () => { const frag = document.createDocumentFragment();
     const e351 = document.createElement("p");
     e351.setAttribute("class", "error-text");
-    e351.appendChild(document.createComment("g:text:195:open"));
+    e351.appendChild(document.createComment("g:text:196:open"));
     e351.appendChild(document.createTextNode(String(model.CompanyRenameError)));
-    e351.appendChild(document.createComment("g:text:195:close"));
+    e351.appendChild(document.createComment("g:text:196:close"));
   frag.appendChild(e351);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "195", model.CompanyRenameError);
+    (region) => {   text(region, "196", model.CompanyRenameError);
  },
     (region) => {  });
   on(region, "133", "click", (event) => dispatch({tag: "CompanyRenameClicked"}));
@@ -7656,23 +7662,23 @@ renderList22(model.Detail.Links);
   e0.setAttribute("data-gothic-on", "134");
   const e1 = document.createElement("span");
   e1.setAttribute("class", "company-lead-stage");
-  e1.appendChild(document.createComment("g:text:197:open"));
+  e1.appendChild(document.createComment("g:text:198:open"));
   e1.appendChild(document.createTextNode(String((lead).StageLabel)));
-  e1.appendChild(document.createComment("g:text:197:close"));
+  e1.appendChild(document.createComment("g:text:198:close"));
   e0.appendChild(e1);
   const e2 = document.createElement("span");
   e2.setAttribute("class", "company-lead-main");
   const e3 = document.createElement("span");
   e3.setAttribute("class", "company-lead-title");
-  e3.appendChild(document.createComment("g:text:198:open"));
+  e3.appendChild(document.createComment("g:text:199:open"));
   e3.appendChild(document.createTextNode(String((lead).DisplayTitle)));
-  e3.appendChild(document.createComment("g:text:198:close"));
+  e3.appendChild(document.createComment("g:text:199:close"));
   e2.appendChild(e3);
   const e4 = document.createElement("span");
   e4.setAttribute("class", "meta");
-  e4.appendChild(document.createComment("g:text:199:open"));
+  e4.appendChild(document.createComment("g:text:200:open"));
   e4.appendChild(document.createTextNode(String((lead).MetaLabel)));
-  e4.appendChild(document.createComment("g:text:199:close"));
+  e4.appendChild(document.createComment("g:text:200:close"));
   e2.appendChild(e4);
   e0.appendChild(e2);
   const e5 = document.createElement("span");
@@ -7681,16 +7687,16 @@ renderList22(model.Detail.Links);
   e5.appendChild(document.createComment("g:if:222:close"));
   e0.appendChild(e5);
   on(e0, "134", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(e0, "197", (lead).StageLabel);
-  text(e0, "198", (lead).DisplayTitle);
-  text(e0, "199", (lead).MetaLabel);
+  text(e0, "198", (lead).StageLabel);
+  text(e0, "199", (lead).DisplayTitle);
+  text(e0, "200", (lead).MetaLabel);
   ifBlock(e0, "222",
     ((lead).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
-    e6.appendChild(document.createComment("g:text:200:open"));
+    e6.appendChild(document.createComment("g:text:201:open"));
     e6.appendChild(document.createTextNode(String(((lead).Score))));
-    e6.appendChild(document.createComment("g:text:200:close"));
+    e6.appendChild(document.createComment("g:text:201:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -7698,22 +7704,22 @@ renderList22(model.Detail.Links);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "200", ((lead).Score));
+    (region) => {   text(region, "201", ((lead).Score));
  },
     (region) => {  });
   return e0;
 }, (node, lead, __i24) => {
   on(node, "134", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(node, "197", (lead).StageLabel);
-  text(node, "198", (lead).DisplayTitle);
-  text(node, "199", (lead).MetaLabel);
+  text(node, "198", (lead).StageLabel);
+  text(node, "199", (lead).DisplayTitle);
+  text(node, "200", (lead).MetaLabel);
   ifBlock(node, "222",
     ((lead).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
-    e6.appendChild(document.createComment("g:text:200:open"));
+    e6.appendChild(document.createComment("g:text:201:open"));
     e6.appendChild(document.createTextNode(String(((lead).Score))));
-    e6.appendChild(document.createComment("g:text:200:close"));
+    e6.appendChild(document.createComment("g:text:201:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -7721,7 +7727,7 @@ renderList22(model.Detail.Links);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "200", ((lead).Score));
+    (region) => {   text(region, "201", ((lead).Score));
  },
     (region) => {  });
 }, (lead, __i24) => String(lead.LeadID));
@@ -7734,9 +7740,9 @@ renderList24(model.CompanyDetail.Leads);
     e319.setAttribute("data-gothic-attr-60", "href");
     e319.setAttribute("target", "_blank");
     e319.setAttribute("rel", "noreferrer");
-    e319.appendChild(document.createComment("g:text:193:open"));
+    e319.appendChild(document.createComment("g:text:194:open"));
     e319.appendChild(document.createTextNode(String(model.CompanyDetail.Website)));
-    e319.appendChild(document.createComment("g:text:193:close"));
+    e319.appendChild(document.createComment("g:text:194:close"));
     const e320 = document.createElement("span");
     e320.setAttribute("class", "external-mark");
     e320.appendChild(document.createTextNode("↗"));
@@ -7747,7 +7753,7 @@ renderList24(model.CompanyDetail.Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   attr(region, "60", model.CompanyDetail.Website);
-  text(region, "193", model.CompanyDetail.Website);
+  text(region, "194", model.CompanyDetail.Website);
  },
     (region) => {  });
   ifBlock(region, "213",
@@ -7794,13 +7800,13 @@ renderList24(model.CompanyDetail.Leads);
     (region) => {   const renderList23 = list(region, "23", (alias, __i23) => {
   const e0 = document.createElement("span");
   e0.setAttribute("class", "chip");
-  e0.appendChild(document.createComment("g:text:196:open"));
+  e0.appendChild(document.createComment("g:text:197:open"));
   e0.appendChild(document.createTextNode(String(alias)));
-  e0.appendChild(document.createComment("g:text:196:close"));
-  text(e0, "196", alias);
+  e0.appendChild(document.createComment("g:text:197:close"));
+  text(e0, "197", alias);
   return e0;
 }, (node, alias, __i23) => {
-  text(node, "196", alias);
+  text(node, "197", alias);
 });
 renderList23(model.CompanyDetail.Aliases);
  },

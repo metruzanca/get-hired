@@ -1756,7 +1756,7 @@ view App(model Model) {
 											}
 										</span>
 										if field.IsFile {
-											<p class="hint">Your generated resume PDF is attached automatically.</p>
+											<p class="hint">{ field.Note }</p>
 										} else if field.Type == "textarea" {
 											<textarea rows="4" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }></textarea>
 										} else if field.Type == "select" || field.Type == "radio" {

@@ -26,6 +26,7 @@ type Field struct {
 	Prefilled   bool
 	NeedsInput  bool
 	IsFile      bool
+	Note        string
 	Options     []Option
 }
 

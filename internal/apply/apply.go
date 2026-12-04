@@ -519,6 +519,14 @@ func viewFor(s *session) View {
 		if field.Type == "checkbox" && value != "" {
 			needs = false
 		}
+		note := ""
+		if isFile {
+			if strings.Contains(strings.ToLower(field.Label), "cover") {
+				note = "Add a cover letter in the browser window."
+			} else {
+				note = "Your generated resume PDF is attached automatically."
+			}
+		}
 		out := Field{
 			Index:       index,
 			Key:         field.Key,
@@ -531,6 +539,7 @@ func viewFor(s *session) View {
 			Prefilled:   strings.TrimSpace(value) != "",
 			NeedsInput:  needs,
 			IsFile:      isFile,
+			Note:        note,
 		}
 		for _, opt := range field.Options {
 			out.Options = append(out.Options, Option{Label: opt.Label, Value: opt.Value})
@@ -590,10 +599,14 @@ func uploadResume(b *browser.Session, fields []browser.Field, name string, data 
 	}
 	if chosen == nil {
 		for i := range fields {
-			if fields[i].Type == "file" {
-				chosen = &fields[i]
-				break
+			if fields[i].Type != "file" {
+				continue
 			}
+			if strings.Contains(strings.ToLower(fields[i].Label), "cover") {
+				continue
+			}
+			chosen = &fields[i]
+			break
 		}
 	}
 	if chosen == nil {
