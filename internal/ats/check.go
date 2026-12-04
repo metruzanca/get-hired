@@ -87,6 +87,7 @@ var (
 	ghEmbedTokenPattern = regexp.MustCompile(`(?i)(?:boards|job-boards)\.greenhouse\.io/embed/job_app\?for=([a-z0-9_-]+)`)
 	ghEmbedBoardPattern = regexp.MustCompile(`(?i)(?:boards|job-boards)\.greenhouse\.io/embed/job_board\?for=([a-z0-9_-]+)`)
 	ghBoardTokenPattern = regexp.MustCompile(`(?i)data-board-token=["']([a-z0-9_-]+)["']`)
+	ghCanonicalPattern  = regexp.MustCompile(`(?i)https?://(?:job-boards|boards)\.greenhouse\.io/([a-z0-9_-]+)/jobs/(\d+)`)
 	ghJIDAnyPattern     = regexp.MustCompile(`(?i)(?:gh_jid|token)=(\d+)`)
 	ashbyAnyURLPattern  = regexp.MustCompile(`(?i)https?://jobs\.ashbyhq\.com/[a-z0-9_.-]+/[0-9a-f-]{20,}`)
 	workdayAnyPattern   = regexp.MustCompile(`(?i)https?://[a-z0-9-]+\.(?:wd\d+\.myworkdayjobs\.com|myworkdaysite\.com)/[^"'\s<>\\]+`)
@@ -111,6 +112,11 @@ func (c *Checker) resolveEmbedded(ctx context.Context, raw string) (Ref, bool) {
 		return Ref{}, false
 	}
 	text := string(body)
+
+	if m := ghCanonicalPattern.FindStringSubmatch(text); m != nil {
+		page := "https://job-boards.greenhouse.io/" + m[1] + "/jobs/" + m[2]
+		return Ref{Provider: domain.ATSGreenhouse, Board: m[1], JobID: m[2], URL: page, ApplyURL: page}, true
+	}
 
 	for _, pattern := range []*regexp.Regexp{ghEmbedTokenPattern, ghEmbedBoardPattern, ghBoardTokenPattern} {
 		if m := pattern.FindStringSubmatch(text); m != nil {

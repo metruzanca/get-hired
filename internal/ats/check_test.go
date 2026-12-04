@@ -38,6 +38,25 @@ func fixtureChecker(t *testing.T, handler http.HandlerFunc) *Checker {
 	return NewChecker(client)
 }
 
+func TestResolveEmbeddedGreenhouseCanonical(t *testing.T) {
+	c := fixtureChecker(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != "acme.example" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `<html><head><link rel="canonical" href="https://job-boards.greenhouse.io/acme/jobs/123"></head></html>`)
+	})
+	ref, ok := c.ResolveLead(context.Background(), domain.Lead{
+		Links: []string{"https://acme.example/careers/apply"},
+	})
+	if !ok {
+		t.Fatal("embedded greenhouse link was not resolved")
+	}
+	if ref.Provider != domain.ATSGreenhouse || ref.Board != "acme" || ref.JobID != "123" {
+		t.Fatalf("ref = %+v", ref)
+	}
+}
+
 func TestCheckGreenhouse(t *testing.T) {
 	c := fixtureChecker(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "boards-api.greenhouse.io" || r.URL.Path != "/v1/boards/acme/jobs/123" {
