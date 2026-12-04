@@ -230,7 +230,8 @@ All variables are optional. See [`.env.example`](.env.example).
 | `GH_RESUME_FILE` | data dir | Readable copy of the generated application PDF |
 
 There is no authentication. Run it on a trusted machine and network, or put
-it behind your own proxy.
+it behind your own proxy. The apply feature can submit real applications and
+use browser sessions, so do not expose the app to an untrusted network.
 
 ## Plugins
 

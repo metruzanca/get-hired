@@ -82,6 +82,8 @@ browser and click Confirm submitted; the application is still recorded.
   `get-hired/browser` with owner-only permissions.
 - No ATS passwords are stored. Session cookies live in the browser profile.
 - Application data is never sent to OpenRouter.
+- The app has no authentication. The apply feature can submit real
+  applications, so bind it to a trusted network or protect it with a proxy.
 
 ## Troubleshooting
 
