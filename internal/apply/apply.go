@@ -399,7 +399,7 @@ func (m *Manager) loadPage(ctx context.Context, s *session, profile resume.Profi
 	if looksLikeLogin(s.browser) {
 		s.fields = nil
 		s.state = StateNeedsLogin
-		s.message = "Sign in to the employer site in the browser window, then click Check again."
+		s.message = m.loginMessage("Sign in to the employer site in the browser window, then click Check again.")
 		return true, nil
 	}
 	fields, err := s.browser.DiscoverFields()
@@ -416,7 +416,7 @@ func (m *Manager) loadPage(ctx context.Context, s *session, profile resume.Profi
 	if len(fields) == 0 {
 		s.fields = nil
 		s.state = StateNeedsLogin
-		s.message = "Use the browser window to choose an application option, sign in, or finish the current step, then click Check again."
+		s.message = m.loginMessage("Use the browser window to choose an application option, sign in, or finish the current step, then click Check again.")
 		return true, nil
 	}
 	s.fields = fields
@@ -439,6 +439,13 @@ func (m *Manager) loadPage(ctx context.Context, s *session, profile resume.Profi
 	}
 	updateState(s)
 	return false, nil
+}
+
+func (m *Manager) loginMessage(message string) string {
+	if m.opts.Headless {
+		return message + " The application browser is running headless; unset GH_APPLY_HEADLESS to see it."
+	}
+	return message
 }
 
 func looksLikeLogin(b *browser.Session) bool {

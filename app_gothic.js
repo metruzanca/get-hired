@@ -7856,6 +7856,11 @@ function update(m, msg) {
   switch (msg.tag) {
   case "LocationChanged":
   {
+    const applyID = m.ApplySession.ID;
+    const wasApplying = m.ApplyOpen;
+    m.ApplyOpen = false;
+    m.ApplySaving = false;
+    m.ApplySession = {};
     m.DetailOpen = false;
     m.DetailLoading = false;
     m.CompanyOpen = false;
@@ -7877,6 +7882,20 @@ function update(m, msg) {
       m.Tab = "board";
       break;
     }
+    if (wasApplying && applyID != "") {
+      return [m, async () => {
+  let err = null;
+  try {
+    err = await CancelApplication(applyID);
+  } catch (__gothicErr1) {
+    err = __gothicErr1;
+  }
+  if (err != null) {
+    return {tag: "ActionFailed", Message: err.message};
+  }
+  return {tag: "ActionDone", Message: ""};
+}];
+    }
     break;
   }
   case "RefreshRequested":
@@ -7887,8 +7906,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr1) {
-    err = __gothicErr1;
+  } catch (__gothicErr2) {
+    err = __gothicErr2;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -7902,8 +7921,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetLead(id);
-  } catch (__gothicErr2) {
-    err = __gothicErr2;
+  } catch (__gothicErr3) {
+    err = __gothicErr3;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8075,8 +8094,8 @@ function update(m, msg) {
   let summary, err;
   try {
     summary = await SyncAll();
-  } catch (__gothicErr3) {
-    err = __gothicErr3;
+  } catch (__gothicErr4) {
+    err = __gothicErr4;
   }
   if (err != null) {
     return {tag: "SyncFailed", Message: err.message};
@@ -8096,8 +8115,8 @@ function update(m, msg) {
   let res, err;
   try {
     res = await SyncSource(id);
-  } catch (__gothicErr4) {
-    err = __gothicErr4;
+  } catch (__gothicErr5) {
+    err = __gothicErr5;
   }
   if (err != null) {
     return {tag: "SyncFailed", Message: err.message};
@@ -8146,8 +8165,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetLead(id);
-  } catch (__gothicErr5) {
-    err = __gothicErr5;
+  } catch (__gothicErr6) {
+    err = __gothicErr6;
   }
   if (err != null) {
     return {tag: "DetailFailed", ID: id, Message: err.message};
@@ -8171,8 +8190,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await CancelApplication(id);
-  } catch (__gothicErr6) {
-    err = __gothicErr6;
+  } catch (__gothicErr7) {
+    err = __gothicErr7;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8211,8 +8230,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await StartApplication(id);
-  } catch (__gothicErr7) {
-    err = __gothicErr7;
+  } catch (__gothicErr8) {
+    err = __gothicErr8;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -8238,8 +8257,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await AnswerApplication(id, fields);
-  } catch (__gothicErr8) {
-    err = __gothicErr8;
+  } catch (__gothicErr9) {
+    err = __gothicErr9;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -8258,8 +8277,8 @@ function update(m, msg) {
   let answered, answerErr;
   try {
     answered = await AnswerApplication(id, fields);
-  } catch (__gothicErr9) {
-    answerErr = __gothicErr9;
+  } catch (__gothicErr10) {
+    answerErr = __gothicErr10;
   }
   if (answerErr != null) {
     return {tag: "ApplyFailed", Message: answerErr.message};
@@ -8270,8 +8289,8 @@ function update(m, msg) {
   let submitted, submitErr;
   try {
     submitted = await SubmitApplication(id);
-  } catch (__gothicErr10) {
-    submitErr = __gothicErr10;
+  } catch (__gothicErr11) {
+    submitErr = __gothicErr11;
   }
   if (submitErr != null) {
     return {tag: "ApplyFailed", Message: submitErr.message};
@@ -8289,8 +8308,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await ConfirmApplication(id);
-  } catch (__gothicErr11) {
-    err = __gothicErr11;
+  } catch (__gothicErr12) {
+    err = __gothicErr12;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -8309,8 +8328,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await CancelApplication(id);
-  } catch (__gothicErr12) {
-    err = __gothicErr12;
+  } catch (__gothicErr13) {
+    err = __gothicErr13;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8332,8 +8351,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetLead(id);
-  } catch (__gothicErr13) {
-    err = __gothicErr13;
+  } catch (__gothicErr14) {
+    err = __gothicErr14;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8362,8 +8381,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await MoveLead(id, stage);
-  } catch (__gothicErr14) {
-    err = __gothicErr14;
+  } catch (__gothicErr15) {
+    err = __gothicErr15;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8372,8 +8391,8 @@ function update(m, msg) {
     let detail, detailErr;
     try {
       detail = await GetLead(id);
-    } catch (__gothicErr15) {
-      detailErr = __gothicErr15;
+    } catch (__gothicErr16) {
+      detailErr = __gothicErr16;
     }
     if (detailErr != null) {
       return {tag: "ActionFailed", Message: detailErr.message};
@@ -8395,8 +8414,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetPriority(id, "active");
-  } catch (__gothicErr16) {
-    err = __gothicErr16;
+  } catch (__gothicErr17) {
+    err = __gothicErr17;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8405,8 +8424,8 @@ function update(m, msg) {
     let detail, detailErr;
     try {
       detail = await GetLead(id);
-    } catch (__gothicErr17) {
-      detailErr = __gothicErr17;
+    } catch (__gothicErr18) {
+      detailErr = __gothicErr18;
     }
     if (detailErr != null) {
       return {tag: "ActionFailed", Message: detailErr.message};
@@ -8428,8 +8447,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetPriority(id, "backlog");
-  } catch (__gothicErr18) {
-    err = __gothicErr18;
+  } catch (__gothicErr19) {
+    err = __gothicErr19;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8438,8 +8457,8 @@ function update(m, msg) {
     let detail, detailErr;
     try {
       detail = await GetLead(id);
-    } catch (__gothicErr19) {
-      detailErr = __gothicErr19;
+    } catch (__gothicErr20) {
+      detailErr = __gothicErr20;
     }
     if (detailErr != null) {
       return {tag: "ActionFailed", Message: detailErr.message};
@@ -8476,8 +8495,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await MoveLead(id, stage);
-  } catch (__gothicErr20) {
-    err = __gothicErr20;
+  } catch (__gothicErr21) {
+    err = __gothicErr21;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8486,8 +8505,8 @@ function update(m, msg) {
     let detail, detailErr;
     try {
       detail = await GetLead(id);
-    } catch (__gothicErr21) {
-      detailErr = __gothicErr21;
+    } catch (__gothicErr22) {
+      detailErr = __gothicErr22;
     }
     if (detailErr != null) {
       return {tag: "ActionFailed", Message: detailErr.message};
@@ -8507,8 +8526,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await RateLead(id);
-  } catch (__gothicErr22) {
-    err = __gothicErr22;
+  } catch (__gothicErr23) {
+    err = __gothicErr23;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8526,8 +8545,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await RecheckLeadATS(id);
-  } catch (__gothicErr23) {
-    err = __gothicErr23;
+  } catch (__gothicErr24) {
+    err = __gothicErr24;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8544,8 +8563,8 @@ function update(m, msg) {
   let n, err;
   try {
     n = await RecheckAllATS();
-  } catch (__gothicErr24) {
-    err = __gothicErr24;
+  } catch (__gothicErr25) {
+    err = __gothicErr25;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8568,8 +8587,8 @@ function update(m, msg) {
   let _, err;
   try {
     _ = await RateAll();
-  } catch (__gothicErr25) {
-    err = __gothicErr25;
+  } catch (__gothicErr26) {
+    err = __gothicErr26;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8591,8 +8610,8 @@ function update(m, msg) {
   let _, err;
   try {
     _ = await RetryFailed();
-  } catch (__gothicErr26) {
-    err = __gothicErr26;
+  } catch (__gothicErr27) {
+    err = __gothicErr27;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8623,8 +8642,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await DeleteLead(id);
-  } catch (__gothicErr27) {
-    err = __gothicErr27;
+  } catch (__gothicErr28) {
+    err = __gothicErr28;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -8650,8 +8669,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr28) {
-    err = __gothicErr28;
+  } catch (__gothicErr29) {
+    err = __gothicErr29;
   }
   if (err != null) {
     return {tag: "CompanyFailed", ID: id, Message: err.message};
@@ -8725,8 +8744,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SaveCompany(id, website, notes, appliedOn);
-  } catch (__gothicErr29) {
-    err = __gothicErr29;
+  } catch (__gothicErr30) {
+    err = __gothicErr30;
   }
   if (err != null) {
     return {tag: "CompanySaveFailed", Message: err.message};
@@ -8734,8 +8753,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr30) {
-    detailErr = __gothicErr30;
+  } catch (__gothicErr31) {
+    detailErr = __gothicErr31;
   }
   if (detailErr != null) {
     return {tag: "CompanySaveFailed", Message: detailErr.message};
@@ -8775,8 +8794,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await MarkCompanyApplied(id);
-  } catch (__gothicErr31) {
-    err = __gothicErr31;
+  } catch (__gothicErr32) {
+    err = __gothicErr32;
   }
   if (err != null) {
     return {tag: "CompanyAppliedFailed", Message: err.message};
@@ -8794,8 +8813,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await ClearCompanyApplied(id);
-  } catch (__gothicErr32) {
-    err = __gothicErr32;
+  } catch (__gothicErr33) {
+    err = __gothicErr33;
   }
   if (err != null) {
     return {tag: "CompanyAppliedFailed", Message: err.message};
@@ -8839,8 +8858,8 @@ function update(m, msg) {
   let newID, err;
   try {
     newID = await RenameCompany(id, name);
-  } catch (__gothicErr33) {
-    err = __gothicErr33;
+  } catch (__gothicErr34) {
+    err = __gothicErr34;
   }
   if (err != null) {
     return {tag: "CompanyRenameFailed", Message: err.message};
@@ -8848,8 +8867,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(newID);
-  } catch (__gothicErr34) {
-    detailErr = __gothicErr34;
+  } catch (__gothicErr35) {
+    detailErr = __gothicErr35;
   }
   if (detailErr != null) {
     return {tag: "CompanyRenameFailed", Message: detailErr.message};
@@ -8919,8 +8938,8 @@ function update(m, msg) {
   let result, err;
   try {
     result = await CreateCompany(name, website, notes, appliedOn);
-  } catch (__gothicErr35) {
-    err = __gothicErr35;
+  } catch (__gothicErr36) {
+    err = __gothicErr36;
   }
   if (err != null) {
     return {tag: "AddCompanyFailed", Message: err.message};
@@ -8928,8 +8947,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(result.ID);
-  } catch (__gothicErr36) {
-    detailErr = __gothicErr36;
+  } catch (__gothicErr37) {
+    detailErr = __gothicErr37;
   }
   if (detailErr != null) {
     return {tag: "AddCompanyFailed", Message: detailErr.message};
@@ -9063,8 +9082,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SaveSettings(key, clearKey, model, threshold, autoPromote, resumeJSON, preferences, redditSession, clearRedditSession);
-  } catch (__gothicErr37) {
-    err = __gothicErr37;
+  } catch (__gothicErr38) {
+    err = __gothicErr38;
   }
   if (err != null) {
     return {tag: "SettingsFailed", Message: err.message};
@@ -9108,8 +9127,8 @@ function update(m, msg) {
   let res, err;
   try {
     res = await TestOpenRouter(key, model);
-  } catch (__gothicErr38) {
-    err = __gothicErr38;
+  } catch (__gothicErr39) {
+    err = __gothicErr39;
   }
   if (err != null) {
     return {tag: "SettingsTestFailed", Message: err.message};
@@ -9138,8 +9157,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await GenerateResumePDF();
-  } catch (__gothicErr39) {
-    err = __gothicErr39;
+  } catch (__gothicErr40) {
+    err = __gothicErr40;
   }
   if (err != null) {
     return {tag: "ResumePDFFailed", Message: err.message};
@@ -9175,8 +9194,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetSourceEnabled(id, enabled);
-  } catch (__gothicErr40) {
-    err = __gothicErr40;
+  } catch (__gothicErr41) {
+    err = __gothicErr41;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -9193,8 +9212,8 @@ async function loadSnapshot() {
   let data, err;
   try {
     data = await Snapshot();
-  } catch (__gothicErr41) {
-    err = __gothicErr41;
+  } catch (__gothicErr42) {
+    err = __gothicErr42;
   }
   if (err != null) {
     return {tag: "SnapshotFailed", Message: err.message};

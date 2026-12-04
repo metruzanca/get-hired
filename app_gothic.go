@@ -350,6 +350,11 @@ func (m Model) Init() gothic.Cmd {
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case LocationChanged:
+		applyID := m.ApplySession.ID
+		wasApplying := m.ApplyOpen
+		m.ApplyOpen = false
+		m.ApplySaving = false
+		m.ApplySession = app.ApplyView{}
 		m.DetailOpen = false
 		m.DetailLoading = false
 		m.CompanyOpen = false
@@ -365,6 +370,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.Tab = "settings"
 		default:
 			m.Tab = "board"
+		}
+		if wasApplying && applyID != "" {
+			return m, func() gothic.Msg {
+				if err := CancelApplication(applyID); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				return ActionDone{Message: ""}
+			}
 		}
 	case RefreshRequested:
 		if m.CompanyOpen && !m.CompanyLoading {

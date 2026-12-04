@@ -21,7 +21,8 @@ generate:
 
 # Install the pinned JSON Resume renderer used for application PDFs.
 resume-tools:
-	PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix tools/resume --no-audit --no-fund
+	@test -f tools/resume/node_modules/resume-cli/package.json || \
+		PUPPETEER_SKIP_DOWNLOAD=1 npm ci --prefix tools/resume --no-audit --no-fund
 
 # Build everything and start the server.
 dev: build resume-tools
