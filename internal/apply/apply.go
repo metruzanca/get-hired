@@ -393,7 +393,7 @@ func (m *Manager) finalize(ctx context.Context, s *session, confirmation string)
 // the user, such as a login or an apply-choice page.
 func (m *Manager) loadPage(ctx context.Context, s *session, profile resume.Profile, saved map[string]string) (bool, error) {
 	if s.provider == domain.ATSWorkday {
-		prepareWorkday(s.browser)
+		prepareWorkday(s.browser, s.resumeName, s.resumePDF)
 	}
 	s.browser.Wait(500)
 	if looksLikeLogin(s.browser) {
@@ -625,12 +625,13 @@ func uploadResume(b *browser.Session, fields []browser.Field, name string, data 
 	return b.UploadFile(*chosen, name, "application/pdf", data)
 }
 
-func prepareWorkday(b *browser.Session) {
+func prepareWorkday(b *browser.Session, resumeName string, resumePDF []byte) {
 	// Never click an Apply button while a form is on screen. On the final
 	// wizard page it is the submit button.
 	if fields, err := b.DiscoverFields(); err == nil && len(fields) > 0 {
 		return
 	}
+	b.SetOneShotFile(resumeName, "application/pdf", resumePDF)
 	click := func(match func(string) bool) bool {
 		buttons, err := b.DiscoverButtons()
 		if err != nil {
@@ -639,21 +640,38 @@ func prepareWorkday(b *browser.Session) {
 		for _, button := range buttons {
 			if match(strings.ToLower(strings.TrimSpace(button.Label))) {
 				if b.Click(button.Selector) == nil {
-					b.Wait(1800)
+					b.Wait(2000)
 					return true
 				}
 			}
 		}
 		return false
 	}
+	// Workday can parse the uploaded resume into My Information and My
+	// Experience. Try that before asking the user to retype their history.
+	autofill := func(label string) bool {
+		return strings.Contains(label, "autofill with resume") || strings.Contains(label, "autofill resume")
+	}
+	lastApplication := func(label string) bool {
+		return strings.Contains(label, "last application") || strings.Contains(label, "previous application")
+	}
 	manual := func(label string) bool {
 		return strings.Contains(label, "apply manually") || strings.Contains(label, "apply manually instead")
+	}
+	if click(autofill) {
+		return
+	}
+	if click(lastApplication) {
+		return
 	}
 	if click(manual) {
 		return
 	}
-	// Some tenants show one Apply button first, then the manual option.
+	// Some tenants show one Apply button first, then the choice page.
 	if click(func(label string) bool { return label == "apply" }) {
+		if click(autofill) || click(lastApplication) {
+			return
+		}
 		click(manual)
 	}
 }

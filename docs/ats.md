@@ -73,7 +73,9 @@ browser and click Confirm submitted; the application is still recorded.
 
 ## Files and privacy
 
-- The generated resume PDF is stored in `application_files` in SQLite.
+- The generated resume PDF is stored in `application_files` in SQLite and
+  copied to a readable path (`GH_RESUME_FILE`, default
+  `~/.local/share/get-hired/resume.pdf`) so a manual upload is possible.
 - Reusable answers are stored in `application_answers`, keyed by the normalized
   question text.
 - Browser profiles are stored under the user config directory in

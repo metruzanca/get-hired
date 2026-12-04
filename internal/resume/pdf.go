@@ -173,3 +173,29 @@ func firstEnv(key, fallback string) string {
 	}
 	return fallback
 }
+
+// PDFPath is the stable on-disk copy of the generated application PDF. The
+// browser can use it when a form needs a manual upload.
+func PDFPath() string {
+	if value := strings.TrimSpace(os.Getenv("GH_RESUME_FILE")); value != "" {
+		return value
+	}
+	base := strings.TrimSpace(os.Getenv("XDG_DATA_HOME"))
+	if base == "" {
+		base = filepath.Join(os.Getenv("HOME"), ".local", "share")
+	}
+	return filepath.Join(base, "get-hired", "resume.pdf")
+}
+
+// WritePDF stores a user-readable copy at PDFPath. Failure is non-fatal
+// because the database copy is what the automation uses.
+func WritePDF(data []byte) error {
+	path := PDFPath()
+	if path == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}

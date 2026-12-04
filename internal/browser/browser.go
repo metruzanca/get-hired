@@ -30,7 +30,8 @@ type Session struct {
 	ctx  playwright.BrowserContext
 	page playwright.Page
 
-	closeOnce sync.Once
+	closeOnce   sync.Once
+	chooserOnce sync.Once
 }
 
 var (

@@ -1653,6 +1653,9 @@ view App(model Model) {
 						<p class="error-text">{ model.Settings.ResumePDFError }</p>
 					}
 					<p class="hint">Applications upload this PDF. Run <code>make resume-tools</code> once to install the renderer.</p>
+					if model.Settings.ResumePDFPath != "" {
+						<p class="hint">Local copy: <code>{ model.Settings.ResumePDFPath }</code></p>
+					}
 				</div>
 
 				<div class="panel">

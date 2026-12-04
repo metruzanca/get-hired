@@ -156,6 +156,7 @@ type SettingsView struct {
 	UsageLabel         string
 	ResumePDFReady     bool
 	ResumePDFLabel     string
+	ResumePDFPath      string
 	ResumePDFError     string
 }
 
@@ -165,6 +166,7 @@ type ResumePDFView struct {
 	Stale          bool
 	Name           string
 	Label          string
+	Path           string
 	SizeLabel      string
 	GeneratedLabel string
 	Error          string

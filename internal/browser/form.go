@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 
 	playwright "github.com/mxschmitt/playwright-go"
 )
@@ -320,6 +321,27 @@ func (s *Session) Fill(fields []Field, values map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// SetOneShotFile answers the next native file chooser with the given file.
+// Some ATS upload buttons open the operating system chooser instead of a DOM
+// file input.
+func (s *Session) SetOneShotFile(name, mime string, data []byte) {
+	if len(data) == 0 {
+		return
+	}
+	s.chooserOnce.Do(func() {
+		var once sync.Once
+		s.page.OnFileChooser(func(chooser playwright.FileChooser) {
+			once.Do(func() {
+				_ = chooser.SetFiles([]playwright.InputFile{{
+					Name:     name,
+					MimeType: mime,
+					Buffer:   data,
+				}})
+			})
+		})
+	})
 }
 
 // UploadFile attaches bytes to one file input.

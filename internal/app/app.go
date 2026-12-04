@@ -110,6 +110,7 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	} else {
 		snap.Settings.ResumePDFReady = status.Ready
 		snap.Settings.ResumePDFLabel = status.Label
+		snap.Settings.ResumePDFPath = status.Path
 		snap.Settings.ResumePDFError = status.Error
 	}
 	return snap, nil
@@ -691,24 +692,26 @@ func (a *App) ResumePDFStatus(ctx context.Context) (ResumePDFView, error) {
 	if err != nil {
 		return ResumePDFView{}, err
 	}
+	path := resume.PDFPath()
 	if strings.TrimSpace(cfg.ResumeJSON) == "" {
-		return ResumePDFView{Label: "Add a master resume first."}, nil
+		return ResumePDFView{Label: "Add a master resume first.", Path: path}, nil
 	}
 	file, err := a.Store.GetFile(ctx, resumePDFKind)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ResumePDFView{Label: "Not generated yet.", Stale: true}, nil
+		return ResumePDFView{Label: "Not generated yet.", Stale: true, Path: path}, nil
 	}
 	if err != nil {
 		return ResumePDFView{}, err
 	}
 	key := a.PDF.CacheKey(cfg.ResumeJSON)
 	if file.SHA256 != key {
-		return ResumePDFView{Label: "Out of date.", Stale: true, SizeLabel: sizeLabel(len(file.Data))}, nil
+		return ResumePDFView{Label: "Out of date.", Stale: true, SizeLabel: sizeLabel(len(file.Data)), Path: path}, nil
 	}
 	return ResumePDFView{
 		Ready:          true,
 		Name:           firstNonEmpty(file.Name, "resume.pdf"),
 		Label:          firstNonEmpty(file.Name, "resume.pdf") + " · " + sizeLabel(len(file.Data)),
+		Path:           path,
 		SizeLabel:      sizeLabel(len(file.Data)),
 		GeneratedLabel: syncedLabel(file.UpdatedAt),
 	}, nil
@@ -738,6 +741,9 @@ func (a *App) EnsureResumePDF(ctx context.Context, force bool) ([]byte, string, 
 	key := a.PDF.CacheKey(cfg.ResumeJSON)
 	if !force {
 		if file, err := a.Store.GetFile(ctx, resumePDFKind); err == nil && file.SHA256 == key && len(file.Data) > 0 {
+			if err := resume.WritePDF(file.Data); err != nil {
+				log.Printf("resume pdf copy: %v", err)
+			}
 			return file.Data, firstNonEmpty(file.Name, "resume.pdf"), nil
 		}
 	}
@@ -748,6 +754,9 @@ func (a *App) EnsureResumePDF(ctx context.Context, force bool) ([]byte, string, 
 	name := "resume.pdf"
 	if err := a.Store.SaveFile(ctx, resumePDFKind, name, "application/pdf", key, pdf); err != nil {
 		return nil, "", err
+	}
+	if err := resume.WritePDF(pdf); err != nil {
+		log.Printf("resume pdf copy: %v", err)
 	}
 	return pdf, name, nil
 }

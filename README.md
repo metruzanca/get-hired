@@ -226,6 +226,7 @@ All variables are optional. See [`.env.example`](.env.example).
 | `GH_NODE_PATH` | `node` | Node binary for the resume renderer |
 | `GH_RESUME_CLI` | `tools/resume` | `resume-cli` entry point |
 | `GH_RESUME_THEME` | `even` | `resume-cli` PDF theme |
+| `GH_RESUME_FILE` | data dir | Readable copy of the generated application PDF |
 
 There is no authentication. Run it on a trusted machine and network, or put
 it behind your own proxy.
