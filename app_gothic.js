@@ -6063,11 +6063,11 @@ renderList15(model.Plugins);
     const e214 = document.createElement("p");
     e214.setAttribute("class", "meta");
     e214.appendChild(document.createComment("g:text:156:open"));
-    e214.appendChild(document.createTextNode(String(model.ApplySession.Provider)));
+    e214.appendChild(document.createTextNode(String(model.ApplySession.ProviderLabel)));
     e214.appendChild(document.createComment("g:text:156:close"));
     e214.appendChild(document.createTextNode("·"));
     e214.appendChild(document.createComment("g:text:157:open"));
-    e214.appendChild(document.createTextNode(String(model.ApplySession.State)));
+    e214.appendChild(document.createTextNode(String(model.ApplySession.StateLabel)));
     e214.appendChild(document.createComment("g:text:157:close"));
     e211.appendChild(e214);
     e210.appendChild(e211);
@@ -6099,8 +6099,8 @@ renderList15(model.Plugins);
  },
     (region) => {  });
   text(region, "155", model.Detail.DisplayTitle);
-  text(region, "156", model.ApplySession.Provider);
-  text(region, "157", model.ApplySession.State);
+  text(region, "156", model.ApplySession.ProviderLabel);
+  text(region, "157", model.ApplySession.StateLabel);
   ifBlock(region, "164",
     model.ApplyLoading,
     () => { const frag = document.createDocumentFragment();

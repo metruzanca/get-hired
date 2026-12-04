@@ -12285,7 +12285,7 @@ func App(model Model) gothic.Component {
 				if err := write("<!--g:text:156:open-->"); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.Provider))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.ProviderLabel))); err != nil {
 					return err
 				}
 				if err := write("<!--g:text:156:close-->"); err != nil {
@@ -12297,7 +12297,7 @@ func App(model Model) gothic.Component {
 				if err := write("<!--g:text:157:open-->"); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.State))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.StateLabel))); err != nil {
 					return err
 				}
 				if err := write("<!--g:text:157:close-->"); err != nil {

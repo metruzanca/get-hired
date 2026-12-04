@@ -1717,7 +1717,7 @@ view App(model Model) {
 								<p class="drawer-company">{ model.Detail.Company }</p>
 							}
 							<h2>Apply to { model.Detail.DisplayTitle }</h2>
-							<p class="meta">{ model.ApplySession.Provider } · { model.ApplySession.State }</p>
+							<p class="meta">{ model.ApplySession.ProviderLabel } · { model.ApplySession.StateLabel }</p>
 						</div>
 					</div>
 					if model.ApplyLoading {

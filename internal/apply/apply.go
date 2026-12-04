@@ -61,17 +61,19 @@ func envBool(key string) bool {
 
 // View is the apply drawer payload.
 type View struct {
-	ID           string
-	LeadID       int64
-	Provider     string
-	State        string
-	URL          string
-	Title        string
-	Fields       []Field
-	Missing      int
-	Message      string
-	Error        string
-	Confirmation string
+	ID            string
+	LeadID        int64
+	Provider      string
+	ProviderLabel string
+	State         string
+	StateLabel    string
+	URL           string
+	Title         string
+	Fields        []Field
+	Missing       int
+	Message       string
+	Error         string
+	Confirmation  string
 }
 
 type session struct {
@@ -503,12 +505,14 @@ func (m *Manager) savedAnswers(ctx context.Context) (map[string]string, error) {
 
 func viewFor(s *session) View {
 	view := View{
-		ID:           s.id,
-		LeadID:       s.leadID,
-		Provider:     s.provider,
-		State:        s.state,
-		Message:      s.message,
-		Confirmation: s.confirmation,
+		ID:            s.id,
+		LeadID:        s.leadID,
+		Provider:      s.provider,
+		ProviderLabel: providerLabel(s.provider),
+		State:         s.state,
+		StateLabel:    stateLabel(s.state),
+		Message:       s.message,
+		Confirmation:  s.confirmation,
 	}
 	if s.browser != nil {
 		view.URL = s.browser.URL()
@@ -557,6 +561,38 @@ func viewFor(s *session) View {
 		view.Fields = append(view.Fields, out)
 	}
 	return view
+}
+
+func providerLabel(provider string) string {
+	switch provider {
+	case domain.ATSGreenhouse:
+		return "Greenhouse"
+	case domain.ATSAshby:
+		return "Ashby"
+	case domain.ATSWorkday:
+		return "Workday"
+	default:
+		return provider
+	}
+}
+
+func stateLabel(state string) string {
+	switch state {
+	case StateNeedsLogin:
+		return "Needs attention"
+	case StateNeedsAnswers:
+		return "Needs answers"
+	case StateReview:
+		return "Review"
+	case StateSubmitted:
+		return "Submitted"
+	case StateFailed:
+		return "Failed"
+	case StateCancelled:
+		return "Cancelled"
+	default:
+		return state
+	}
 }
 
 func updateState(s *session) {
