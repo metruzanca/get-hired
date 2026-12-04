@@ -280,12 +280,28 @@ func (s *Session) Fill(fields []Field, values map[string]string) error {
 			if value == "" {
 				continue
 			}
-			labels := []string{value}
-			if _, err := s.page.SelectOption(field.Selector, playwright.SelectOptionValues{Labels: &labels}); err != nil {
-				values := []string{value}
+			var labelMatch, valueMatch string
+			for _, opt := range field.Options {
+				if strings.EqualFold(strings.TrimSpace(opt.Value), value) {
+					valueMatch = opt.Value
+				}
+				if strings.EqualFold(strings.TrimSpace(opt.Label), value) {
+					labelMatch = opt.Label
+				}
+			}
+			switch {
+			case valueMatch != "":
+				values := []string{valueMatch}
 				if _, err := s.page.SelectOption(field.Selector, playwright.SelectOptionValues{Values: &values}); err != nil {
 					return fmt.Errorf("select %s: %w", field.Label, err)
 				}
+			case labelMatch != "":
+				labels := []string{labelMatch}
+				if _, err := s.page.SelectOption(field.Selector, playwright.SelectOptionValues{Labels: &labels}); err != nil {
+					return fmt.Errorf("select %s: %w", field.Label, err)
+				}
+			default:
+				return fmt.Errorf("no option %q in %s", value, field.Label)
 			}
 		case "combobox":
 			if value == "" {
@@ -341,7 +357,7 @@ func (s *Session) WaitForSelector(selector string, timeoutMS int) error {
 
 // SubmitButton picks the most likely primary submit or continue button.
 func SubmitButton(buttons []Button) (Button, bool) {
-	for _, want := range []string{"submit application", "send application", "submit", "apply", "save and continue", "continue", "next"} {
+	for _, want := range []string{"submit application", "send application", "submit", "save and continue", "continue", "next", "apply"} {
 		for _, b := range buttons {
 			if strings.EqualFold(strings.TrimSpace(b.Label), want) {
 				return b, true

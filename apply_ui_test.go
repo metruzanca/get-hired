@@ -18,6 +18,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/store"
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/gothicest"
+	playwright "github.com/mxschmitt/playwright-go"
 )
 
 func TestApplyDrawerEndToEnd(t *testing.T) {
@@ -37,6 +38,11 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 			<form method="POST" action="/submit">
 				<label for="first_name">First Name*</label><input id="first_name" name="first_name" required>
 				<label for="email">Email*</label><input id="email" name="email" type="email" required>
+				<label for="source">How did you hear?*</label><select id="source" name="source" required>
+					<option value="">Choose</option>
+					<option value="jobboard">Job board</option>
+					<option value="linkedin">LinkedIn</option>
+				</select>
 				<label for="question_1">Why this role?*</label><textarea id="question_1" name="question_1" required></textarea>
 				<label for="resume">Resume*</label><input id="resume" name="resume" type="file" required>
 				<button type="submit">Submit application</button>
@@ -136,6 +142,10 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	}
 	if email != "ada@example.com" {
 		t.Fatalf("email = %q", email)
+	}
+	sourceValues := []string{"jobboard"}
+	if _, err := page.SelectOption("select", playwright.SelectOptionValues{Values: &sourceValues}); err != nil {
+		t.Fatal(err)
 	}
 	if err := page.Fill("textarea", "Because the mission matters."); err != nil {
 		t.Fatal(err)

@@ -23,6 +23,10 @@ func TestDiscoverAndFillRadio(t *testing.T) {
 			</fieldset>
 			<label><input type="checkbox" name="remote" checked>Remote only</label>
 			<label for="email">Email</label><input id="email" name="email" type="email">
+			<label for="source">Source</label><select id="source" name="source">
+				<option value="">Choose</option>
+				<option value="jobboard">Job board</option>
+			</select>
 		</form></body></html>`)
 	}))
 	defer srv.Close()
@@ -43,13 +47,15 @@ func TestDiscoverAndFillRadio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var radio, checkbox *Field
+	var radio, checkbox, selectField *Field
 	for i := range fields {
 		switch fields[i].Type {
 		case "radio":
 			radio = &fields[i]
 		case "checkbox":
 			checkbox = &fields[i]
+		case "select":
+			selectField = &fields[i]
 		}
 	}
 	if radio == nil {
@@ -64,7 +70,10 @@ func TestDiscoverAndFillRadio(t *testing.T) {
 	if checkbox == nil || checkbox.Value != "Yes" {
 		t.Fatalf("checkbox = %+v", checkbox)
 	}
-	if err := s.Fill(fields, map[string]string{radio.Key: "No", checkbox.Key: "No"}); err != nil {
+	if selectField == nil {
+		t.Fatalf("no select field: %+v", fields)
+	}
+	if err := s.Fill(fields, map[string]string{radio.Key: "No", checkbox.Key: "No", selectField.Key: "jobboard"}); err != nil {
 		t.Fatal(err)
 	}
 	checked, err := s.Page().Evaluate(`() => document.querySelector('input[value="no"]').checked`)
@@ -80,5 +89,12 @@ func TestDiscoverAndFillRadio(t *testing.T) {
 	}
 	if checked != false {
 		t.Fatalf("checkbox was not unchecked: %v", checked)
+	}
+	selected, err := s.Page().InputValue(`select[name="source"]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected != "jobboard" {
+		t.Fatalf("select = %q", selected)
 	}
 }
