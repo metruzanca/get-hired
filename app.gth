@@ -1797,16 +1797,25 @@ view App(model Model) {
 								</div>
 							}
 							<div class="row-actions">
-								<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>
-									if model.ApplySaving {
-										<span>Working...</span>
-									} else {
-										<span>Save answers and check</span>
-									}
-								</button>
-								<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>Submit application</button>
 								if model.ApplySession.State == "review" {
+									<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
+										if model.ApplySaving {
+											<span>Submitting...</span>
+										} else {
+											<span>Submit application</span>
+										}
+									</button>
 									<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>Confirm submitted</button>
+									<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
+								} else {
+									<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
+										if model.ApplySaving {
+											<span>Working...</span>
+										} else {
+											<span>Save and continue</span>
+										}
+									</button>
+									<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
 								}
 								<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
 							</div>

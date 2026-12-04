@@ -150,6 +150,12 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err := page.Fill("textarea", "Because the mission matters."); err != nil {
 		t.Fatal(err)
 	}
+	if err := ui.Click(`button:has-text("Save answers and check")`); err != nil {
+		t.Fatal(err)
+	}
+	if err := ui.WaitForSelector(`button:has-text("Submit application")`, 30000); err != nil {
+		t.Fatal(err)
+	}
 	if err := ui.Click(`button:has-text("Submit application")`); err != nil {
 		t.Fatal(err)
 	}
