@@ -25,7 +25,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 | `main` | Config, server, procedure adapters, plugin lifecycle |
 | `app.gth`, `components.gth` | Model, messages, update, views |
 | `internal/app` | Sync, settings, snapshots, view models |
-| `internal/store` | Schema, queries, migrations, rating, company, ATS, and application state |
+| `internal/store` | Schema, queries, migrations, rating, company, recruiter, ATS, and application state |
 | `internal/pluginhost` | Plugin scan, go-plugin client, HTTP broker, cooldown |
 | `internal/httpx` | Shared HTTP cooldown and rate-limit detection |
 | `internal/ats` | Ashby, Greenhouse, and Workday link detection and checks |
@@ -40,10 +40,15 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 
 ## Schema
 
-`sources` holds one plugin-declared URL:
+`sources` holds one plugin-declared URL, plus the built-in disabled Manual
+source:
 
 - `plugin`, `url`, `label`, `enabled`
 - `last_synced_at`, `last_title`, `last_error`
+
+The Manual source uses `plugin='manual'`, `url='manual://leads'`, and
+`enabled=0`. It is created on startup, appears on the Sources page, and is
+skipped by sync because it is disabled.
 
 `leads` holds one post:
 
@@ -52,6 +57,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 - Display extraction: `company`, `role`, `location`, `workplace`, `salary`,
   `tech_stack`
 - Workflow: `stage`, `priority`, `priority_locked`
+- Attribution: `recruiter_id`
 - Rating: `rating_status`, `rating_attempts`, `rating_error`, `score`,
   `rating_summary`, `is_job_posting`, `rating_json`, `rating_raw`,
   `rating_model`, `rated_at`, `prompt_tokens`, `completion_tokens`, `cost_usd`
@@ -67,7 +73,18 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 - Timestamps
 
 `company_aliases` maps alternative names to a company. `normalized_alias` is
-unique. `leads.company_id` links a rated job lead to a company.
+unique. `leads.company_id` links a rated job lead to a company. A manual lead
+with a company creates or links that company immediately.
+
+`recruiters` holds one person or agency that supplies leads:
+
+- Identity: `name`, `normalized_name`, `normalized_agency`, `agency`, unique
+  together on the two normalized values
+- Contact: `email`, `phone`, `url`, `notes`
+- Timestamps
+
+`leads.recruiter_id` is nullable and uses `ON DELETE SET NULL`. One lead has at
+most one recruiter. Deleting a recruiter never deletes a lead.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
 auto-promote, resume JSON, matching preferences, the last worker error, and
@@ -84,9 +101,9 @@ Application state lives in three tables:
 
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
 Version 2 adds companies and company aliases. Version 3 adds linked-job
-columns. Version 4 adds application files, answers, and records. When the
-schema changes, add a new numbered migration. Never edit an earlier version
-after a database exists.
+columns. Version 4 adds application files, answers, and records. Version 5 adds
+recruiters and `leads.recruiter_id`. When the schema changes, add a new numbered
+migration. Never edit an earlier version after a database exists.
 
 ## Ingest
 
@@ -191,6 +208,28 @@ job-page Apply button. Ashby uses its application URL. Workday uses `/apply`,
 clicks Apply Manually when needed, and parks on login pages so the user can sign
 in. No passwords are stored: the persistent browser profile keeps session
 cookies, and the login screen is shown again when the session expires.
+
+## Manual leads and recruiters
+
+`store.CreateManualLead` inserts a lead against the Manual source with a
+generated external ID. It accepts a stage and priority, stores them as chosen,
+and sets `priority_locked=1`. The rating worker can still score the lead and
+fill extracted fields, but the stage and priority stay under user control.
+
+A manual lead with a company creates or links that company in the same
+transaction. If the lead has a URL, the ATS worker checks it like any other
+linked job. The app wakes both workers after creation.
+
+`recruiters` is a separate entity from companies. Each lead can point at one
+recruiter. `CreateRecruiter` matches on normalized name and agency and returns
+the existing record when the pair is already present. Renaming into an existing
+pair is rejected; there is no merge or alias system. `DeleteRecruiter` relies on
+`ON DELETE SET NULL`, so the leads survive with no recruiter.
+
+The Recruiters tab lists recruiters with lead and open counts, searches contact
+details and notes, and opens a drawer with editable contact fields and the
+recruiter's lead history. Lead cards show a recruiter chip, and the lead drawer
+can assign or clear a recruiter.
 
 ## Stages and priorities
 

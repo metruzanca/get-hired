@@ -7,7 +7,8 @@ to keep your notes in one place.
 
 ## When a company is created
 
-Companies are created from ratings, not from raw source headings.
+Companies are created from ratings or from manual leads, not from raw source
+headings.
 
 When a rating finishes and the posting is a job, the rating's extracted company
 name is normalized. If it matches an existing company name or company alias, the
@@ -15,8 +16,9 @@ lead is linked to that company. Otherwise a new company is created. A rating
 that says the post is not a job unlinks the lead and leaves the company record
 alone.
 
-This keeps heuristic heading noise out of the Companies tab. A lead that has not
-been rated does not create a company.
+This keeps heuristic heading noise out of the Companies tab. An ingested lead
+that has not been rated does not create a company. A manual lead with a company
+creates or links that company as soon as the lead is added.
 
 Existing rated job leads are backfilled once when the database migrates to
 schema version 2.

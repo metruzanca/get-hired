@@ -14,6 +14,11 @@ matches in front of you while everything else waits in a searchable backlog.
 - **Companies tab** that groups leads from every source under one company,
   keeps company notes and a company applied date, and supports search, manual
   entries, and company merges.
+- **Recruiters tab** that tracks the person or agency who supplied a lead, with
+  contact details, notes, and the leads attributed to them.
+- **Manual lead entry** from the board, backlog, Sources page, or a recruiter.
+  Choose the stage and whether it belongs on the board; the choice is locked
+  against later rating changes.
 - **AI rating** with one structured OpenRouter call per post. The result
   includes a score, a short summary, strengths, gaps, red flags, and extracted
   company, role, location, salary, workplace, seniority, tech stack, and visa
@@ -130,7 +135,8 @@ you want the new threshold applied to existing scores.
 
 Companies group leads across sources by a normalized name and company aliases.
 A company is created when a rating marks a post as a job and extracts a company
-name. Unrated leads and posts marked as not a job do not create companies.
+name, or when a manual lead includes a company. Unrated ingested leads and posts
+marked as not a job do not create companies.
 Existing rated leads are backfilled once on the schema 2 migration.
 
 A company carries notes, a website, and a company applied date. The applied date
@@ -147,6 +153,28 @@ name performs a company merge: leads, notes, the earliest applied date, and
 aliases move to the surviving company.
 
 See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
+
+## Manual leads and recruiters
+
+Not every lead comes from a plugin. Use **New lead** on the Board, Backlog, or
+the Manual source row, or from a recruiter's detail drawer. The form accepts a
+title, company, role, location, workplace, salary, job URL, and notes.
+
+Manual leads keep the stage and board choice made at creation. Ratings still
+fill the score, summary, company, and extracted details, but they cannot move a
+manual lead. You can move it by hand at any time. If a job URL is supplied, the
+linked-job checker verifies it like any other lead.
+
+The Manual source is a real row on the Sources page. It is disabled, has no sync
+action, and only exists to group hand-entered leads and offer the New lead
+action.
+
+**Recruiters** are tracked separately from companies. A recruiter has a name,
+agency, email, phone, profile URL, and notes. One lead can be linked to one
+recruiter. Recruiters are matched by normalized name and agency, so the same
+name at two agencies stays separate. Use the Recruiters tab to search, add,
+edit, delete, and see every lead a recruiter supplied. Deleting a recruiter keeps
+the leads and clears their recruiter link.
 
 ## Linked jobs
 
@@ -322,8 +350,8 @@ the verified data sources, the filter rules, and the open design decision.
 
 - The SQLite database holds sources, leads, companies, settings, the resume
   copy, and ratings.
-- Company notes and the company applied date stay local. They are not sent to
-  OpenRouter.
+- Company notes, recruiter contacts and notes, and the company applied date stay
+  local. They are not sent to OpenRouter.
 - Application answers, application records, the generated resume PDF, and ATS
   browser profiles stay local. The app stores no ATS passwords.
 - The resume, matching preferences, and post text are sent to OpenRouter for

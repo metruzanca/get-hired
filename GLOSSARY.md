@@ -27,6 +27,21 @@ _Avoid_: GUID, key, slug
 The act of fetching a source's current leads and updating the stored copies.
 _Avoid_: fetch, poll, refresh
 
+**Manual lead**:
+A lead entered by hand rather than ingested from a plugin. Its stage and board
+choice are locked against rating changes.
+_Avoid_: Custom lead, manual entry
+
+**Manual source**:
+The disabled source row that groups hand-entered leads and exposes the New lead
+action on the Sources page.
+_Avoid_: Manual plugin, local source
+
+**Recruiter**:
+A person or agency that supplied a lead. Recruiters are tracked separately from
+companies and can be linked to many leads.
+_Avoid_: Referrer, agency contact
+
 ## Linked jobs and applications
 
 **ATS**:
