@@ -12,7 +12,8 @@ import (
 )
 
 const leadColumns = `
-	l.id, l.source_id, l.company_id, s.plugin, s.label, l.external_id, l.url, l.title,
+	l.id, l.source_id, l.company_id, l.recruiter_id, COALESCE(r.name, ''),
+	s.plugin, s.label, l.external_id, l.url, l.title,
 	l.company, l.role, l.location, l.workplace, l.salary, l.body, l.author,
 	l.posted_at, l.links, l.stage, l.priority, l.priority_locked,
 	l.rating_status, l.rating_attempts, l.rating_error, l.score,
@@ -149,7 +150,9 @@ func (s *Store) ListBacklog(ctx context.Context, limit int) ([]domain.Lead, erro
 
 func (s *Store) listLeads(ctx context.Context, tail string, args ...any) ([]domain.Lead, error) {
 	query := `SELECT ` + leadColumns + `
-		FROM leads l JOIN sources s ON s.id = l.source_id
+		FROM leads l
+		JOIN sources s ON s.id = l.source_id
+		LEFT JOIN recruiters r ON r.id = l.recruiter_id
 		` + tail
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -170,7 +173,9 @@ func (s *Store) listLeads(ctx context.Context, tail string, args ...any) ([]doma
 func (s *Store) GetLead(ctx context.Context, id int64) (domain.Lead, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT `+leadColumns+`
-		 FROM leads l JOIN sources s ON s.id = l.source_id
+		 FROM leads l
+		 JOIN sources s ON s.id = l.source_id
+		 LEFT JOIN recruiters r ON r.id = l.recruiter_id
 		 WHERE l.id = ?`, id)
 	return scanLead(row)
 }
@@ -180,9 +185,10 @@ func scanLead(row scanner) (domain.Lead, error) {
 	var posted, rated, checked, created, updated string
 	var links, tech string
 	var locked int
-	var score, isJob, companyID sql.NullInt64
+	var score, isJob, companyID, recruiterID sql.NullInt64
 	err := row.Scan(
-		&l.ID, &l.SourceID, &companyID, &l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
+		&l.ID, &l.SourceID, &companyID, &recruiterID, &l.RecruiterName,
+		&l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
 		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
 		&posted, &links, &l.Stage, &l.Priority, &locked,
 		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &score,
@@ -202,6 +208,10 @@ func scanLead(row scanner) (domain.Lead, error) {
 	l.CompanyID = 0
 	if companyID.Valid {
 		l.CompanyID = companyID.Int64
+	}
+	l.RecruiterID = 0
+	if recruiterID.Valid {
+		l.RecruiterID = recruiterID.Int64
 	}
 	l.Links = unmarshalStrings(links)
 	l.PriorityLocked = locked != 0

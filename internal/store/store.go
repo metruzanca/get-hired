@@ -70,6 +70,10 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	st := &Store{db: db}
+	if _, err := st.ensureManualSource(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := st.backfillCompanies(context.Background()); err != nil {
 		log.Printf("store: company backfill: %v", err)
 	}
@@ -83,7 +87,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 4 {
+	if version > 5 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -103,6 +107,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 4 {
 		if err := migrateV4(db); err != nil {
+			return err
+		}
+	}
+	if version < 5 {
+		if err := migrateV5(db); err != nil {
 			return err
 		}
 	}
@@ -321,6 +330,42 @@ func migrateV4(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 4"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV5(db *sql.DB) error {
+	statements := []string{
+		`CREATE TABLE IF NOT EXISTS recruiters (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			normalized_name TEXT NOT NULL,
+			normalized_agency TEXT NOT NULL DEFAULT '',
+			agency TEXT NOT NULL DEFAULT '',
+			email TEXT NOT NULL DEFAULT '',
+			phone TEXT NOT NULL DEFAULT '',
+			url TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_recruiters_identity
+		 ON recruiters(normalized_name, normalized_agency)`,
+		`ALTER TABLE leads ADD COLUMN recruiter_id INTEGER REFERENCES recruiters(id) ON DELETE SET NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_leads_recruiter ON leads(recruiter_id)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v5: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 5"); err != nil {
 		return err
 	}
 	return tx.Commit()

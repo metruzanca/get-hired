@@ -1,0 +1,379 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/metruzanca/get-hired/internal/domain"
+)
+
+func normalizeRecruiterName(name string) string {
+	s := strings.ToLower(strings.TrimSpace(name))
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+func normalizeRecruiterAgency(agency string) string {
+	return normalizeCompanyName(agency)
+}
+
+const recruiterSelect = `
+	SELECT r.id, r.name, r.agency, r.email, r.phone, r.url, r.notes,
+	       r.created_at, r.updated_at,
+	       COUNT(DISTINCT l.id),
+	       COALESCE(SUM(CASE WHEN l.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
+	       COALESCE(MIN(NULLIF(l.posted_at, '')), ''),
+	       COALESCE(MAX(NULLIF(l.posted_at, '')), '')
+	FROM recruiters r
+	LEFT JOIN leads l ON l.recruiter_id = r.id`
+
+// CreateRecruiter adds a recruiter or returns the existing one with the same
+// name and agency.
+func (s *Store) CreateRecruiter(ctx context.Context, in domain.RecruiterInput) (domain.CreateRecruiterResult, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return domain.CreateRecruiterResult{}, fmt.Errorf("recruiter name is empty")
+	}
+	agency := strings.TrimSpace(in.Agency)
+	normalizedName := normalizeRecruiterName(name)
+	normalizedAgency := normalizeRecruiterAgency(agency)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.CreateRecruiterResult{}, err
+	}
+	defer tx.Rollback()
+
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM recruiters WHERE normalized_name = ? AND normalized_agency = ?`,
+		normalizedName, normalizedAgency,
+	).Scan(&id)
+	if err == nil {
+		return domain.CreateRecruiterResult{ID: id, Created: false}, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return domain.CreateRecruiterResult{}, err
+	}
+
+	now := dbTime(time.Now())
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO recruiters(
+			name, normalized_name, normalized_agency, agency, email, phone, url, notes,
+			created_at, updated_at
+		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		name, normalizedName, normalizedAgency, agency,
+		strings.TrimSpace(in.Email), strings.TrimSpace(in.Phone),
+		strings.TrimSpace(in.URL), strings.TrimSpace(in.Notes), now, now,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			if scanErr := tx.QueryRowContext(ctx,
+				`SELECT id FROM recruiters WHERE normalized_name = ? AND normalized_agency = ?`,
+				normalizedName, normalizedAgency,
+			).Scan(&id); scanErr == nil {
+				return domain.CreateRecruiterResult{ID: id, Created: false}, nil
+			}
+		}
+		return domain.CreateRecruiterResult{}, err
+	}
+	id, err = res.LastInsertId()
+	if err != nil {
+		return domain.CreateRecruiterResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.CreateRecruiterResult{}, err
+	}
+	return domain.CreateRecruiterResult{ID: id, Created: true}, nil
+}
+
+// SaveRecruiter updates a recruiter's profile. Renaming into an existing
+// name and agency pair is rejected rather than merged.
+func (s *Store) SaveRecruiter(ctx context.Context, id int64, in domain.RecruiterInput) error {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return fmt.Errorf("recruiter name is empty")
+	}
+	agency := strings.TrimSpace(in.Agency)
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE recruiters SET
+			name = ?, normalized_name = ?, normalized_agency = ?, agency = ?,
+			email = ?, phone = ?, url = ?, notes = ?, updated_at = ?
+		 WHERE id = ?`,
+		name, normalizeRecruiterName(name), normalizeRecruiterAgency(agency), agency,
+		strings.TrimSpace(in.Email), strings.TrimSpace(in.Phone),
+		strings.TrimSpace(in.URL), strings.TrimSpace(in.Notes),
+		dbTime(time.Now()), id,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return fmt.Errorf("another recruiter already has that name and agency")
+		}
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("recruiter %d not found", id)
+	}
+	return nil
+}
+
+func (s *Store) DeleteRecruiter(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM recruiters WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("recruiter %d not found", id)
+	}
+	return nil
+}
+
+func (s *Store) ListRecruiters(ctx context.Context) ([]domain.Recruiter, error) {
+	rows, err := s.db.QueryContext(ctx, recruiterSelect+`
+		GROUP BY r.id
+		ORDER BY r.name COLLATE NOCASE, r.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Recruiter
+	for rows.Next() {
+		recruiter, err := scanRecruiter(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, recruiter)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetRecruiter(ctx context.Context, id int64) (domain.RecruiterDetail, error) {
+	row := s.db.QueryRowContext(ctx, recruiterSelect+`
+		WHERE r.id = ?
+		GROUP BY r.id`, id)
+	recruiter, err := scanRecruiter(row)
+	if err != nil {
+		return domain.RecruiterDetail{}, err
+	}
+	leads, err := s.recruiterLeads(ctx, id)
+	if err != nil {
+		return domain.RecruiterDetail{}, err
+	}
+	return domain.RecruiterDetail{Recruiter: recruiter, Leads: leads}, nil
+}
+
+func (s *Store) recruiterLeads(ctx context.Context, id int64) ([]domain.RecruiterLead, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT l.id, l.title, l.company, l.role, l.stage, s.plugin, s.label,
+		        l.posted_at, l.score, l.rating_status, l.priority, l.url
+		 FROM leads l JOIN sources s ON s.id = l.source_id
+		 WHERE l.recruiter_id = ?
+		 ORDER BY l.posted_at DESC, l.id DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.RecruiterLead
+	for rows.Next() {
+		var lead domain.RecruiterLead
+		var posted string
+		var score sql.NullInt64
+		if err := rows.Scan(
+			&lead.LeadID, &lead.Title, &lead.Company, &lead.Role, &lead.Stage,
+			&lead.SourcePlugin, &lead.SourceLabel, &posted, &score,
+			&lead.RatingStatus, &lead.Priority, &lead.URL,
+		); err != nil {
+			return nil, err
+		}
+		lead.PostedAt = parseTime(posted)
+		lead.Score = scanInt(score)
+		out = append(out, lead)
+	}
+	return out, rows.Err()
+}
+
+func scanRecruiter(row scanner) (domain.Recruiter, error) {
+	var r domain.Recruiter
+	var created, updated, firstSeen, lastSeen string
+	err := row.Scan(
+		&r.ID, &r.Name, &r.Agency, &r.Email, &r.Phone, &r.URL, &r.Notes,
+		&created, &updated, &r.LeadCount, &r.OpenCount, &firstSeen, &lastSeen,
+	)
+	if err != nil {
+		return domain.Recruiter{}, err
+	}
+	r.CreatedAt = parseTime(created)
+	r.UpdatedAt = parseTime(updated)
+	r.FirstSeen = parseTime(firstSeen)
+	r.LastSeen = parseTime(lastSeen)
+	return r, nil
+}
+
+// SetLeadRecruiter assigns or clears the recruiter on a lead.
+func (s *Store) SetLeadRecruiter(ctx context.Context, leadID, recruiterID int64) error {
+	if recruiterID > 0 {
+		var exists int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT 1 FROM recruiters WHERE id = ?`, recruiterID,
+		).Scan(&exists); errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("recruiter %d not found", recruiterID)
+		} else if err != nil {
+			return err
+		}
+	}
+	var value any
+	if recruiterID > 0 {
+		value = recruiterID
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE leads SET recruiter_id = ?, updated_at = ? WHERE id = ?`,
+		value, dbTime(time.Now()), leadID,
+	)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("lead %d not found", leadID)
+	}
+	return nil
+}
+
+// ensureManualSource returns the source row that owns hand-entered leads.
+// It is disabled, so sync never tries to run it as a plugin source.
+func (s *Store) ensureManualSource(ctx context.Context) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id FROM sources WHERE plugin = ?`, domain.ManualPlugin,
+	).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	now := dbTime(time.Now())
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO sources(plugin, url, label, enabled, created_at, updated_at)
+		 VALUES(?, ?, ?, 0, ?, ?)`,
+		domain.ManualPlugin, domain.ManualSourceURL, domain.ManualSourceLabel, now, now,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			if scanErr := s.db.QueryRowContext(ctx,
+				`SELECT id FROM sources WHERE plugin = ?`, domain.ManualPlugin,
+			).Scan(&id); scanErr == nil {
+				return id, nil
+			}
+		}
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// CreateManualLead inserts a hand-entered lead. The chosen stage and priority
+// are locked, so a later rating cannot move the lead.
+func (s *Store) CreateManualLead(ctx context.Context, in domain.ManualLeadInput) (int64, error) {
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		return 0, fmt.Errorf("lead title is empty")
+	}
+	stage := strings.TrimSpace(in.Stage)
+	if stage == "" {
+		stage = domain.StageLead
+	}
+	if !domain.ValidStage(stage) {
+		return 0, fmt.Errorf("unknown stage %q", stage)
+	}
+	priority := strings.TrimSpace(in.Priority)
+	if priority == "" {
+		priority = domain.PriorityBacklog
+	}
+	if priority != domain.PriorityActive && priority != domain.PriorityBacklog {
+		return 0, fmt.Errorf("unknown priority %q", priority)
+	}
+	if in.RecruiterID > 0 {
+		var exists int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT 1 FROM recruiters WHERE id = ?`, in.RecruiterID,
+		).Scan(&exists); errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("recruiter %d not found", in.RecruiterID)
+		} else if err != nil {
+			return 0, err
+		}
+	}
+	sourceID, err := s.ensureManualSource(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := time.Now()
+	postedAt := in.PostedAt
+	if postedAt.IsZero() {
+		postedAt = now
+	}
+	company := strings.TrimSpace(in.Company)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	companyID, err := ensureCompanyTx(ctx, tx, company)
+	if err != nil {
+		return 0, err
+	}
+	var companyValue any
+	if companyID > 0 {
+		companyValue = companyID
+	}
+	var recruiterValue any
+	if in.RecruiterID > 0 {
+		recruiterValue = in.RecruiterID
+	}
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO leads(
+			source_id, external_id, url, title, company, company_id, role,
+			location, workplace, salary, body, author, posted_at, links,
+			stage, priority, priority_locked, rating_status, recruiter_id,
+			created_at, updated_at
+		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '[]', ?, ?, 1, ?, ?, ?, ?)`,
+		sourceID, manualExternalID(), strings.TrimSpace(in.URL), title, company, companyValue,
+		strings.TrimSpace(in.Role), strings.TrimSpace(in.Location),
+		strings.TrimSpace(in.Workplace), strings.TrimSpace(in.Salary),
+		strings.TrimSpace(in.Body), dbTime(postedAt),
+		stage, priority, domain.RatingPending, recruiterValue,
+		dbTime(now), dbTime(now),
+	)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+func manualExternalID() string {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err == nil {
+		return "manual-" + hex.EncodeToString(buf[:])
+	}
+	return fmt.Sprintf("manual-%d", time.Now().UnixNano())
+}

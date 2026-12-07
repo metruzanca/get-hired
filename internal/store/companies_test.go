@@ -316,7 +316,7 @@ func TestMigrationV2BackfillsExistingLeads(t *testing.T) {
 	if err := st.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 4 {
+	if version != 5 {
 		t.Fatalf("user_version = %d", version)
 	}
 	companies, err := st.ListCompanies(context.Background())

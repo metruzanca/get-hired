@@ -60,6 +60,13 @@ type ATSPosting struct {
 	DetailsJSON string
 }
 
+// ManualSource identifies the source that owns leads created by hand.
+const (
+	ManualPlugin      = "manual"
+	ManualSourceLabel = "Manual"
+	ManualSourceURL   = "manual://leads"
+)
+
 // StageInfo describes one board column.
 type StageInfo struct {
 	ID    string
@@ -133,6 +140,8 @@ type Lead struct {
 	ID               int64
 	SourceID         int64
 	CompanyID        int64
+	RecruiterID      int64
+	RecruiterName    string
 	SourcePlugin     string
 	SourceLabel      string
 	ExternalID       string
@@ -263,6 +272,77 @@ type CompanyLead struct {
 type CompanyDetail struct {
 	Company
 	Leads []CompanyLead
+}
+
+// Recruiter is one person or agency that supplies leads.
+type Recruiter struct {
+	ID        int64
+	Name      string
+	Agency    string
+	Email     string
+	Phone     string
+	URL       string
+	Notes     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	LeadCount int
+	OpenCount int
+	FirstSeen time.Time
+	LastSeen  time.Time
+}
+
+// RecruiterLead is one lead supplied by a recruiter.
+type RecruiterLead struct {
+	LeadID       int64
+	Title        string
+	Company      string
+	Role         string
+	Stage        string
+	SourcePlugin string
+	SourceLabel  string
+	PostedAt     time.Time
+	Score        *int
+	RatingStatus string
+	Priority     string
+	URL          string
+}
+
+// RecruiterDetail is a recruiter with its lead history.
+type RecruiterDetail struct {
+	Recruiter
+	Leads []RecruiterLead
+}
+
+// RecruiterInput is the recruiter create and edit payload.
+type RecruiterInput struct {
+	Name   string
+	Agency string
+	Email  string
+	Phone  string
+	URL    string
+	Notes  string
+}
+
+// CreateRecruiterResult reports whether a recruiter was new.
+type CreateRecruiterResult struct {
+	ID      int64
+	Created bool
+}
+
+// ManualLeadInput is a lead entered by hand.
+type ManualLeadInput struct {
+	Title       string
+	Company     string
+	Role        string
+	Location    string
+	Workplace   string
+	Salary      string
+	URL         string
+	Body        string
+	RecruiterID int64
+	Stage       string
+	Priority    string
+	PostedAt    time.Time
 }
 
 // Stats summarizes the whole board for the header.
