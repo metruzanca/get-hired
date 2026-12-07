@@ -281,6 +281,14 @@ func main() {
 	}
 
 	s := gothic.NewServer(gothic.WithAddr(addr), gothic.WithHealth(gothic.HealthPath))
+	username := strings.TrimSpace(os.Getenv("GH_USERNAME"))
+	password := os.Getenv("GH_PASSWORD")
+	if username != "" || password != "" {
+		if username == "" || password == "" {
+			log.Fatal("GH_USERNAME and GH_PASSWORD must both be set to enable basic auth")
+		}
+		s.Use(basicAuth(username, password))
+	}
 	RegisterProcedures(s, procedures{app: application})
 	s.Asset("/style.css", styleCSS)
 	s.Asset("/favicon.svg", faviconSVG)

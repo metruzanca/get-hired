@@ -90,6 +90,13 @@ The production database and browser state live on a Railway volume mounted at
 
 Do not delete the volume. Railway health checks use `/healthz`.
 
+Set `GH_USERNAME` and `GH_PASSWORD` on the service to protect the app with HTTP
+basic auth. If either is empty, the app runs without authentication.
+
+To restore a database, upload it to `/data/import.db` on the volume and restart
+the service. The container entrypoint replaces the live database before the app
+starts.
+
 ## How a sync works
 
 1. The host asks the source's plugin for every page of leads.
@@ -248,6 +255,8 @@ All variables are optional. See [`.env.example`](.env.example).
 | `GH_DB` | `./data/get-hired.db` | SQLite database file |
 | `GH_ADDR` | `0.0.0.0:8080` | Listen address |
 | `PORT` | empty | Overrides the port in `GH_ADDR` |
+| `GH_USERNAME` | empty | HTTP basic auth username. Set with `GH_PASSWORD` to protect the app |
+| `GH_PASSWORD` | empty | HTTP basic auth password. Set with `GH_USERNAME` to protect the app |
 | `GH_PLUGINS_DIR` | `./plugins` | Directory scanned for plugin executables |
 | `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |
 | `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |

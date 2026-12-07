@@ -12,3 +12,4 @@
 - The local `data/get-hired.db` is the production database that was copied to the Railway volume. Keep it as the seed and do not delete or reset it.
 - Never run destructive migrations or reset commands against production data.
 - Health endpoint is `/healthz`. Check deploys with `railway logs` or the Railway dashboard.
+- Production is protected with HTTP basic auth using the Railway `GH_USERNAME` and `GH_PASSWORD` variables. Keep both set.
