@@ -929,6 +929,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterURL = msg.Detail.URL
 		m.RecruiterNotes = msg.Detail.Notes
 		m.RecruiterDirty = false
+		m.RecruiterSaving = false
+		m.RecruiterError = ""
+		m.ConfirmDeleteRecruiterID = 0
 		if msg.Result.Created {
 			m.Flash = "Recruiter added."
 		} else {
@@ -1032,10 +1035,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
+		m.ApplyOpen = false
+		m.ApplySaving = false
 		m.DetailOpen = true
 		m.DetailLoading = false
 		m.Detail = msg.Detail
 		m.DetailRecruiterID = msg.Detail.RecruiterID
+		m.ConfirmDeleteLeadID = 0
 		m.Flash = "Lead added."
 		m.ErrorMessage = ""
 	case AddLeadFailed:
@@ -1110,6 +1116,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
+		m.ShowAddLead = false
 		m.DetailOpen = true
 		m.DetailLoading = true
 		m.Detail.ID = id
@@ -20615,7 +20622,7 @@ func App(model Model) gothic.Component {
 					if err := write(" data-gothic-key=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(lead.LeadID))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint(lead.Key))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {

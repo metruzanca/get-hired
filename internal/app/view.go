@@ -360,6 +360,7 @@ type RecruiterStatsView struct {
 
 // RecruiterLeadRow is one lead supplied by a recruiter.
 type RecruiterLeadRow struct {
+	Key          string
 	LeadID       int64
 	Title        string
 	DisplayTitle string
@@ -637,7 +638,7 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 			syncLabel = fmt.Sprintf("%s · manual entry", leadsLabel(src.LeadCount))
 		}
 		out = append(out, SourceRow{
-			Key:             fmt.Sprintf("%d-%d-%s-%t", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled),
+			Key:             fmt.Sprintf("%d-%d-%s-%t-%d", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled, src.LeadCount),
 			ID:              src.ID,
 			Plugin:          src.Plugin,
 			URL:             src.URL,
@@ -1183,6 +1184,7 @@ func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 	}
 	for _, lead := range detail.Leads {
 		card := RecruiterLeadRow{
+			Key:          fmt.Sprintf("%d-%s-%d", lead.LeadID, lead.Stage, scoreValue(lead.Score)),
 			LeadID:       lead.LeadID,
 			Title:        lead.Title,
 			DisplayTitle: firstNonEmpty(lead.Role, lead.Title),

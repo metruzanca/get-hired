@@ -9615,7 +9615,7 @@ renderList27(model.CompanyDetail.Aliases);
     (region) => {  });
   const renderList29 = list(region, "29", (lead, __i29) => {
   const e0 = document.createElement("button");
-  e0.setAttribute("data-gothic-key", String(lead.LeadID));
+  e0.setAttribute("data-gothic-key", String(lead.Key));
   e0.setAttribute("type", "button");
   e0.setAttribute("class", "company-lead");
   e0.setAttribute("data-gothic-on", "189");
@@ -9689,7 +9689,7 @@ renderList27(model.CompanyDetail.Aliases);
     (region) => {   text(region, "237", ((lead).Score));
  },
     (region) => {  });
-}, (lead, __i29) => String(lead.LeadID));
+}, (lead, __i29) => String(lead.Key));
 renderList29(model.RecruiterDetail.Leads);
   ifBlock(region, "263",
     model.RecruiterDetail.HasURL,
@@ -10347,6 +10347,9 @@ function update(m, msg) {
     m.RecruiterURL = msg.Detail.URL;
     m.RecruiterNotes = msg.Detail.Notes;
     m.RecruiterDirty = false;
+    m.RecruiterSaving = false;
+    m.RecruiterError = "";
+    m.ConfirmDeleteRecruiterID = 0;
     if (msg.Result.Created) {
       m.Flash = "Recruiter added.";
     } else {
@@ -10492,10 +10495,13 @@ function update(m, msg) {
     m.CompanyLoading = false;
     m.RecruiterOpen = false;
     m.RecruiterLoading = false;
+    m.ApplyOpen = false;
+    m.ApplySaving = false;
     m.DetailOpen = true;
     m.DetailLoading = false;
     m.Detail = msg.Detail;
     m.DetailRecruiterID = msg.Detail.RecruiterID;
+    m.ConfirmDeleteLeadID = 0;
     m.Flash = "Lead added.";
     m.ErrorMessage = "";
     break;
@@ -10613,6 +10619,7 @@ function update(m, msg) {
     m.CompanyLoading = false;
     m.RecruiterOpen = false;
     m.RecruiterLoading = false;
+    m.ShowAddLead = false;
     m.DetailOpen = true;
     m.DetailLoading = true;
     m.Detail.ID = id;

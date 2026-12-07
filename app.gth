@@ -924,6 +924,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterURL = msg.Detail.URL
 		m.RecruiterNotes = msg.Detail.Notes
 		m.RecruiterDirty = false
+		m.RecruiterSaving = false
+		m.RecruiterError = ""
+		m.ConfirmDeleteRecruiterID = 0
 		if msg.Result.Created {
 			m.Flash = "Recruiter added."
 		} else {
@@ -1027,10 +1030,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
+		m.ApplyOpen = false
+		m.ApplySaving = false
 		m.DetailOpen = true
 		m.DetailLoading = false
 		m.Detail = msg.Detail
 		m.DetailRecruiterID = msg.Detail.RecruiterID
+		m.ConfirmDeleteLeadID = 0
 		m.Flash = "Lead added."
 		m.ErrorMessage = ""
 	case AddLeadFailed:
@@ -1105,6 +1111,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
+		m.ShowAddLead = false
 		m.DetailOpen = true
 		m.DetailLoading = true
 		m.Detail.ID = id
@@ -2939,7 +2946,7 @@ view App(model Model) {
 							<p class="empty">No leads linked yet.</p>
 						}
 						for _, lead := range model.RecruiterDetail.Leads {
-							<RecruiterLeadRowView key={ lead.LeadID } lead={ lead } />
+							<RecruiterLeadRowView key={ lead.Key } lead={ lead } />
 						}
 					</div>
 				}
