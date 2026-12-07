@@ -74,7 +74,7 @@ func TestRecruiterCRUD(t *testing.T) {
 	}
 }
 
-func TestManualLeadAndRecruiter(t *testing.T) {
+func TestManualPostingAndRecruiter(t *testing.T) {
 	st, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leadID, err := st.CreateManualLead(ctx, domain.ManualLeadInput{
+	postingID, err := st.CreateManualPosting(ctx, domain.ManualPostingInput{
 		Title:       "Staff Backend Engineer",
 		Company:     "Acme",
 		Role:        "Staff Engineer",
@@ -104,24 +104,24 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, leadID)
+	posting, err := st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.SourcePlugin != domain.ManualPlugin || lead.SourceLabel != domain.ManualSourceLabel {
-		t.Fatalf("source = %q/%q", lead.SourcePlugin, lead.SourceLabel)
+	if posting.SourcePlugin != domain.ManualPlugin || posting.SourceLabel != domain.ManualSourceLabel {
+		t.Fatalf("source = %q/%q", posting.SourcePlugin, posting.SourceLabel)
 	}
-	if lead.Stage != domain.StageApplied || lead.Priority != domain.PriorityActive || !lead.PriorityLocked {
-		t.Fatalf("lead = %+v", lead)
+	if posting.Stage != domain.StageApplied || posting.Priority != domain.PriorityActive || !posting.PriorityLocked {
+		t.Fatalf("posting = %+v", posting)
 	}
-	if lead.RatingStatus != domain.RatingPending {
-		t.Fatalf("rating status = %q", lead.RatingStatus)
+	if posting.RatingStatus != domain.RatingPending {
+		t.Fatalf("rating status = %q", posting.RatingStatus)
 	}
-	if lead.RecruiterID != recruiter.ID || lead.RecruiterName != "Alex Recruiter" {
-		t.Fatalf("recruiter = %d %q", lead.RecruiterID, lead.RecruiterName)
+	if posting.RecruiterID != recruiter.ID || posting.RecruiterName != "Alex Recruiter" {
+		t.Fatalf("recruiter = %d %q", posting.RecruiterID, posting.RecruiterName)
 	}
-	if lead.CompanyID == 0 || lead.Company != "Acme" {
-		t.Fatalf("company = %d %q", lead.CompanyID, lead.Company)
+	if posting.CompanyID == 0 || posting.Company != "Acme" {
+		t.Fatalf("company = %d %q", posting.CompanyID, posting.Company)
 	}
 
 	sources, err := st.ListSources(ctx)
@@ -140,67 +140,67 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if manual.Enabled {
 		t.Fatal("manual source should be disabled")
 	}
-	if manual.LeadCount != 1 {
-		t.Fatalf("manual source lead count = %d", manual.LeadCount)
+	if manual.PostingCount != 1 {
+		t.Fatalf("manual source posting count = %d", manual.PostingCount)
 	}
 
 	detail, err := st.GetRecruiter(ctx, recruiter.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.LeadCount != 1 || detail.OpenCount != 1 || len(detail.Leads) != 1 {
+	if detail.PostingCount != 1 || detail.OpenCount != 1 || len(detail.Postings) != 1 {
 		t.Fatalf("detail = %+v", detail)
 	}
-	if detail.Leads[0].LeadID != leadID || detail.Leads[0].SourceLabel != domain.ManualSourceLabel {
-		t.Fatalf("leads = %+v", detail.Leads)
+	if detail.Postings[0].PostingID != postingID || detail.Postings[0].SourceLabel != domain.ManualSourceLabel {
+		t.Fatalf("postings = %+v", detail.Postings)
 	}
 
-	if err := st.SetLeadRecruiter(ctx, leadID, 0); err != nil {
+	if err := st.SetPostingRecruiter(ctx, postingID, 0); err != nil {
 		t.Fatal(err)
 	}
-	lead, err = st.GetLead(ctx, leadID)
+	posting, err = st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.RecruiterID != 0 || lead.RecruiterName != "" {
-		t.Fatalf("recruiter was not cleared: %+v", lead)
+	if posting.RecruiterID != 0 || posting.RecruiterName != "" {
+		t.Fatalf("recruiter was not cleared: %+v", posting)
 	}
-	if err := st.SetLeadRecruiter(ctx, leadID, recruiter.ID); err != nil {
+	if err := st.SetPostingRecruiter(ctx, postingID, recruiter.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.DeleteRecruiter(ctx, recruiter.ID); err != nil {
 		t.Fatal(err)
 	}
-	lead, err = st.GetLead(ctx, leadID)
+	posting, err = st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.RecruiterID != 0 {
-		t.Fatalf("delete did not clear recruiter: %+v", lead)
+	if posting.RecruiterID != 0 {
+		t.Fatalf("delete did not clear recruiter: %+v", posting)
 	}
 }
 
-func TestCreateManualLeadValidation(t *testing.T) {
+func TestCreateManualPostingValidation(t *testing.T) {
 	st, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 	ctx := context.Background()
-	cases := []domain.ManualLeadInput{
+	cases := []domain.ManualPostingInput{
 		{Title: " "},
 		{Title: "Role", Stage: "nope"},
 		{Title: "Role", Priority: "nope"},
 		{Title: "Role", RecruiterID: 99},
 	}
 	for _, in := range cases {
-		if _, err := st.CreateManualLead(ctx, in); err == nil {
+		if _, err := st.CreateManualPosting(ctx, in); err == nil {
 			t.Errorf("expected an error for %+v", in)
 		}
 	}
 }
 
-func TestManualLeadDefaultsPostedAt(t *testing.T) {
+func TestManualPostingDefaultsPostedAt(t *testing.T) {
 	st, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -208,18 +208,18 @@ func TestManualLeadDefaultsPostedAt(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	before := time.Now().Add(-time.Minute)
-	leadID, err := st.CreateManualLead(ctx, domain.ManualLeadInput{Title: "Role"})
+	postingID, err := st.CreateManualPosting(ctx, domain.ManualPostingInput{Title: "Role"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, leadID)
+	posting, err := st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.PostedAt.Before(before) {
-		t.Fatalf("posted at = %s", lead.PostedAt)
+	if posting.PostedAt.Before(before) {
+		t.Fatalf("posted at = %s", posting.PostedAt)
 	}
-	if lead.Stage != domain.StageLead || lead.Priority != domain.PriorityBacklog {
-		t.Fatalf("defaults = %q/%q", lead.Stage, lead.Priority)
+	if posting.Stage != domain.StageNew || posting.Priority != domain.PriorityBacklog {
+		t.Fatalf("defaults = %q/%q", posting.Stage, posting.Priority)
 	}
 }

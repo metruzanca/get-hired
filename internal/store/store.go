@@ -87,7 +87,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 5 {
+	if version > 6 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -112,6 +112,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 5 {
 		if err := migrateV5(db); err != nil {
+			return err
+		}
+	}
+	if version < 6 {
+		if err := migrateV6(db); err != nil {
 			return err
 		}
 	}
@@ -366,6 +371,43 @@ func migrateV5(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 5"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// migrateV6 renames leads to postings. The old browser attempt table keeps its
+// name until applications exist; only its foreign key moves to the new table.
+func migrateV6(db *sql.DB) error {
+	statements := []string{
+		`ALTER TABLE leads RENAME TO postings`,
+		`ALTER TABLE applications RENAME COLUMN lead_id TO posting_id`,
+		`UPDATE postings SET stage = 'new' WHERE stage = 'lead'`,
+		`UPDATE sources SET url = 'manual://postings' WHERE plugin = 'manual' AND url = 'manual://leads'`,
+		`DROP INDEX IF EXISTS idx_leads_stage`,
+		`DROP INDEX IF EXISTS idx_leads_rating`,
+		`DROP INDEX IF EXISTS idx_leads_source`,
+		`DROP INDEX IF EXISTS idx_leads_company`,
+		`DROP INDEX IF EXISTS idx_leads_ats_status`,
+		`DROP INDEX IF EXISTS idx_leads_recruiter`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_stage ON postings(priority, stage)`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_rating ON postings(rating_status)`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_source ON postings(source_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_company ON postings(company_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_ats_status ON postings(ats_status)`,
+		`CREATE INDEX IF NOT EXISTS idx_postings_recruiter ON postings(recruiter_id)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v6: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 6"); err != nil {
 		return err
 	}
 	return tx.Commit()

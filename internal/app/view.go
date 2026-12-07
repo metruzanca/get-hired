@@ -16,7 +16,7 @@ import (
 // Snapshot is everything the app needs to render one page.
 type Snapshot struct {
 	Board          []Column
-	Backlog        []LeadCard
+	Backlog        []PostingCard
 	Stats          StatsView
 	Sources        []SourceRow
 	Plugins        []PluginRow
@@ -30,13 +30,13 @@ type Snapshot struct {
 }
 
 type Column struct {
-	ID    string
-	Label string
-	Count int
-	Leads []LeadCard
+	ID       string
+	Label    string
+	Count    int
+	Postings []PostingCard
 }
 
-type LeadCard struct {
+type PostingCard struct {
 	Key             string
 	ID              int64
 	Title           string
@@ -121,7 +121,7 @@ type SourceRow struct {
 	LastTitle       string
 	LastError       string
 	HasError        bool
-	LeadCount       int
+	PostingCount    int
 	PluginLoaded    bool
 	Manual          bool
 	SyncLabel       string
@@ -184,7 +184,7 @@ type DetailLink struct {
 	Label string
 }
 
-type LeadDetail struct {
+type PostingDetail struct {
 	ID              int64
 	Title           string
 	DisplayTitle    string
@@ -258,13 +258,13 @@ type CompanyRow struct {
 	HasNotes       bool
 	Applied        bool
 	AppliedLabel   string
-	LeadCount      int
+	PostingCount   int
 	SourceCount    int
 	OpenCount      int
 	HasOpen        bool
 	FirstSeenLabel string
 	LastSeenLabel  string
-	LeadLabel      string
+	PostingLabel   string
 	SeenLabel      string
 	OpenLabel      string
 	SearchText     string
@@ -281,9 +281,9 @@ type CompanyStatsView struct {
 	SummaryLabel string
 }
 
-// CompanyLeadRow is one lead in a company's history.
-type CompanyLeadRow struct {
-	LeadID       int64
+// CompanyPostingRow is one posting in a company's history.
+type CompanyPostingRow struct {
+	PostingID    int64
 	Title        string
 	DisplayTitle string
 	Company      string
@@ -313,15 +313,15 @@ type CompanyDetail struct {
 	CreatedLabel   string
 	FirstSeenLabel string
 	LastSeenLabel  string
-	LeadCount      int
+	PostingCount   int
 	SourceCount    int
 	OpenCount      int
 	HasOpen        bool
-	LeadLabel      string
+	PostingLabel   string
 	SeenLabel      string
 	OpenLabel      string
 	Aliases        []string
-	Leads          []CompanyLeadRow
+	Postings       []CompanyPostingRow
 }
 
 // CompanyCreated reports whether a manual company was new.
@@ -342,12 +342,12 @@ type RecruiterRow struct {
 	HasURL         bool
 	NotesPreview   string
 	HasNotes       bool
-	LeadCount      int
+	PostingCount   int
 	OpenCount      int
 	HasOpen        bool
 	FirstSeenLabel string
 	LastSeenLabel  string
-	LeadLabel      string
+	PostingLabel   string
 	SeenLabel      string
 	OpenLabel      string
 	SearchText     string
@@ -355,17 +355,17 @@ type RecruiterRow struct {
 
 // RecruiterStatsView summarizes the recruiter list.
 type RecruiterStatsView struct {
-	Total        int
-	WithLeads    int
-	WithoutLeads int
-	Open         int
-	SummaryLabel string
+	Total           int
+	WithPostings    int
+	WithoutPostings int
+	Open            int
+	SummaryLabel    string
 }
 
-// RecruiterLeadRow is one lead supplied by a recruiter.
-type RecruiterLeadRow struct {
+// RecruiterPostingRow is one posting supplied by a recruiter.
+type RecruiterPostingRow struct {
 	Key          string
-	LeadID       int64
+	PostingID    int64
 	Title        string
 	DisplayTitle string
 	Company      string
@@ -395,13 +395,13 @@ type RecruiterDetail struct {
 	CreatedLabel   string
 	FirstSeenLabel string
 	LastSeenLabel  string
-	LeadCount      int
+	PostingCount   int
 	OpenCount      int
 	HasOpen        bool
-	LeadLabel      string
+	PostingLabel   string
 	SeenLabel      string
 	OpenLabel      string
-	Leads          []RecruiterLeadRow
+	Postings       []RecruiterPostingRow
 }
 
 // RecruiterCreated reports whether a recruiter was new.
@@ -456,8 +456,8 @@ type KeyTest struct {
 }
 
 func buildSnapshot(
-	board []domain.Lead,
-	backlog []domain.Lead,
+	board []domain.Posting,
+	backlog []domain.Posting,
 	stats domain.Stats,
 	sources []domain.Source,
 	plugins []PluginRow,
@@ -485,96 +485,96 @@ func buildSnapshot(
 	return s
 }
 
-func buildColumns(leads []domain.Lead) []Column {
+func buildColumns(postings []domain.Posting) []Column {
 	cols := make([]Column, 0, len(domain.Stages))
-	byStage := map[string][]LeadCard{}
-	for _, lead := range leads {
-		byStage[lead.Stage] = append(byStage[lead.Stage], buildCard(lead))
+	byStage := map[string][]PostingCard{}
+	for _, posting := range postings {
+		byStage[posting.Stage] = append(byStage[posting.Stage], buildCard(posting))
 	}
 	for _, stage := range domain.Stages {
 		cards := byStage[stage.ID]
 		if cards == nil {
-			cards = []LeadCard{}
+			cards = []PostingCard{}
 		}
 		cols = append(cols, Column{
-			ID:    stage.ID,
-			Label: stage.Label,
-			Count: len(cards),
-			Leads: cards,
+			ID:       stage.ID,
+			Label:    stage.Label,
+			Count:    len(cards),
+			Postings: cards,
 		})
 	}
 	return cols
 }
 
-func buildCards(leads []domain.Lead) []LeadCard {
-	out := make([]LeadCard, 0, len(leads))
-	for _, lead := range leads {
-		out = append(out, buildCard(lead))
+func buildCards(postings []domain.Posting) []PostingCard {
+	out := make([]PostingCard, 0, len(postings))
+	for _, posting := range postings {
+		out = append(out, buildCard(posting))
 	}
 	return out
 }
 
-func buildCard(lead domain.Lead) LeadCard {
-	prev, canPrev := domain.PrevStage(lead.Stage)
-	next, canNext := domain.NextStage(lead.Stage)
-	company := firstNonEmpty(lead.ATSCompany, lead.Company)
-	role := firstNonEmpty(lead.ATSTitle, lead.Role)
-	location := firstNonEmpty(lead.ATSLocation, lead.Location)
-	workplace := firstNonEmpty(lead.ATSWorkplace, lead.Workplace)
-	salary := firstNonEmpty(lead.ATSSalary, lead.Salary)
-	card := LeadCard{
-		Key:             fmt.Sprintf("%d-%d-%d-%s-%s", lead.ID, lead.UpdatedAt.UnixNano(), scoreValue(lead.Score), lead.Stage, lead.Priority),
-		ID:              lead.ID,
-		Title:           lead.Title,
+func buildCard(posting domain.Posting) PostingCard {
+	prev, canPrev := domain.PrevStage(posting.Stage)
+	next, canNext := domain.NextStage(posting.Stage)
+	company := firstNonEmpty(posting.ATSCompany, posting.Company)
+	role := firstNonEmpty(posting.ATSTitle, posting.Role)
+	location := firstNonEmpty(posting.ATSLocation, posting.Location)
+	workplace := firstNonEmpty(posting.ATSWorkplace, posting.Workplace)
+	salary := firstNonEmpty(posting.ATSSalary, posting.Salary)
+	card := PostingCard{
+		Key:             fmt.Sprintf("%d-%d-%d-%s-%s", posting.ID, posting.UpdatedAt.UnixNano(), scoreValue(posting.Score), posting.Stage, posting.Priority),
+		ID:              posting.ID,
+		Title:           posting.Title,
 		Company:         company,
 		Role:            role,
 		Location:        location,
 		Workplace:       workplace,
 		WorkplaceLabel:  workplaceLabel(workplace),
 		Salary:          salary,
-		Source:          shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
-		Author:          lead.Author,
-		PostedLabel:     ageLabel(lead.PostedAt),
-		RatingStatus:    lead.RatingStatus,
-		RatingLabel:     ratingLabel(lead),
-		Stage:           lead.Stage,
-		StageLabel:      domain.StageLabel(lead.Stage),
-		Priority:        lead.Priority,
-		Tech:            lead.TechStack,
-		HasTech:         len(lead.TechStack) > 0,
-		IsJobPosting:    lead.IsJobPosting != nil && *lead.IsJobPosting,
-		NotAJob:         lead.IsJobPosting != nil && !*lead.IsJobPosting,
-		HasError:        lead.RatingError != "",
-		ErrorText:       lead.RatingError,
-		MetaLabel:       strings.Join(nonEmpty(ratingLabel(lead), ageLabel(lead.PostedAt), firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), lead.Author), " · "),
-		URL:             lead.URL,
+		Source:          shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
+		Author:          posting.Author,
+		PostedLabel:     ageLabel(posting.PostedAt),
+		RatingStatus:    posting.RatingStatus,
+		RatingLabel:     ratingLabel(posting),
+		Stage:           posting.Stage,
+		StageLabel:      domain.StageLabel(posting.Stage),
+		Priority:        posting.Priority,
+		Tech:            posting.TechStack,
+		HasTech:         len(posting.TechStack) > 0,
+		IsJobPosting:    posting.IsJobPosting != nil && *posting.IsJobPosting,
+		NotAJob:         posting.IsJobPosting != nil && !*posting.IsJobPosting,
+		HasError:        posting.RatingError != "",
+		ErrorText:       posting.RatingError,
+		MetaLabel:       strings.Join(nonEmpty(ratingLabel(posting), ageLabel(posting.PostedAt), firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), posting.Author), " · "),
+		URL:             posting.URL,
 		PrevStage:       prev,
 		NextStage:       next,
 		CanPrev:         canPrev,
 		CanNext:         canNext,
-		ATSHas:          lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
-		ATSProvider:     lead.ATSProvider,
-		ATSLabel:        atsLabel(lead.ATSProvider),
-		ATSStatus:       lead.ATSStatus,
-		ATSStatusLabel:  atsStatusLabel(lead.ATSStatus),
-		ATSStatusClass:  atsStatusClass(lead.ATSStatus),
-		ATSApplyURL:     lead.ATSApplyURL,
-		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
-		HasRecruiter:    strings.TrimSpace(lead.RecruiterName) != "",
-		RecruiterName:   lead.RecruiterName,
-		RecruiterAgency: lead.RecruiterAgency,
-		RecruiterLabel:  recruiterLabel(lead.RecruiterName, lead.RecruiterAgency),
+		ATSHas:          posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
+		ATSProvider:     posting.ATSProvider,
+		ATSLabel:        atsLabel(posting.ATSProvider),
+		ATSStatus:       posting.ATSStatus,
+		ATSStatusLabel:  atsStatusLabel(posting.ATSStatus),
+		ATSStatusClass:  atsStatusClass(posting.ATSStatus),
+		ATSApplyURL:     posting.ATSApplyURL,
+		ATSClosed:       posting.ATSStatus == domain.ATSClosed,
+		HasRecruiter:    strings.TrimSpace(posting.RecruiterName) != "",
+		RecruiterName:   posting.RecruiterName,
+		RecruiterAgency: posting.RecruiterAgency,
+		RecruiterLabel:  recruiterLabel(posting.RecruiterName, posting.RecruiterAgency),
 	}
-	if lead.Score != nil {
-		card.Score = *lead.Score
+	if posting.Score != nil {
+		card.Score = *posting.Score
 		card.HasScore = true
-		card.ScoreClass = scoreClass(*lead.Score)
+		card.ScoreClass = scoreClass(*posting.Score)
 	}
 	card.SearchText = strings.ToLower(strings.Join(nonEmpty(
-		company, role, lead.Title, location, workplace,
-		salary, lead.Author, strings.Join(lead.TechStack, " "),
-		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider,
-		lead.RecruiterName, lead.RecruiterAgency,
+		company, role, posting.Title, location, workplace,
+		salary, posting.Author, strings.Join(posting.TechStack, " "),
+		posting.SourceLabel, posting.SourcePlugin, posting.ATSProvider,
+		posting.RecruiterName, posting.RecruiterAgency,
 	), " "))
 	return card
 }
@@ -611,7 +611,7 @@ func buildStats(stats domain.Stats) StatsView {
 	}
 	v.ActiveLabel = fmt.Sprintf("%d active", stats.Active)
 	v.SummaryLabel = fmt.Sprintf("%d total · %d on the board · %d in the backlog", stats.Total, stats.Active, stats.Backlog)
-	v.BacklogLabel = leadsLabel(stats.Backlog)
+	v.BacklogLabel = postingsLabel(stats.Backlog)
 	if stats.FailedRatings == 1 {
 		v.FailedLabel = "1 rating failed."
 	} else {
@@ -639,13 +639,13 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 	for _, src := range sources {
 		manual := src.Plugin == domain.ManualPlugin
 		pluginLoaded := loaded[src.Plugin]
-		syncLabel := fmt.Sprintf("%s · last sync %s", leadsLabel(src.LeadCount), syncedLabel(src.LastSyncedAt))
+		syncLabel := fmt.Sprintf("%s · last sync %s", postingsLabel(src.PostingCount), syncedLabel(src.LastSyncedAt))
 		if manual {
 			pluginLoaded = true
-			syncLabel = fmt.Sprintf("%s · manual entry", leadsLabel(src.LeadCount))
+			syncLabel = fmt.Sprintf("%s · manual entry", postingsLabel(src.PostingCount))
 		}
 		out = append(out, SourceRow{
-			Key:             fmt.Sprintf("%d-%d-%s-%t-%d", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled, src.LeadCount),
+			Key:             fmt.Sprintf("%d-%d-%s-%t-%d", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled, src.PostingCount),
 			ID:              src.ID,
 			Plugin:          src.Plugin,
 			URL:             src.URL,
@@ -655,7 +655,7 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 			LastTitle:       src.LastTitle,
 			LastError:       src.LastError,
 			HasError:        src.LastError != "",
-			LeadCount:       src.LeadCount,
+			PostingCount:    src.PostingCount,
 			PluginLoaded:    pluginLoaded,
 			Manual:          manual,
 			SyncLabel:       syncLabel,
@@ -701,65 +701,65 @@ func buildSettings(cfg store.Settings, keyFromEnv bool) SettingsView {
 	return v
 }
 
-func buildDetail(lead domain.Lead) LeadDetail {
-	prev := buildCard(lead)
-	company := firstNonEmpty(lead.ATSCompany, lead.Company)
-	role := firstNonEmpty(lead.ATSTitle, lead.Role)
-	location := firstNonEmpty(lead.ATSLocation, lead.Location)
-	workplace := firstNonEmpty(lead.ATSWorkplace, lead.Workplace)
-	salary := firstNonEmpty(lead.ATSSalary, lead.Salary)
-	d := LeadDetail{
-		ID:              lead.ID,
-		Title:           lead.Title,
-		DisplayTitle:    firstNonEmpty(role, lead.Title),
+func buildDetail(posting domain.Posting) PostingDetail {
+	prev := buildCard(posting)
+	company := firstNonEmpty(posting.ATSCompany, posting.Company)
+	role := firstNonEmpty(posting.ATSTitle, posting.Role)
+	location := firstNonEmpty(posting.ATSLocation, posting.Location)
+	workplace := firstNonEmpty(posting.ATSWorkplace, posting.Workplace)
+	salary := firstNonEmpty(posting.ATSSalary, posting.Salary)
+	d := PostingDetail{
+		ID:              posting.ID,
+		Title:           posting.Title,
+		DisplayTitle:    firstNonEmpty(role, posting.Title),
 		Company:         company,
 		Role:            role,
 		Location:        location,
 		Workplace:       workplace,
 		WorkplaceLabel:  workplaceLabel(workplace),
 		Salary:          salary,
-		Body:            lead.Body,
-		Author:          lead.Author,
-		URL:             lead.URL,
-		Source:          lead.SourcePlugin,
-		SourceLabel:     firstNonEmpty(lead.SourceLabel, lead.SourcePlugin),
-		PostedLabel:     ageLabel(lead.PostedAt),
-		Stage:           lead.Stage,
-		StageLabel:      domain.StageLabel(lead.Stage),
-		Priority:        lead.Priority,
-		PriorityLocked:  lead.PriorityLocked,
+		Body:            posting.Body,
+		Author:          posting.Author,
+		URL:             posting.URL,
+		Source:          posting.SourcePlugin,
+		SourceLabel:     firstNonEmpty(posting.SourceLabel, posting.SourcePlugin),
+		PostedLabel:     ageLabel(posting.PostedAt),
+		Stage:           posting.Stage,
+		StageLabel:      domain.StageLabel(posting.Stage),
+		Priority:        posting.Priority,
+		PriorityLocked:  posting.PriorityLocked,
 		Score:           prev.Score,
 		HasScore:        prev.HasScore,
 		ScoreClass:      prev.ScoreClass,
-		Verdict:         verdictLabel(lead),
-		RatingStatus:    lead.RatingStatus,
+		Verdict:         verdictLabel(posting),
+		RatingStatus:    posting.RatingStatus,
 		RatingLabel:     prev.RatingLabel,
-		RatingError:     lead.RatingError,
-		RatingRaw:       truncate(lead.RatingRaw, 4000),
-		RatingModel:     lead.RatingModel,
-		RatedAtLabel:    syncedLabel(lead.RatedAt),
-		Tokens:          lead.PromptTokens + lead.CompletionTokens,
-		MetaLabel:       strings.Join(nonEmpty(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), ageLabel(lead.PostedAt), prev.RatingLabel), " · "),
-		IsJobPosting:    lead.IsJobPosting != nil && *lead.IsJobPosting,
-		ATSHas:          lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
-		ATSProvider:     lead.ATSProvider,
-		ATSLabel:        atsLabel(lead.ATSProvider),
-		ATSStatus:       lead.ATSStatus,
-		ATSStatusLabel:  atsStatusLabel(lead.ATSStatus),
-		ATSStatusClass:  atsStatusClass(lead.ATSStatus),
-		ATSApplyURL:     lead.ATSApplyURL,
-		ATSDescription:  lead.ATSDescription,
-		ATSError:        lead.ATSError,
-		ATSCheckedLabel: syncedLabel(lead.ATSCheckedAt),
-		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
-		RecruiterID:     lead.RecruiterID,
-		RecruiterName:   lead.RecruiterName,
-		RecruiterAgency: lead.RecruiterAgency,
-		RecruiterLabel:  recruiterLabel(lead.RecruiterName, lead.RecruiterAgency),
-		HasRecruiter:    strings.TrimSpace(lead.RecruiterName) != "",
+		RatingError:     posting.RatingError,
+		RatingRaw:       truncate(posting.RatingRaw, 4000),
+		RatingModel:     posting.RatingModel,
+		RatedAtLabel:    syncedLabel(posting.RatedAt),
+		Tokens:          posting.PromptTokens + posting.CompletionTokens,
+		MetaLabel:       strings.Join(nonEmpty(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), ageLabel(posting.PostedAt), prev.RatingLabel), " · "),
+		IsJobPosting:    posting.IsJobPosting != nil && *posting.IsJobPosting,
+		ATSHas:          posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
+		ATSProvider:     posting.ATSProvider,
+		ATSLabel:        atsLabel(posting.ATSProvider),
+		ATSStatus:       posting.ATSStatus,
+		ATSStatusLabel:  atsStatusLabel(posting.ATSStatus),
+		ATSStatusClass:  atsStatusClass(posting.ATSStatus),
+		ATSApplyURL:     posting.ATSApplyURL,
+		ATSDescription:  posting.ATSDescription,
+		ATSError:        posting.ATSError,
+		ATSCheckedLabel: syncedLabel(posting.ATSCheckedAt),
+		ATSClosed:       posting.ATSStatus == domain.ATSClosed,
+		RecruiterID:     posting.RecruiterID,
+		RecruiterName:   posting.RecruiterName,
+		RecruiterAgency: posting.RecruiterAgency,
+		RecruiterLabel:  recruiterLabel(posting.RecruiterName, posting.RecruiterAgency),
+		HasRecruiter:    strings.TrimSpace(posting.RecruiterName) != "",
 	}
-	if lead.CostUSD > 0 {
-		d.CostLabel = fmt.Sprintf("$%.4f", lead.CostUSD)
+	if posting.CostUSD > 0 {
+		d.CostLabel = fmt.Sprintf("$%.4f", posting.CostUSD)
 	}
 	if d.Tokens > 0 {
 		d.UsageLabel = humanTokens(d.Tokens)
@@ -775,7 +775,7 @@ func buildDetail(lead domain.Lead) LeadDetail {
 	}
 
 	var rating domain.Rating
-	if lead.RatingJSON != "" && json.Unmarshal([]byte(lead.RatingJSON), &rating) == nil {
+	if posting.RatingJSON != "" && json.Unmarshal([]byte(posting.RatingJSON), &rating) == nil {
 		d.Summary = rating.Summary
 		d.Strengths = rating.Strengths
 		d.Gaps = rating.Gaps
@@ -784,25 +784,25 @@ func buildDetail(lead domain.Lead) LeadDetail {
 		d.Seniority = rating.Extracted.Seniority
 		d.Visa = rating.Extracted.Visa
 	} else {
-		d.Tech = lead.TechStack
+		d.Tech = posting.TechStack
 	}
 	switch strings.ToLower(strings.TrimSpace(d.Visa)) {
 	case "", "not mentioned", "unknown", "none", "n/a", "not specified":
 	default:
 		d.VisaLabel = "Visa: " + d.Visa
 	}
-	for _, raw := range lead.Links {
+	for _, raw := range posting.Links {
 		d.Links = append(d.Links, DetailLink{URL: raw, Label: linkLabel(raw)})
 	}
 	return d
 }
 
-func verdictLabel(lead domain.Lead) string {
-	if lead.RatingJSON == "" {
+func verdictLabel(posting domain.Posting) string {
+	if posting.RatingJSON == "" {
 		return ""
 	}
 	var rating domain.Rating
-	if json.Unmarshal([]byte(lead.RatingJSON), &rating) != nil {
+	if json.Unmarshal([]byte(posting.RatingJSON), &rating) != nil {
 		return ""
 	}
 	switch rating.Verdict {
@@ -821,8 +821,8 @@ func verdictLabel(lead domain.Lead) string {
 	}
 }
 
-func ratingLabel(lead domain.Lead) string {
-	switch lead.RatingStatus {
+func ratingLabel(posting domain.Posting) string {
+	switch posting.RatingStatus {
 	case domain.RatingPending:
 		return "Queued"
 	case domain.RatingRunning:
@@ -830,7 +830,7 @@ func ratingLabel(lead domain.Lead) string {
 	case domain.RatingError:
 		return "Failed"
 	case domain.RatingDone:
-		if lead.IsJobPosting != nil && !*lead.IsJobPosting {
+		if posting.IsJobPosting != nil && !*posting.IsJobPosting {
 			return "Not a job"
 		}
 		return "Rated"
@@ -975,11 +975,11 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func leadsLabel(n int) string {
+func postingsLabel(n int) string {
 	if n == 1 {
-		return "1 lead"
+		return "1 posting"
 	}
-	return fmt.Sprintf("%d leads", n)
+	return fmt.Sprintf("%d postings", n)
 }
 
 func rolesLabel(n int) string {
@@ -1036,14 +1036,14 @@ func buildCompanies(companies []domain.Company) ([]CompanyRow, CompanyStatsView)
 			stats.Open++
 		}
 	}
-	stats.SummaryLabel = fmt.Sprintf("%d companies · %d applied · %d with open leads",
+	stats.SummaryLabel = fmt.Sprintf("%d companies · %d applied · %d with open postings",
 		stats.Total, stats.Applied, stats.Open)
 	return rows, stats
 }
 
 func buildCompanyRow(company domain.Company) CompanyRow {
 	row := CompanyRow{
-		Key:            fmt.Sprintf("%d-%d-%s-%d", company.ID, company.UpdatedAt.UnixNano(), company.AppliedOn, company.LeadCount),
+		Key:            fmt.Sprintf("%d-%d-%s-%d", company.ID, company.UpdatedAt.UnixNano(), company.AppliedOn, company.PostingCount),
 		ID:             company.ID,
 		Name:           company.Name,
 		Website:        company.Website,
@@ -1052,15 +1052,15 @@ func buildCompanyRow(company domain.Company) CompanyRow {
 		HasNotes:       strings.TrimSpace(company.Notes) != "",
 		Applied:        company.AppliedOn != "",
 		AppliedLabel:   appliedDateLabel(company.AppliedOn),
-		LeadCount:      company.LeadCount,
+		PostingCount:   company.PostingCount,
 		SourceCount:    company.SourceCount,
 		OpenCount:      company.OpenCount,
 		HasOpen:        company.OpenCount > 0,
 		FirstSeenLabel: companySeenLabel(company.FirstSeen),
 		LastSeenLabel:  companySeenLabel(company.LastSeen),
-		LeadLabel:      leadsLabel(company.LeadCount) + " · " + sourcesLabel(company.SourceCount),
+		PostingLabel:   postingsLabel(company.PostingCount) + " · " + sourcesLabel(company.SourceCount),
 		SeenLabel:      companySeenText(company.FirstSeen, company.LastSeen),
-		OpenLabel:      openLeadsLabel(company.OpenCount),
+		OpenLabel:      openPostingsLabel(company.OpenCount),
 		Aliases:        company.Aliases,
 		HasAliases:     len(company.Aliases) > 0,
 	}
@@ -1087,36 +1087,36 @@ func buildCompanyDetail(detail domain.CompanyDetail) CompanyDetail {
 		CreatedLabel:   companySeenLabel(detail.CreatedAt),
 		FirstSeenLabel: row.FirstSeenLabel,
 		LastSeenLabel:  row.LastSeenLabel,
-		LeadCount:      row.LeadCount,
+		PostingCount:   row.PostingCount,
 		SourceCount:    row.SourceCount,
 		OpenCount:      row.OpenCount,
 		HasOpen:        row.HasOpen,
-		LeadLabel:      row.LeadLabel,
+		PostingLabel:   row.PostingLabel,
 		SeenLabel:      row.SeenLabel,
 		OpenLabel:      row.OpenLabel,
 		Aliases:        row.Aliases,
 	}
-	for _, lead := range detail.Leads {
-		card := CompanyLeadRow{
-			LeadID:       lead.LeadID,
-			Title:        lead.Title,
-			DisplayTitle: firstNonEmpty(lead.Role, lead.Title),
-			Company:      lead.Company,
-			Role:         lead.Role,
-			Stage:        lead.Stage,
-			StageLabel:   domain.StageLabel(lead.Stage),
-			Source:       shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
-			PostedLabel:  ageLabel(lead.PostedAt),
-			RatingStatus: lead.RatingStatus,
+	for _, posting := range detail.Postings {
+		card := CompanyPostingRow{
+			PostingID:    posting.PostingID,
+			Title:        posting.Title,
+			DisplayTitle: firstNonEmpty(posting.Role, posting.Title),
+			Company:      posting.Company,
+			Role:         posting.Role,
+			Stage:        posting.Stage,
+			StageLabel:   domain.StageLabel(posting.Stage),
+			Source:       shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
+			PostedLabel:  ageLabel(posting.PostedAt),
+			RatingStatus: posting.RatingStatus,
 		}
-		if lead.Score != nil {
-			card.Score = *lead.Score
+		if posting.Score != nil {
+			card.Score = *posting.Score
 			card.HasScore = true
-			card.ScoreClass = scoreClass(*lead.Score)
+			card.ScoreClass = scoreClass(*posting.Score)
 		}
-		card.RatingLabel = companyLeadRatingLabel(lead)
+		card.RatingLabel = companyPostingRatingLabel(posting)
 		card.MetaLabel = strings.Join(nonEmpty(card.Source, card.PostedLabel, card.RatingLabel), " · ")
-		out.Leads = append(out.Leads, card)
+		out.Postings = append(out.Postings, card)
 	}
 	return out
 }
@@ -1128,23 +1128,23 @@ func buildRecruiters(recruiters []domain.Recruiter) ([]RecruiterRow, RecruiterSt
 		row := buildRecruiterRow(recruiter)
 		rows = append(rows, row)
 		stats.Total++
-		if row.LeadCount > 0 {
-			stats.WithLeads++
+		if row.PostingCount > 0 {
+			stats.WithPostings++
 		} else {
-			stats.WithoutLeads++
+			stats.WithoutPostings++
 		}
 		if row.HasOpen {
 			stats.Open++
 		}
 	}
-	stats.SummaryLabel = fmt.Sprintf("%d recruiters · %d with leads · %d with open leads",
-		stats.Total, stats.WithLeads, stats.Open)
+	stats.SummaryLabel = fmt.Sprintf("%d recruiters · %d with postings · %d with open postings",
+		stats.Total, stats.WithPostings, stats.Open)
 	return rows, stats
 }
 
 func buildRecruiterRow(recruiter domain.Recruiter) RecruiterRow {
 	row := RecruiterRow{
-		Key:            fmt.Sprintf("%d-%d-%d-%d", recruiter.ID, recruiter.UpdatedAt.UnixNano(), recruiter.LeadCount, recruiter.OpenCount),
+		Key:            fmt.Sprintf("%d-%d-%d-%d", recruiter.ID, recruiter.UpdatedAt.UnixNano(), recruiter.PostingCount, recruiter.OpenCount),
 		ID:             recruiter.ID,
 		Name:           recruiter.Name,
 		Agency:         recruiter.Agency,
@@ -1154,14 +1154,14 @@ func buildRecruiterRow(recruiter domain.Recruiter) RecruiterRow {
 		HasURL:         recruiter.URL != "",
 		NotesPreview:   notesPreview(recruiter.Notes),
 		HasNotes:       strings.TrimSpace(recruiter.Notes) != "",
-		LeadCount:      recruiter.LeadCount,
+		PostingCount:   recruiter.PostingCount,
 		OpenCount:      recruiter.OpenCount,
 		HasOpen:        recruiter.OpenCount > 0,
 		FirstSeenLabel: companySeenLabel(recruiter.FirstSeen),
 		LastSeenLabel:  companySeenLabel(recruiter.LastSeen),
-		LeadLabel:      recruiterLeadLabel(recruiter.LeadCount, recruiter.OpenCount),
+		PostingLabel:   recruiterPostingLabel(recruiter.PostingCount, recruiter.OpenCount),
 		SeenLabel:      companySeenText(recruiter.FirstSeen, recruiter.LastSeen),
-		OpenLabel:      openLeadsLabel(recruiter.OpenCount),
+		OpenLabel:      openPostingsLabel(recruiter.OpenCount),
 	}
 	row.SearchText = strings.ToLower(strings.Join(nonEmpty(
 		recruiter.Name, recruiter.Agency, recruiter.Email, recruiter.Phone,
@@ -1184,49 +1184,49 @@ func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 		CreatedLabel:   companySeenLabel(detail.CreatedAt),
 		FirstSeenLabel: row.FirstSeenLabel,
 		LastSeenLabel:  row.LastSeenLabel,
-		LeadCount:      row.LeadCount,
+		PostingCount:   row.PostingCount,
 		OpenCount:      row.OpenCount,
 		HasOpen:        row.HasOpen,
-		LeadLabel:      row.LeadLabel,
+		PostingLabel:   row.PostingLabel,
 		SeenLabel:      row.SeenLabel,
 		OpenLabel:      row.OpenLabel,
 	}
-	for _, lead := range detail.Leads {
-		card := RecruiterLeadRow{
-			Key:          fmt.Sprintf("%d-%s-%d", lead.LeadID, lead.Stage, scoreValue(lead.Score)),
-			LeadID:       lead.LeadID,
-			Title:        lead.Title,
-			DisplayTitle: firstNonEmpty(lead.Role, lead.Title),
-			Company:      lead.Company,
-			Role:         lead.Role,
-			Stage:        lead.Stage,
-			StageLabel:   domain.StageLabel(lead.Stage),
-			Source:       shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
-			PostedLabel:  ageLabel(lead.PostedAt),
-			RatingStatus: lead.RatingStatus,
+	for _, posting := range detail.Postings {
+		card := RecruiterPostingRow{
+			Key:          fmt.Sprintf("%d-%s-%d", posting.PostingID, posting.Stage, scoreValue(posting.Score)),
+			PostingID:    posting.PostingID,
+			Title:        posting.Title,
+			DisplayTitle: firstNonEmpty(posting.Role, posting.Title),
+			Company:      posting.Company,
+			Role:         posting.Role,
+			Stage:        posting.Stage,
+			StageLabel:   domain.StageLabel(posting.Stage),
+			Source:       shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
+			PostedLabel:  ageLabel(posting.PostedAt),
+			RatingStatus: posting.RatingStatus,
 		}
-		if lead.Score != nil {
-			card.Score = *lead.Score
+		if posting.Score != nil {
+			card.Score = *posting.Score
 			card.HasScore = true
-			card.ScoreClass = scoreClass(*lead.Score)
+			card.ScoreClass = scoreClass(*posting.Score)
 		}
-		card.RatingLabel = ratingStatusLabel(lead.RatingStatus)
+		card.RatingLabel = ratingStatusLabel(posting.RatingStatus)
 		card.MetaLabel = strings.Join(nonEmpty(card.Source, card.PostedLabel, card.RatingLabel), " · ")
-		out.Leads = append(out.Leads, card)
+		out.Postings = append(out.Postings, card)
 	}
 	return out
 }
 
-func recruiterLeadLabel(leads, open int) string {
-	return fmt.Sprintf("%s · %d open", leadsLabel(leads), open)
+func recruiterPostingLabel(postings, open int) string {
+	return fmt.Sprintf("%s · %d open", postingsLabel(postings), open)
 }
 
 func recruiterLabel(name, agency string) string {
 	return strings.Join(nonEmpty(name, agency), " · ")
 }
 
-func companyLeadRatingLabel(lead domain.CompanyLead) string {
-	return ratingStatusLabel(lead.RatingStatus)
+func companyPostingRatingLabel(posting domain.CompanyPosting) string {
+	return ratingStatusLabel(posting.RatingStatus)
 }
 
 func ratingStatusLabel(status string) string {
@@ -1273,7 +1273,7 @@ func companySeenLabel(t time.Time) string {
 
 func companySeenText(first, last time.Time) string {
 	if first.IsZero() && last.IsZero() {
-		return "No leads yet"
+		return "No postings yet"
 	}
 	if first.IsZero() {
 		return "Last seen " + companySeenLabel(last)
@@ -1291,9 +1291,9 @@ func sourcesLabel(n int) string {
 	return fmt.Sprintf("%d sources", n)
 }
 
-func openLeadsLabel(n int) string {
+func openPostingsLabel(n int) string {
 	if n == 1 {
-		return "1 open lead"
+		return "1 open posting"
 	}
-	return fmt.Sprintf("%d open leads", n)
+	return fmt.Sprintf("%d open postings", n)
 }

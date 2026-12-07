@@ -45,20 +45,20 @@ func (p procedures) SyncSource(ctx context.Context, id int64) (app.SyncResult, e
 	return p.app.SyncSource(ctx, id)
 }
 
-func (p procedures) MoveLead(ctx context.Context, id int64, stage string) error {
-	return p.app.MoveLead(ctx, id, stage)
+func (p procedures) MovePosting(ctx context.Context, id int64, stage string) error {
+	return p.app.MovePosting(ctx, id, stage)
 }
 
 func (p procedures) SetPriority(ctx context.Context, id int64, priority string) error {
 	return p.app.SetPriority(ctx, id, priority, true)
 }
 
-func (p procedures) GetLead(ctx context.Context, id int64) (app.LeadDetail, error) {
-	return p.app.GetLead(ctx, id)
+func (p procedures) GetPosting(ctx context.Context, id int64) (app.PostingDetail, error) {
+	return p.app.GetPosting(ctx, id)
 }
 
-func (p procedures) StartApplication(ctx context.Context, leadID int64) (app.ApplyView, error) {
-	return p.app.StartApplication(ctx, leadID)
+func (p procedures) StartApplication(ctx context.Context, postingID int64) (app.ApplyView, error) {
+	return p.app.StartApplication(ctx, postingID)
 }
 
 func (p procedures) AnswerApplication(ctx context.Context, sessionID string, fields []app.ApplyField) (app.ApplyView, error) {
@@ -77,16 +77,16 @@ func (p procedures) CancelApplication(ctx context.Context, sessionID string) err
 	return p.app.CancelApplication(ctx, sessionID)
 }
 
-func (p procedures) RecheckLeadATS(ctx context.Context, id int64) error {
-	return p.app.RecheckLeadATS(ctx, id)
+func (p procedures) RecheckPostingATS(ctx context.Context, id int64) error {
+	return p.app.RecheckPostingATS(ctx, id)
 }
 
 func (p procedures) RecheckAllATS(ctx context.Context) (int64, error) {
 	return p.app.RecheckAllATS(ctx)
 }
 
-func (p procedures) RateLead(ctx context.Context, id int64) error {
-	return p.app.RateLead(ctx, id)
+func (p procedures) RatePosting(ctx context.Context, id int64) error {
+	return p.app.RatePosting(ctx, id)
 }
 
 func (p procedures) RateAll(ctx context.Context) (int, error) {
@@ -97,11 +97,11 @@ func (p procedures) RetryFailed(ctx context.Context) (int, error) {
 	return p.app.RetryFailed(ctx)
 }
 
-func (p procedures) DeleteLead(ctx context.Context, id int64) error {
-	return p.app.DeleteLead(ctx, id)
+func (p procedures) DeletePosting(ctx context.Context, id int64) error {
+	return p.app.DeletePosting(ctx, id)
 }
 
-func (p procedures) CreateLead(
+func (p procedures) CreatePosting(
 	ctx context.Context,
 	title string,
 	company string,
@@ -115,7 +115,7 @@ func (p procedures) CreateLead(
 	stage string,
 	priority string,
 ) (int64, error) {
-	return p.app.CreateManualLead(ctx, domain.ManualLeadInput{
+	return p.app.CreateManualPosting(ctx, domain.ManualPostingInput{
 		Title:       title,
 		Company:     company,
 		Role:        role,
@@ -150,8 +150,8 @@ func (p procedures) GetRecruiter(ctx context.Context, id int64) (app.RecruiterDe
 	return p.app.GetRecruiter(ctx, id)
 }
 
-func (p procedures) SetLeadRecruiter(ctx context.Context, leadID int64, recruiterID int64) error {
-	return p.app.SetLeadRecruiter(ctx, leadID, recruiterID)
+func (p procedures) SetPostingRecruiter(ctx context.Context, postingID int64, recruiterID int64) error {
+	return p.app.SetPostingRecruiter(ctx, postingID, recruiterID)
 }
 
 func (p procedures) GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error) {
@@ -226,9 +226,9 @@ const extraHead = `<script>
   document.addEventListener("dragstart", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const card = target.closest("[data-drag-lead]");
+    const card = target.closest("[data-drag-posting]");
     if (!card || !event.dataTransfer) return;
-    event.dataTransfer.setData("text/plain", card.getAttribute("data-drag-lead") || "");
+    event.dataTransfer.setData("text/plain", card.getAttribute("data-drag-posting") || "");
     event.dataTransfer.effectAllowed = "move";
   });
   setInterval(() => {

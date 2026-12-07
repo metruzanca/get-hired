@@ -46,7 +46,7 @@ func TestResolveEmbeddedGreenhouseCanonical(t *testing.T) {
 		}
 		fmt.Fprint(w, `<html><head><link rel="canonical" href="https://job-boards.greenhouse.io/acme/jobs/123"></head></html>`)
 	})
-	ref, ok := c.ResolveLead(context.Background(), domain.Lead{
+	ref, ok := c.ResolvePosting(context.Background(), domain.Posting{
 		Links: []string{"https://acme.example/careers/apply"},
 	})
 	if !ok {
@@ -160,7 +160,7 @@ func TestCheckAshbyUnlistedPage(t *testing.T) {
 			fmt.Fprint(w, `<html><body><script>
 				window.__appData = {"organization":{"name":"Acme","hostedJobsPageSlug":"acme"},
 				"posting":{"id":"hidden","title":"Staff Engineer","locationName":"Berlin",
-				"workplaceType":"Hybrid","descriptionHtml":"<p>Lead the team.</p>",
+				"workplaceType":"Hybrid","descriptionHtml":"<p>Posting the team.</p>",
 				"compensationTierSummary":"€120K"}};
 			</script></body></html>`)
 		default:

@@ -70,7 +70,7 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	upserted, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	upserted, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Engineer",
 		Company:    "Acme",
@@ -79,8 +79,8 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leadID := upserted.NewIDs[0]
-	if err := st.CompleteATSCheck(ctx, leadID, domain.ATSPosting{
+	postingID := upserted.NewIDs[0]
+	if err := st.CompleteATSCheck(ctx, postingID, domain.ATSPosting{
 		Provider: domain.ATSGreenhouse,
 		JobID:    "1",
 		URL:      formServer.URL,
@@ -162,11 +162,11 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err := ui.WaitForSelector(`text=Application submitted`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, leadID)
+	posting, err := st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.Stage != domain.StageApplied {
-		t.Fatalf("stage = %q", lead.Stage)
+	if posting.Stage != domain.StageApplied {
+		t.Fatalf("stage = %q", posting.Stage)
 	}
 }

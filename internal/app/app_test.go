@@ -58,7 +58,7 @@ func TestSnapshotAndMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Backend Engineer",
 		Company:    "Acme",
@@ -82,8 +82,8 @@ func TestSnapshotAndMove(t *testing.T) {
 		t.Fatalf("columns = %d", len(snap.Board))
 	}
 
-	leadID := res.NewIDs[0]
-	if err := a.MoveLead(ctx, leadID, domain.StageShortlist); err != nil {
+	postingID := res.NewIDs[0]
+	if err := a.MovePosting(ctx, postingID, domain.StageShortlist); err != nil {
 		t.Fatal(err)
 	}
 	snap, err = a.Snapshot(ctx)
@@ -96,7 +96,7 @@ func TestSnapshotAndMove(t *testing.T) {
 	if snap.Board[1].Count != 1 {
 		t.Fatalf("shortlist count = %d", snap.Board[1].Count)
 	}
-	detail, err := a.GetLead(ctx, leadID)
+	detail, err := a.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,18 +336,18 @@ type appStaticChecker struct {
 	posting domain.ATSPosting
 }
 
-func (s appStaticChecker) CheckLead(context.Context, domain.Lead) (domain.ATSPosting, error) {
+func (s appStaticChecker) CheckPosting(context.Context, domain.Posting) (domain.ATSPosting, error) {
 	return s.posting, nil
 }
 
-func TestATSCheckEnrichesLead(t *testing.T) {
+func TestATSCheckEnrichesPosting(t *testing.T) {
 	a, st := testApp(t)
 	ctx := context.Background()
 	src, err := st.AddSource(ctx, "test", "https://example.com/jobs", "Example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Backend Engineer",
 		Company:    "Acme",
@@ -374,7 +374,7 @@ func TestATSCheckEnrichesLead(t *testing.T) {
 	if err := worker.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	detail, err := a.GetLead(ctx, res.NewIDs[0])
+	detail, err := a.GetPosting(ctx, res.NewIDs[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestATSCheckEnrichesLead(t *testing.T) {
 	}
 }
 
-func TestManualLeadAndRecruiter(t *testing.T) {
+func TestManualPostingAndRecruiter(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
 	recruiter, err := a.CreateRecruiter(ctx, domain.RecruiterInput{
@@ -417,7 +417,7 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if !recruiter.Created {
 		t.Fatal("recruiter was not created")
 	}
-	leadID, err := a.CreateManualLead(ctx, domain.ManualLeadInput{
+	postingID, err := a.CreateManualPosting(ctx, domain.ManualPostingInput{
 		Title:       "Staff Engineer",
 		Company:     "Acme",
 		Role:        "Staff Engineer",
@@ -432,7 +432,7 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail, err := a.GetLead(ctx, leadID)
+	detail, err := a.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,16 +446,16 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithLeads != 1 || snap.RecruiterStats.Open != 1 {
+	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithPostings != 1 || snap.RecruiterStats.Open != 1 {
 		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
 	}
-	if len(snap.Recruiters) != 1 || snap.Recruiters[0].LeadCount != 1 {
+	if len(snap.Recruiters) != 1 || snap.Recruiters[0].PostingCount != 1 {
 		t.Fatalf("recruiters = %+v", snap.Recruiters)
 	}
 	if snap.Board[2].Count != 1 {
 		t.Fatalf("applied column = %+v", snap.Board[2])
 	}
-	card := snap.Board[2].Leads[0]
+	card := snap.Board[2].Postings[0]
 	if !card.HasRecruiter || card.RecruiterName != "Alex Recruiter" {
 		t.Fatalf("card = %+v", card)
 	}
@@ -482,14 +482,14 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recruiterDetail.Leads) != 1 || recruiterDetail.Leads[0].LeadID != leadID {
+	if len(recruiterDetail.Postings) != 1 || recruiterDetail.Postings[0].PostingID != postingID {
 		t.Fatalf("recruiter detail = %+v", recruiterDetail)
 	}
 
-	if err := a.SetLeadRecruiter(ctx, leadID, 0); err != nil {
+	if err := a.SetPostingRecruiter(ctx, postingID, 0); err != nil {
 		t.Fatal(err)
 	}
-	detail, err = a.GetLead(ctx, leadID)
+	detail, err = a.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,10 +501,10 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	}
 }
 
-func TestManualLeadValidation(t *testing.T) {
+func TestManualPostingValidation(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
-	cases := []domain.ManualLeadInput{
+	cases := []domain.ManualPostingInput{
 		{Title: ""},
 		{Title: "Role", URL: "not-a-url"},
 		{Title: "Role", Workplace: "moon"},
@@ -512,7 +512,7 @@ func TestManualLeadValidation(t *testing.T) {
 		{Title: "Role", Priority: "nope"},
 	}
 	for _, in := range cases {
-		if _, err := a.CreateManualLead(ctx, in); err == nil {
+		if _, err := a.CreateManualPosting(ctx, in); err == nil {
 			t.Errorf("expected an error for %+v", in)
 		}
 	}

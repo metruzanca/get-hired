@@ -35,7 +35,7 @@ func testApplication(t *testing.T) (*app.App, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	_, err = st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Backend Engineer",
 		Company:    "Acme",
@@ -82,14 +82,14 @@ func TestPagesRender(t *testing.T) {
 	}
 
 	body := ts.Body(ts.Get("/"))
-	for _, want := range []string{"get hired", "Leads", "Backlog", "Sync now"} {
+	for _, want := range []string{"get hired", "Postings", "Backlog", "Sync now"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("board page missing %q", want)
 		}
 	}
 	body = ts.Body(ts.Get("/backlog"))
 	if !strings.Contains(body, "Acme") || !strings.Contains(body, "Backend Engineer") {
-		t.Errorf("backlog page missing the lead")
+		t.Errorf("backlog page missing the posting")
 	}
 	body = ts.Body(ts.Get("/settings"))
 	for _, want := range []string{"OpenRouter", "Master resume", "Matching preferences"} {
@@ -104,7 +104,7 @@ func TestPagesRender(t *testing.T) {
 		}
 	}
 	body = ts.Body(ts.Get("/sources"))
-	for _, want := range []string{"Manual", "hand entered", "New lead"} {
+	for _, want := range []string{"Manual", "hand entered", "New posting"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sources page missing %q", want)
 		}
@@ -136,7 +136,7 @@ func TestSnapshotAndMoveProcedure(t *testing.T) {
 		t.Fatalf("backlog = %+v", snap.Backlog)
 	}
 	id := snap.Backlog[0].ID
-	if _, err := live.Call("MoveLead", id, "shortlist"); err != nil {
+	if _, err := live.Call("MovePosting", id, "shortlist"); err != nil {
 		t.Fatal(err)
 	}
 	raw, err = live.Call("Snapshot")
@@ -149,11 +149,11 @@ func TestSnapshotAndMoveProcedure(t *testing.T) {
 	if snap.Stats.Active != 1 {
 		t.Fatalf("stats after move = %+v", snap.Stats)
 	}
-	raw, err = live.Call("GetLead", id)
+	raw, err = live.Call("GetPosting", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var detail app.LeadDetail
+	var detail app.PostingDetail
 	if err := json.Unmarshal(raw, &detail); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 }
 
-func TestRecruiterAndManualLeadProcedures(t *testing.T) {
+func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 	a, _ := testApplication(t)
 	s := gothic.NewServer()
 	RegisterProcedures(s, procedures{app: a})
@@ -212,16 +212,16 @@ func TestRecruiterAndManualLeadProcedures(t *testing.T) {
 		t.Fatalf("recruiter = %+v", recruiter)
 	}
 
-	raw, err = live.Call("CreateLead", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID, "applied", "active")
+	raw, err = live.Call("CreatePosting", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID, "applied", "active")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var leadID int64
-	if err := json.Unmarshal(raw, &leadID); err != nil {
+	var postingID int64
+	if err := json.Unmarshal(raw, &postingID); err != nil {
 		t.Fatal(err)
 	}
-	if leadID == 0 {
-		t.Fatal("lead id is zero")
+	if postingID == 0 {
+		t.Fatal("posting id is zero")
 	}
 
 	raw, err = live.Call("Snapshot")
@@ -232,14 +232,14 @@ func TestRecruiterAndManualLeadProcedures(t *testing.T) {
 	if err := json.Unmarshal(raw, &snap); err != nil {
 		t.Fatal(err)
 	}
-	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithLeads != 1 {
+	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithPostings != 1 {
 		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
 	}
 	if snap.Board[2].Count != 1 {
 		t.Fatalf("applied column = %+v", snap.Board[2])
 	}
-	if !snap.Board[2].Leads[0].HasRecruiter {
-		t.Fatalf("card = %+v", snap.Board[2].Leads[0])
+	if !snap.Board[2].Postings[0].HasRecruiter {
+		t.Fatalf("card = %+v", snap.Board[2].Postings[0])
 	}
 
 	raw, err = live.Call("GetRecruiter", recruiter.ID)
@@ -250,7 +250,7 @@ func TestRecruiterAndManualLeadProcedures(t *testing.T) {
 	if err := json.Unmarshal(raw, &detail); err != nil {
 		t.Fatal(err)
 	}
-	if len(detail.Leads) != 1 || detail.Leads[0].LeadID != leadID {
+	if len(detail.Postings) != 1 || detail.Postings[0].PostingID != postingID {
 		t.Fatalf("recruiter detail = %+v", detail)
 	}
 }

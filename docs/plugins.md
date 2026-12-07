@@ -61,8 +61,8 @@ func (Example) Fetch(ctx context.Context, req pluginapi.FetchRequest, h pluginap
 			Status: resp.Status, RetryAfter: resp.RetryAfter,
 		}
 	}
-	leads := parse(resp.Body, resp.Status)
-	return pluginapi.FetchResult{Leads: leads, SourceTitle: "Example jobs"}, nil
+	postings := parse(resp.Body, resp.Status)
+	return pluginapi.FetchResult{Postings: postings, SourceTitle: "Example jobs"}, nil
 }
 
 func main() {
@@ -74,10 +74,10 @@ func main() {
 }
 ```
 
-`parse` returns `[]pluginapi.Lead`:
+`parse` returns `[]pluginapi.Posting`:
 
 ```go
-pluginapi.Lead{
+pluginapi.Posting{
 	ExternalID: "job-123",                  // durable identity within the source
 	URL:        "https://example.com/jobs/123",
 	Title:      "Acme | Backend Engineer",
@@ -99,7 +99,7 @@ re-sync.
 ```go
 const APIVersion = "0.4"
 
-type Leads interface {
+type Postings interface {
 	Meta() Meta
 	Fetch(ctx context.Context, req FetchRequest, h Host) (FetchResult, error)
 }
@@ -125,9 +125,9 @@ type Host interface {
 `FetchRequest` carries `SourceURL` (one of the URLs the plugin declared) and
 `PageURL` (the next page returned by the previous call, empty on the first).
 
-`FetchResult` carries the leads, a human `SourceTitle` (a thread title, a board
+`FetchResult` carries the postings, a human `SourceTitle` (a thread title, a board
 name), and an optional `NextPageURL`. When `NextPageURL` is non-empty, the host
-calls `Fetch` again with `PageURL` set, up to 20 pages. Leads are deduplicated
+calls `Fetch` again with `PageURL` set, up to 20 pages. Postings are deduplicated
 by `ExternalID` across pages.
 
 ## HTTP goes through the host
@@ -202,7 +202,7 @@ item URL (`https://news.ycombinator.com/item?id=<id>`) or a user URL, but the
 bundled `Meta` declares only the profile source.
 
 For a thread it parses the HTML and keeps only top-level comments (`indent=0`).
-Each top-level comment becomes one lead. Nested replies, deleted comments, and
+Each top-level comment becomes one posting. Nested replies, deleted comments, and
 flagged comments are skipped. The first line becomes the title, the full text
 becomes the body, and external links are collected. The source title is the
 thread title.
@@ -238,7 +238,7 @@ timeouts, redirects, the response cap, and rate limiting.
 Each sync reads up to two listing pages per source, with at least one second
 between requests. `r/forhire` keeps only `[Hiring]` titles. The two
 discussion-heavy subreddits keep only titles that read like a hiring post.
-Self-post text becomes the lead body; link posts use the destination URL.
+Self-post text becomes the posting body; link posts use the destination URL.
 Tests use synthetic listing fixtures. A live run needs a session in Settings.
 
 ## Settings

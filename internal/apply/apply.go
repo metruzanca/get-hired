@@ -62,7 +62,7 @@ func envBool(key string) bool {
 // View is the apply drawer payload.
 type View struct {
 	ID            string
-	LeadID        int64
+	PostingID     int64
 	Provider      string
 	ProviderLabel string
 	State         string
@@ -78,7 +78,7 @@ type View struct {
 
 type session struct {
 	id           string
-	leadID       int64
+	postingID    int64
 	appID        int64
 	provider     string
 	browser      *browser.Session
@@ -116,34 +116,34 @@ func New(st *store.Store, resumes ResumeSource, opts Options) *Manager {
 }
 
 // Start opens the application page and pre-fills what the resume provides.
-func (m *Manager) Start(ctx context.Context, lead domain.Lead) (View, error) {
+func (m *Manager) Start(ctx context.Context, posting domain.Posting) (View, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
-	ref, ok := ats.Detect(lead.ATSApplyURL)
-	if !ok && lead.ATSURL != "" {
-		ref, ok = ats.Detect(lead.ATSURL)
+	ref, ok := ats.Detect(posting.ATSApplyURL)
+	if !ok && posting.ATSURL != "" {
+		ref, ok = ats.Detect(posting.ATSURL)
 	}
-	if !ok && lead.ATSProvider != "" && strings.TrimSpace(lead.ATSApplyURL) != "" {
+	if !ok && posting.ATSProvider != "" && strings.TrimSpace(posting.ATSApplyURL) != "" {
 		// The ATS worker may have resolved an embedded or custom-domain link
 		// that Detect cannot parse from the stored URL alone.
 		ref = ats.Ref{
-			Provider: lead.ATSProvider,
-			JobID:    lead.ATSJobID,
-			URL:      firstNonEmpty(lead.ATSURL, lead.ATSApplyURL),
-			ApplyURL: lead.ATSApplyURL,
+			Provider: posting.ATSProvider,
+			JobID:    posting.ATSJobID,
+			URL:      firstNonEmpty(posting.ATSURL, posting.ATSApplyURL),
+			ApplyURL: posting.ATSApplyURL,
 		}
 		ok = true
 	}
 	if !ok {
-		return View{}, fmt.Errorf("this lead does not have a supported application link")
+		return View{}, fmt.Errorf("this posting does not have a supported application link")
 	}
-	if lead.ATSProvider != "" && lead.ATSProvider != ref.Provider {
-		return View{}, fmt.Errorf("the linked job provider changed, re-check the lead first")
+	if posting.ATSProvider != "" && posting.ATSProvider != ref.Provider {
+		return View{}, fmt.Errorf("the linked job provider changed, re-check the posting first")
 	}
 
 	m.mu.Lock()
 	for _, existing := range m.sessions {
-		if existing.leadID == lead.ID && existing.state != StateFailed && existing.state != StateSubmitted && existing.state != StateCancelled {
+		if existing.postingID == posting.ID && existing.state != StateFailed && existing.state != StateSubmitted && existing.state != StateCancelled {
 			view := viewFor(existing)
 			m.mu.Unlock()
 			return view, nil
@@ -179,15 +179,15 @@ func (m *Manager) Start(ctx context.Context, lead domain.Lead) (View, error) {
 		return View{}, err
 	}
 
-	applyURL := applicationURL(ref, lead.ATSApplyURL)
-	appID, err := m.store.CreateApplication(ctx, lead.ID, ref.Provider, applyURL)
+	applyURL := applicationURL(ref, posting.ATSApplyURL)
+	appID, err := m.store.CreateApplication(ctx, posting.ID, ref.Provider, applyURL)
 	if err != nil {
 		b.Close()
 		return View{}, err
 	}
 	s := &session{
-		id:         fmt.Sprintf("%d-%d", time.Now().UnixNano(), lead.ID),
-		leadID:     lead.ID,
+		id:         fmt.Sprintf("%d-%d", time.Now().UnixNano(), posting.ID),
+		postingID:  posting.ID,
 		appID:      appID,
 		provider:   ref.Provider,
 		browser:    b,
@@ -372,12 +372,12 @@ func (m *Manager) finalize(ctx context.Context, s *session, confirmation string)
 	if err := m.store.CompleteApplication(ctx, s.appID, confirmation, string(answers)); err != nil {
 		return View{}, err
 	}
-	if err := m.store.MoveLead(ctx, s.leadID, domain.StageApplied); err != nil {
-		log.Printf("apply: move lead %d to applied: %v", s.leadID, err)
+	if err := m.store.MovePosting(ctx, s.postingID, domain.StageApplied); err != nil {
+		log.Printf("apply: move posting %d to applied: %v", s.postingID, err)
 	}
-	if lead, err := m.store.GetLead(ctx, s.leadID); err == nil && lead.CompanyID != 0 {
-		if company, err := m.store.GetCompany(ctx, lead.CompanyID); err == nil && company.AppliedOn == "" {
-			_ = m.store.SetCompanyApplied(ctx, lead.CompanyID, time.Now().Format("2006-01-02"))
+	if posting, err := m.store.GetPosting(ctx, s.postingID); err == nil && posting.CompanyID != 0 {
+		if company, err := m.store.GetCompany(ctx, posting.CompanyID); err == nil && company.AppliedOn == "" {
+			_ = m.store.SetCompanyApplied(ctx, posting.CompanyID, time.Now().Format("2006-01-02"))
 		}
 	}
 	if s.browser != nil {
@@ -506,7 +506,7 @@ func (m *Manager) savedAnswers(ctx context.Context) (map[string]string, error) {
 func viewFor(s *session) View {
 	view := View{
 		ID:            s.id,
-		LeadID:        s.leadID,
+		PostingID:     s.postingID,
 		Provider:      s.provider,
 		ProviderLabel: providerLabel(s.provider),
 		State:         s.state,

@@ -15,7 +15,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/store"
 )
 
-// Rater matches one lead. openrouter.Client implements it.
+// Rater matches one posting. openrouter.Client implements it.
 type Rater interface {
 	Rate(ctx context.Context, in openrouter.RateInput) (openrouter.RateResult, error)
 }
@@ -30,7 +30,7 @@ type RaterFactory func(cfg store.Settings) Rater
 // errPaused stops a drain without treating a rate limit as a failure.
 var errPaused = errors.New("rating paused")
 
-// Worker drains pending leads in the background.
+// Worker drains pending postings in the background.
 type Worker struct {
 	store       *store.Store
 	settings    SettingsFunc
@@ -165,8 +165,8 @@ func (w *Worker) setFatal() {
 	w.fatal = true
 }
 
-// processOne claims and rates a single pending lead. It returns true when it
-// handled a lead and a fatal error when the worker should stop retrying.
+// processOne claims and rates a single pending posting. It returns true when it
+// handled a posting and a fatal error when the worker should stop retrying.
 func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	cfg, err := w.settings(ctx)
 	if err != nil {
@@ -175,7 +175,7 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	if strings.TrimSpace(cfg.OpenRouterKey) == "" || strings.TrimSpace(cfg.ResumeJSON) == "" {
 		return false, nil
 	}
-	lead, ok, err := w.store.ClaimPendingLead(ctx)
+	posting, ok, err := w.store.ClaimPendingPosting(ctx)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -185,12 +185,12 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	res, err := w.raterFor(cfg).Rate(callCtx, openrouter.RateInput{
 		ResumeJSON:  cfg.ResumeJSON,
 		Preferences: cfg.Preferences,
-		Lead:        lead,
+		Posting:     posting,
 	})
 	if err != nil {
 		var rl *openrouter.RateLimitError
 		if errors.As(err, &rl) {
-			_ = w.store.SetLeadRatingPending(context.Background(), lead.ID)
+			_ = w.store.SetPostingRatingPending(context.Background(), posting.ID)
 			_ = w.store.SetRatingError(context.Background(), rl.Error())
 			w.pauseFor(rl.RetryAfter)
 			log.Printf("rating: paused: %v", err)
@@ -198,7 +198,7 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 		}
 		var apiErr *openrouter.APIError
 		if errors.As(err, &apiErr) && apiErr.Status >= 400 && apiErr.Status < 500 && apiErr.Status != 429 {
-			_ = w.store.SetLeadRatingPending(context.Background(), lead.ID)
+			_ = w.store.SetPostingRatingPending(context.Background(), posting.ID)
 			_ = w.store.SetRatingError(context.Background(), apiErr.Error())
 			w.setFatal()
 			log.Printf("rating: stopped after fatal OpenRouter error: %v", err)
@@ -213,18 +213,18 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 		if errors.As(err, &respErr) {
 			raw = respErr.Raw
 		}
-		_ = w.store.FailRating(context.Background(), lead.ID, msg, raw)
+		_ = w.store.FailRating(context.Background(), posting.ID, msg, raw)
 		_ = w.store.SetRatingError(context.Background(), "last rating failed: "+msg)
-		log.Printf("rating: lead %d failed: %v", lead.ID, err)
+		log.Printf("rating: posting %d failed: %v", posting.ID, err)
 		return true, nil
 	}
 
-	if err := w.store.CompleteRating(ctx, lead.ID, res.Rating, res.Raw, cfg.OpenRouterModel, res.Usage, cfg.AutoPromote, cfg.Threshold); err != nil {
-		_ = w.store.FailRating(context.Background(), lead.ID, "save rating: "+err.Error(), "")
+	if err := w.store.CompleteRating(ctx, posting.ID, res.Rating, res.Raw, cfg.OpenRouterModel, res.Usage, cfg.AutoPromote, cfg.Threshold); err != nil {
+		_ = w.store.FailRating(context.Background(), posting.ID, "save rating: "+err.Error(), "")
 		return true, err
 	}
 	_ = w.store.SetRatingError(context.Background(), "")
-	log.Printf("rating: lead %d scored %d (job=%t)", lead.ID, res.Rating.Score, res.Rating.IsJobPosting)
+	log.Printf("rating: posting %d scored %d (job=%t)", posting.ID, res.Rating.Score, res.Rating.IsJobPosting)
 	return true, nil
 }
 
@@ -241,7 +241,7 @@ func (w *Worker) raterFor(cfg store.Settings) Rater {
 	return w.rater
 }
 
-// Drain processes pending leads sequentially. It is used by tests and one-off
+// Drain processes pending postings sequentially. It is used by tests and one-off
 // maintenance.
 func (w *Worker) Drain(ctx context.Context) error {
 	for {

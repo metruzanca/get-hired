@@ -46,11 +46,11 @@ source:
 - `plugin`, `url`, `label`, `enabled`
 - `last_synced_at`, `last_title`, `last_error`
 
-The Manual source uses `plugin='manual'`, `url='manual://leads'`, and
+The Manual source uses `plugin='manual'`, `url='manual://postings'`, and
 `enabled=0`. It is created on startup, appears on the Sources page, and is
 skipped by sync because it is disabled.
 
-`leads` holds one post:
+`postings` holds one post:
 
 - Source identity: `source_id`, `external_id`, unique together
 - Raw post: `url`, `title`, `body`, `author`, `posted_at`, `links`
@@ -73,18 +73,18 @@ skipped by sync because it is disabled.
 - Timestamps
 
 `company_aliases` maps alternative names to a company. `normalized_alias` is
-unique. `leads.company_id` links a rated job lead to a company. A manual lead
+unique. `postings.company_id` links a rated job posting to a company. A manual posting
 with a company creates or links that company immediately.
 
-`recruiters` holds one person or agency that supplies leads:
+`recruiters` holds one person or agency that supplies postings:
 
 - Identity: `name`, `normalized_name`, `normalized_agency`, `agency`, unique
   together on the two normalized values
 - Contact: `email`, `phone`, `url`, `notes`
 - Timestamps
 
-`leads.recruiter_id` is nullable and uses `ON DELETE SET NULL`. One lead has at
-most one recruiter. Deleting a recruiter never deletes a lead.
+`postings.recruiter_id` is nullable and uses `ON DELETE SET NULL`. One posting has at
+most one recruiter. Deleting a recruiter never deletes a posting.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
 auto-promote, resume JSON, matching preferences, the last worker error, and
@@ -102,24 +102,24 @@ Application state lives in three tables:
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
 Version 2 adds companies and company aliases. Version 3 adds linked-job
 columns. Version 4 adds application files, answers, and records. Version 5 adds
-recruiters and `leads.recruiter_id`. When the schema changes, add a new numbered
+recruiters and `postings.recruiter_id`. When the schema changes, add a new numbered
 migration. Never edit an earlier version after a database exists.
 
 ## Ingest
 
 `app.SyncSource` loads the source, finds its plugin, and asks the plugin for
-leads through `pluginhost.Client.Fetch`. The host loops plugin pages up to
+postings through `pluginhost.Client.Fetch`. The host loops plugin pages up to
 `maxPages` and deduplicates by `ExternalID`.
 
-`store.UpsertLeads` runs in one transaction:
+`store.UpsertPostings` runs in one transaction:
 
 - Existing rows update `url`, `title`, `body`, `author`, `posted_at`, `links`,
   and `updated_at`.
-- New rows insert with `stage=lead`, `priority=backlog`, and
+- New rows insert with `stage=posting`, `priority=backlog`, and
   `rating_status=pending`.
 - Stage, priority, lock, and an existing rating are never reset by a sync.
 
-Each new lead is heuristic-split into company and role from the heading shape
+Each new posting is heuristic-split into company and role from the heading shape
 `Company | Role | ...`. That split is display text only. It never creates a
 company. The rating call may replace the company and role with better extracted
 values.
@@ -132,35 +132,35 @@ sync never overlap.
 
 ## Companies
 
-A company is a normalized employer that groups leads from every source. It is
+A company is a normalized employer that groups postings from every source. It is
 created from a rating, not from a source heading.
 
 When `store.CompleteRating` receives a job posting with an extracted company, it
 normalizes the name and looks it up by `companies.normalized_name` or
 `company_aliases.normalized_alias` inside the same transaction. A match links
-the lead to that company. No match creates a company. A rating that marks the
-post as not a job unlinks the lead and leaves the company record alone.
+the posting to that company. No match creates a company. A rating that marks the
+post as not a job unlinks the posting and leaves the company record alone.
 
 Normalization lowercases the name, turns `&` into `and`, removes punctuation,
 collapses whitespace, and strips trailing legal suffixes such as `Inc`, `LLC`,
 `Ltd`, `Corp`, and `GmbH`. `Acme, Inc.` and `Acme` are one company. `Acme Labs`
 remains separate.
 
-Existing rated job leads are backfilled once after the version 2 migration.
-Unrated leads are linked when their rating finishes.
+Existing rated job postings are backfilled once after the version 2 migration.
+Unrated postings are linked when their rating finishes.
 
-The company applied date is normally manual and independent of lead stages. A
+The company applied date is normally manual and independent of posting stages. A
 successful in-app application fills it when it is empty. A company remains after
-its last lead is deleted or unlinked, so notes and the applied date survive.
+its last posting is deleted or unlinked, so notes and the applied date survive.
 
 A company merge occurs when a rename resolves to an existing company name or
-alias. Leads move to the surviving company, notes append, the earliest company
+alias. Postings move to the surviving company, notes append, the earliest company
 applied date wins, the surviving website is kept when present, the old name and
 aliases become aliases, and the source company is removed.
 
 ## Linked jobs
 
-`internal/ats` scans a lead's links before its own URL. A direct Ashby,
+`internal/ats` scans a posting's links before its own URL. A direct Ashby,
 Greenhouse, or Workday URL is used as-is. A Greenhouse `gh_jid` link on a
 company domain is resolved to its board token by reading the page. Custom
 career domains are resolved by looking for the provider's embed signatures.
@@ -174,10 +174,10 @@ career domains are resolved by looking for the provider's embed signatures.
 
 A 404 becomes `closed`. Network, rate-limit, and parse failures become `error`
 with the resolved provider and job identity preserved. The `ats.Worker` claims
-one lead at a time, checks it, and stores the normalized posting in the
-`leads.ats_*` columns. Rechecks happen after `GH_ATS_RECHECK`, failed checks
-after `GH_ATS_RETRY`, and leads with no supported link are parked under
-`none`. A sync that changes a lead's links resets its ATS columns so the new
+one posting at a time, checks it, and stores the normalized posting in the
+`postings.ats_*` columns. Rechecks happen after `GH_ATS_RECHECK`, failed checks
+after `GH_ATS_RETRY`, and postings with no supported link are parked under
+`none`. A sync that changes a posting's links resets its ATS columns so the new
 link is checked.
 
 The view layer prefers verified ATS values over rating-extracted values for
@@ -200,7 +200,7 @@ serialized because a person answers one application at a time.
 4. `Submit` clicks the primary submit or continue button. Continue buttons walk
    the wizard. Submit buttons wait for a confirmation phrase. If the page needs
    manual attention, the session enters review and the user can confirm.
-5. A confirmed submission writes an `applications` row, moves the lead to
+5. A confirmed submission writes an `applications` row, moves the posting to
    Applied, and sets the company applied date when it is empty.
 
 Greenhouse uses its embed application URL so the form is not hidden behind a
@@ -209,33 +209,33 @@ clicks Apply Manually when needed, and parks on login pages so the user can sign
 in. No passwords are stored: the persistent browser profile keeps session
 cookies, and the login screen is shown again when the session expires.
 
-## Manual leads and recruiters
+## Manual postings and recruiters
 
-`store.CreateManualLead` inserts a lead against the Manual source with a
+`store.CreateManualPosting` inserts a posting against the Manual source with a
 generated external ID. It accepts a stage and priority, stores them as chosen,
-and sets `priority_locked=1`. The rating worker can still score the lead and
+and sets `priority_locked=1`. The rating worker can still score the posting and
 fill extracted fields, but the stage and priority stay under user control.
 
-A manual lead with a company creates or links that company in the same
-transaction. If the lead has a URL, the ATS worker checks it like any other
+A manual posting with a company creates or links that company in the same
+transaction. If the posting has a URL, the ATS worker checks it like any other
 linked job. The app wakes both workers after creation.
 
-`recruiters` is a separate entity from companies. Each lead can point at one
+`recruiters` is a separate entity from companies. Each posting can point at one
 recruiter. `CreateRecruiter` matches on normalized name and agency and returns
 the existing record when the pair is already present. Renaming into an existing
 pair is rejected; there is no merge or alias system. `DeleteRecruiter` relies on
-`ON DELETE SET NULL`, so the leads survive with no recruiter.
+`ON DELETE SET NULL`, so the postings survive with no recruiter.
 
-The Recruiters tab lists recruiters with lead and open counts, searches contact
+The Recruiters tab lists recruiters with posting and open counts, searches contact
 details and notes, and opens a drawer with editable contact fields and the
-recruiter's lead history. Lead cards show a recruiter chip, and the lead drawer
+recruiter's posting history. Posting cards show a recruiter chip, and the posting drawer
 can assign or clear a recruiter.
 
 ## Stages and priorities
 
 Board stages:
 
-1. `lead` (New)
+1. `posting` (New)
 2. `shortlist`
 3. `applied`
 4. `interviewing`
@@ -247,14 +247,14 @@ Priority is separate from stage:
 - `backlog`: not on the board.
 - `active`: on the board, grouped by stage.
 
-New leads start in the backlog. After a successful rating:
+New postings start in the backlog. After a successful rating:
 
 - A job posting at or above the threshold becomes active when it is still in
-  the New stage (`lead`) and the user has not locked it.
-- A non-job or below-threshold lead stays or returns to the backlog under the
+  the New stage (`posting`) and the user has not locked it.
+- A non-job or below-threshold posting stays or returns to the backlog under the
   same conditions.
 
-Moving a lead to any stage other than New (`lead`) sets `priority=active` and
+Moving a posting to any stage other than New (`posting`) sets `priority=active` and
 `priority_locked=1`. The user is pursuing it, so later ratings cannot demote it.
 Promote and demote actions from the UI also lock the priority.
 
@@ -263,20 +263,20 @@ Promote and demote actions from the UI also lock the priority.
 `rating.Worker` starts `GH_RATING_CONCURRENCY` goroutines. Each loop:
 
 1. Loads the current settings and checks for a key and resume.
-2. Claims one pending lead with an atomic update to `rating_status=running`.
-3. Calls `openrouter.Client.Rate` with the resume, preferences, and lead.
+2. Claims one pending posting with an atomic update to `rating_status=running`.
+3. Calls `openrouter.Client.Rate` with the resume, preferences, and posting.
 4. Stores the result with `store.CompleteRating`, which links the company and
    applies the promotion rule.
-5. Repeats until no pending lead remains.
+5. Repeats until no pending posting remains.
 
-Rate limits reset the lead to pending, set a shared pause window, and surface
+Rate limits reset the posting to pending, set a shared pause window, and surface
 the reason in Settings. Other 4xx errors stop the worker until settings change
-or a new sync wakes it. Per-lead failures mark only that lead as failed.
+or a new sync wakes it. Per-posting failures mark only that posting as failed.
 
 The first model call allows 4096 output tokens. If the response has no content
 or the JSON is truncated, the client retries once with 8192 tokens and reasoning
 disabled. Reasoning models can otherwise spend the entire budget before writing
-any JSON. The raw response of a failure is stored on the lead and shown in the
+any JSON. The raw response of a failure is stored on the posting and shown in the
 drawer, so a provider or prompt problem is visible without reading logs.
 
 `Wake` clears a fatal or paused state. The store resets rows left `running` by a
@@ -301,13 +301,13 @@ The UI intentionally avoids two gothic client-subset traps:
 Board columns render explicitly (`model.Board[0]` through `model.Board[5]`)
 instead of through a loop. A pure component inside a keyed loop captures its
 props in the render closure, so reused nodes can keep stale text. Content-keyed
-cards, company rows, and source rows (`LeadCard.Key`, `CompanyRow.Key`,
+cards, company rows, and source rows (`PostingCard.Key`, `CompanyRow.Key`,
 `SourceRow.Key`) force a fresh node when a record changes.
 
 ## Plugin host
 
 `pluginhost.Registry` scans `GH_PLUGINS_DIR` for executables. Each executable
-is started with go-plugin, dispensed as a `Leads` service, and checked against
+is started with go-plugin, dispensed as a `Postings` service, and checked against
 `pluginapi.APIVersion`. A broken plugin is logged and listed in the Sources
 page; it never prevents startup.
 

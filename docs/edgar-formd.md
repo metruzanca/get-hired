@@ -96,12 +96,12 @@ Source: the latest Form D feed. On each fetch:
      `REITS and Finance`,
    - `totalAmountSold` is at least `5000000`,
    - `dateOfFirstSale` is present.
-5. Emit one lead per filing.
+5. Emit one posting per filing.
 
 A sample of 40 recent `D` filings produced 7 at or above $5M and roughly 4 to
 8 operating companies per day after the filters.
 
-Lead shape:
+Posting shape:
 
 - `ExternalID`: accession number, for example
   `0002092692-26-000001`.
@@ -121,16 +121,16 @@ concurrency and respect SEC's limit of 10 requests per second.
 ## Open design decision
 
 A Form D is not a job posting. The rating prompt sets `is_job_posting` to
-false, the lead stays in the backlog, and no company is created. That removes
+false, the posting stays in the backlog, and no company is created. That removes
 the main value of the signal.
 
 Two options:
 
-1. **Signal lead kind.** Add a `kind` (`job` or `signal`) to the plugin Lead,
+1. **Signal posting kind.** Add a `kind` (`job` or `signal`) to the plugin Posting,
    store it in a schema migration, let a signal rating link the company, and
    show signals in a separate view or with a badge. This matches the goal:
    reach out before the posting exists. It is the larger change.
-2. **Backlog-only leads.** Ship the plugin with no core changes. The user
+2. **Backlog-only postings.** Ship the plugin with no core changes. The user
    promotes a signal manually and creates the company manually. Cheap, but
    the company is not linked automatically.
 

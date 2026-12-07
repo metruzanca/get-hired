@@ -1378,7 +1378,7 @@ label.check {
 	justify-content: flex-end;
 }
 
-.company-lead {
+.company-posting {
 	display: flex;
 	align-items: center;
 	gap: 0.7rem;
@@ -1394,11 +1394,11 @@ label.check {
 	cursor: pointer;
 }
 
-.company-lead:hover {
+.company-posting:hover {
 	border-color: var(--accent);
 }
 
-.company-lead-stage {
+.company-posting-stage {
 	flex: none;
 	font-size: 0.7rem;
 	font-weight: 650;
@@ -1411,14 +1411,14 @@ label.check {
 	padding: 0.18rem 0.4rem;
 }
 
-.company-lead-main {
+.company-posting-main {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 	flex: 1;
 }
 
-.company-lead-title {
+.company-posting-title {
 	font-size: 0.88rem;
 	font-weight: 600;
 	overflow: hidden;

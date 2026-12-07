@@ -27,9 +27,9 @@ func testSource(t *testing.T, st *Store) domain.Source {
 	return src
 }
 
-func testLead(t *testing.T, st *Store, src domain.Source, id string) domain.Lead {
+func testPosting(t *testing.T, st *Store, src domain.Source, id string) domain.Posting {
 	t.Helper()
-	res, err := st.UpsertLeads(context.Background(), src.ID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(context.Background(), src.ID, []domain.PostingInput{{
 		ExternalID: id,
 		URL:        "https://example.com/" + id,
 		Title:      "Acme | Backend Engineer",
@@ -46,11 +46,11 @@ func testLead(t *testing.T, st *Store, src domain.Source, id string) domain.Lead
 	if res.NewCount != 1 {
 		t.Fatalf("new count = %d", res.NewCount)
 	}
-	lead, err := st.GetLead(context.Background(), res.NewIDs[0])
+	posting, err := st.GetPosting(context.Background(), res.NewIDs[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return lead
+	return posting
 }
 
 func TestSettings(t *testing.T) {
@@ -79,16 +79,16 @@ func TestSettings(t *testing.T) {
 	}
 }
 
-func TestUpsertLeadsIsIdempotentAndPreservesWorkflow(t *testing.T) {
+func TestUpsertPostingsIsIdempotentAndPreservesWorkflow(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
+	posting := testPosting(t, st, src, "1")
 
-	if err := st.MoveLead(ctx, lead.ID, domain.StageApplied); err != nil {
+	if err := st.MovePosting(ctx, posting.ID, domain.StageApplied); err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Backend Engineer",
 		Body:       "Updated body.",
@@ -99,7 +99,7 @@ func TestUpsertLeadsIsIdempotentAndPreservesWorkflow(t *testing.T) {
 	if res.NewCount != 0 || res.UpdatedCount != 1 {
 		t.Fatalf("res = %+v", res)
 	}
-	got, err := st.GetLead(ctx, lead.ID)
+	got, err := st.GetPosting(ctx, posting.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,24 +111,24 @@ func TestUpsertLeadsIsIdempotentAndPreservesWorkflow(t *testing.T) {
 	}
 }
 
-func TestMoveLeadLocksActive(t *testing.T) {
+func TestMovePostingLocksActive(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	if err := st.MoveLead(ctx, lead.ID, domain.StageShortlist); err != nil {
+	posting := testPosting(t, st, src, "1")
+	if err := st.MovePosting(ctx, posting.ID, domain.StageShortlist); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.Priority != domain.PriorityActive || !got.PriorityLocked {
-		t.Fatalf("lead = %+v", got)
+		t.Fatalf("posting = %+v", got)
 	}
-	if err := st.SetPriority(ctx, lead.ID, domain.PriorityBacklog, true); err != nil {
+	if err := st.SetPriority(ctx, posting.ID, domain.PriorityBacklog, true); err != nil {
 		t.Fatal(err)
 	}
-	got, _ = st.GetLead(ctx, lead.ID)
+	got, _ = st.GetPosting(ctx, posting.ID)
 	if got.Priority != domain.PriorityBacklog || !got.PriorityLocked {
-		t.Fatalf("lead = %+v", got)
+		t.Fatalf("posting = %+v", got)
 	}
 }
 
@@ -136,8 +136,8 @@ func TestCompleteRatingPromotes(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	claimed, ok, err := st.ClaimPendingLead(ctx)
+	posting := testPosting(t, st, src, "1")
+	claimed, ok, err := st.ClaimPendingPosting(ctx)
 	if err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
@@ -158,7 +158,7 @@ func TestCompleteRatingPromotes(t *testing.T) {
 	}, true, 65); err != nil {
 		t.Fatal(err)
 	}
-	got, err := st.GetLead(ctx, lead.ID)
+	got, err := st.GetPosting(ctx, posting.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,24 +176,24 @@ func TestCompleteRatingPromotes(t *testing.T) {
 	}
 }
 
-func TestCompleteRatingKeepsUserLockedLead(t *testing.T) {
+func TestCompleteRatingKeepsUserLockedPosting(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	if err := st.SetPriority(ctx, lead.ID, domain.PriorityActive, true); err != nil {
+	posting := testPosting(t, st, src, "1")
+	if err := st.SetPriority(ctx, posting.ID, domain.PriorityActive, true); err != nil {
 		t.Fatal(err)
 	}
-	claimed, ok, _ := st.ClaimPendingLead(ctx)
+	claimed, ok, _ := st.ClaimPendingPosting(ctx)
 	if !ok {
-		t.Fatal("no lead claimed")
+		t.Fatal("no posting claimed")
 	}
 	if err := st.CompleteRating(ctx, claimed.ID, domain.Rating{Score: 10, IsJobPosting: true}, "", "m", domain.Usage{}, true, 65); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.Priority != domain.PriorityActive || !got.PriorityLocked {
-		t.Fatalf("locked lead moved: %+v", got)
+		t.Fatalf("locked posting moved: %+v", got)
 	}
 }
 
@@ -201,15 +201,15 @@ func TestCompleteRatingBelowThresholdStaysBacklog(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	claimed, ok, _ := st.ClaimPendingLead(ctx)
+	posting := testPosting(t, st, src, "1")
+	claimed, ok, _ := st.ClaimPendingPosting(ctx)
 	if !ok {
-		t.Fatal("no lead claimed")
+		t.Fatal("no posting claimed")
 	}
 	if err := st.CompleteRating(ctx, claimed.ID, domain.Rating{Score: 30, IsJobPosting: true}, "", "m", domain.Usage{}, true, 65); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.Priority != domain.PriorityBacklog {
 		t.Fatalf("priority = %q", got.Priority)
 	}
@@ -219,42 +219,42 @@ func TestFailAndResetRatings(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	claimed, ok, _ := st.ClaimPendingLead(ctx)
+	posting := testPosting(t, st, src, "1")
+	claimed, ok, _ := st.ClaimPendingPosting(ctx)
 	if !ok {
-		t.Fatal("no lead claimed")
+		t.Fatal("no posting claimed")
 	}
 	if err := st.FailRating(ctx, claimed.ID, "boom", "raw"); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingError || got.RatingError != "boom" {
-		t.Fatalf("lead = %+v", got)
+		t.Fatalf("posting = %+v", got)
 	}
 	n, err := st.ResetRatings(ctx, true)
 	if err != nil || n != 1 {
 		t.Fatalf("reset = %d %v", n, err)
 	}
-	got, _ = st.GetLead(ctx, lead.ID)
+	got, _ = st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingPending || got.RatingError != "" {
-		t.Fatalf("lead = %+v", got)
+		t.Fatalf("posting = %+v", got)
 	}
 }
 
-func TestDeleteSourceCascadesLeads(t *testing.T) {
+func TestDeleteSourceCascadesPostings(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	testLead(t, st, src, "1")
+	testPosting(t, st, src, "1")
 	if err := st.DeleteSource(ctx, src.ID); err != nil {
 		t.Fatal(err)
 	}
-	n, err := st.CountLeads(ctx)
+	n, err := st.CountPostings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("leads = %d", n)
+		t.Fatalf("postings = %d", n)
 	}
 }
 
@@ -262,9 +262,9 @@ func TestStats(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	testLead(t, st, src, "1")
-	testLead(t, st, src, "2")
-	st.MoveLead(ctx, 1, domain.StageShortlist)
+	testPosting(t, st, src, "1")
+	testPosting(t, st, src, "2")
+	st.MovePosting(ctx, 1, domain.StageShortlist)
 	stats, err := st.Stats(ctx)
 	if err != nil {
 		t.Fatal(err)

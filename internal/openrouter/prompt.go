@@ -32,17 +32,17 @@ Rules:
 		b.WriteString(strings.TrimSpace(in.Preferences))
 		b.WriteString("\n")
 	}
-	title := firstValue(in.Lead.ATSTitle, in.Lead.Role, in.Lead.Title)
-	company := firstValue(in.Lead.ATSCompany, in.Lead.Company)
-	role := firstValue(in.Lead.ATSTitle, in.Lead.Role)
-	location := firstValue(in.Lead.ATSLocation, in.Lead.Location)
-	workplace := firstValue(in.Lead.ATSWorkplace, in.Lead.Workplace)
-	salary := firstValue(in.Lead.ATSSalary, in.Lead.Salary)
+	title := firstValue(in.Posting.ATSTitle, in.Posting.Role, in.Posting.Title)
+	company := firstValue(in.Posting.ATSCompany, in.Posting.Company)
+	role := firstValue(in.Posting.ATSTitle, in.Posting.Role)
+	location := firstValue(in.Posting.ATSLocation, in.Posting.Location)
+	workplace := firstValue(in.Posting.ATSWorkplace, in.Posting.Workplace)
+	salary := firstValue(in.Posting.ATSSalary, in.Posting.Salary)
 
 	b.WriteString("\nJOB POSTING:\n")
-	fmt.Fprintf(&b, "Source: %s\n", in.Lead.SourcePlugin)
-	if !in.Lead.PostedAt.IsZero() {
-		fmt.Fprintf(&b, "Posted: %s\n", in.Lead.PostedAt.Format("2006-01-02"))
+	fmt.Fprintf(&b, "Source: %s\n", in.Posting.SourcePlugin)
+	if !in.Posting.PostedAt.IsZero() {
+		fmt.Fprintf(&b, "Posted: %s\n", in.Posting.PostedAt.Format("2006-01-02"))
 	}
 	fmt.Fprintf(&b, "Title: %s\n", title)
 	if company != "" || role != "" {
@@ -52,9 +52,9 @@ Rules:
 		fmt.Fprintf(&b, "Verified details: location=%s workplace=%s salary=%s\n", location, workplace, salary)
 	}
 	b.WriteString("Body:\n")
-	body := in.Lead.Body
-	if in.Lead.ATSDescription != "" {
-		body += "\n\nVERIFIED JOB DESCRIPTION:\n" + in.Lead.ATSDescription
+	body := in.Posting.Body
+	if in.Posting.ATSDescription != "" {
+		body += "\n\nVERIFIED JOB DESCRIPTION:\n" + in.Posting.ATSDescription
 	}
 	if len(body) > maxBodyChars {
 		body = body[:maxBodyChars] + "\n[body truncated]"

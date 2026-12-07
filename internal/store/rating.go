@@ -11,49 +11,49 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
-// ClaimPendingLead atomically marks one pending lead as running and returns it.
-func (s *Store) ClaimPendingLead(ctx context.Context) (domain.Lead, bool, error) {
+// ClaimPendingPosting atomically marks one pending posting as running and returns it.
+func (s *Store) ClaimPendingPosting(ctx context.Context) (domain.Posting, bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	defer tx.Rollback()
 
 	var id int64
 	err = tx.QueryRowContext(ctx,
-		`SELECT id FROM leads WHERE rating_status = ? ORDER BY id LIMIT 1`,
+		`SELECT id FROM postings WHERE rating_status = ? ORDER BY id LIMIT 1`,
 		domain.RatingPending,
 	).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		if err := tx.Commit(); err != nil {
-			return domain.Lead{}, false, err
+			return domain.Posting{}, false, err
 		}
-		return domain.Lead{}, false, nil
+		return domain.Posting{}, false, nil
 	}
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_attempts = rating_attempts + 1,
+		`UPDATE postings SET rating_status = ?, rating_attempts = rating_attempts + 1,
 			rating_error = '', updated_at = ?
 		 WHERE id = ?`,
 		domain.RatingRunning, dbTime(time.Now()), id,
 	); err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	if err := tx.Commit(); err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
-	lead, err := s.GetLead(ctx, id)
+	posting, err := s.GetPosting(ctx, id)
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
-	return lead, true, nil
+	return posting, true, nil
 }
 
-// CompleteRating stores a rating and, when autoPromote is on, moves a lead to
-// the board or back to the backlog. User-locked leads and leads that have left
-// the Leads stage are never moved automatically.
+// CompleteRating stores a rating and, when autoPromote is on, moves a posting to
+// the board or back to the backlog. User-locked postings and postings that have left
+// the Postings stage are never moved automatically.
 func (s *Store) CompleteRating(
 	ctx context.Context,
 	id int64,
@@ -78,7 +78,7 @@ func (s *Store) CompleteRating(
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE leads SET
+		`UPDATE postings SET
 			rating_status = ?, rating_error = '', score = ?, rating_summary = ?,
 			is_job_posting = ?, rating_json = ?, rating_raw = ?, rating_model = ?,
 			rated_at = ?, prompt_tokens = ?, completion_tokens = ?, cost_usd = ?,
@@ -111,7 +111,7 @@ func (s *Store) CompleteRating(
 			}
 			if companyID > 0 {
 				if _, err := tx.ExecContext(ctx,
-					`UPDATE leads SET company_id = ? WHERE id = ?`, companyID, id,
+					`UPDATE postings SET company_id = ? WHERE id = ?`, companyID, id,
 				); err != nil {
 					return err
 				}
@@ -119,7 +119,7 @@ func (s *Store) CompleteRating(
 		}
 	} else {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE leads SET company_id = NULL WHERE id = ?`, id,
+			`UPDATE postings SET company_id = NULL WHERE id = ?`, id,
 		); err != nil {
 			return err
 		}
@@ -129,17 +129,17 @@ func (s *Store) CompleteRating(
 		qualifies := rating.IsJobPosting && rating.Score >= threshold
 		if qualifies {
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE leads SET priority = ?
+				`UPDATE postings SET priority = ?
 				 WHERE id = ? AND priority_locked = 0 AND stage = ?`,
-				domain.PriorityActive, id, domain.StageLead,
+				domain.PriorityActive, id, domain.StageNew,
 			); err != nil {
 				return err
 			}
 		} else {
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE leads SET priority = ?
+				`UPDATE postings SET priority = ?
 				 WHERE id = ? AND priority_locked = 0 AND stage = ?`,
-				domain.PriorityBacklog, id, domain.StageLead,
+				domain.PriorityBacklog, id, domain.StageNew,
 			); err != nil {
 				return err
 			}
@@ -148,11 +148,11 @@ func (s *Store) CompleteRating(
 	return tx.Commit()
 }
 
-// FailRating records a rating failure on the lead. Raw is the model output
+// FailRating records a rating failure on the posting. Raw is the model output
 // when there was one, so the drawer can show what went wrong.
 func (s *Store) FailRating(ctx context.Context, id int64, message, raw string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_error = ?, rating_raw = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE postings SET rating_status = ?, rating_error = ?, rating_raw = ?, updated_at = ? WHERE id = ?`,
 		domain.RatingError, message, raw, dbTime(time.Now()), id,
 	)
 	return err
@@ -161,7 +161,7 @@ func (s *Store) FailRating(ctx context.Context, id int64, message, raw string) e
 // ResetRunningRatings returns rows left running by a crash to pending.
 func (s *Store) ResetRunningRatings(ctx context.Context) (int, error) {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_error = '', updated_at = ?
+		`UPDATE postings SET rating_status = ?, rating_error = '', updated_at = ?
 		 WHERE rating_status = ?`,
 		domain.RatingPending, dbTime(time.Now()), domain.RatingRunning,
 	)
@@ -172,14 +172,14 @@ func (s *Store) ResetRunningRatings(ctx context.Context) (int, error) {
 	return int(n), nil
 }
 
-// ResetRatings re-queues every lead, or only the failed ones.
+// ResetRatings re-queues every posting, or only the failed ones.
 func (s *Store) ResetRatings(ctx context.Context, failedOnly bool) (int, error) {
 	where := `1 = 1`
 	if failedOnly {
 		where = `rating_status = 'error'`
 	}
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_attempts = 0, rating_error = '',
+		`UPDATE postings SET rating_status = ?, rating_attempts = 0, rating_error = '',
 			updated_at = ?
 		 WHERE `+where,
 		domain.RatingPending, dbTime(time.Now()),
@@ -191,10 +191,10 @@ func (s *Store) ResetRatings(ctx context.Context, failedOnly bool) (int, error) 
 	return int(n), nil
 }
 
-// SetLeadRatingPending asks the worker to rate one lead again.
-func (s *Store) SetLeadRatingPending(ctx context.Context, id int64) error {
+// SetPostingRatingPending asks the worker to rate one posting again.
+func (s *Store) SetPostingRatingPending(ctx context.Context, id int64) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = ?, rating_attempts = 0, rating_error = '',
+		`UPDATE postings SET rating_status = ?, rating_attempts = 0, rating_error = '',
 			updated_at = ?
 		 WHERE id = ?`,
 		domain.RatingPending, dbTime(time.Now()), id,

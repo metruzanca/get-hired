@@ -10,15 +10,15 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
-func completeJobRating(t *testing.T, st *Store, leadID int64, company string, isJob bool) {
+func completeJobRating(t *testing.T, st *Store, postingID int64, company string, isJob bool) {
 	t.Helper()
 	ctx := context.Background()
-	claimed, ok, err := st.ClaimPendingLead(ctx)
+	claimed, ok, err := st.ClaimPendingPosting(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !ok || claimed.ID != leadID {
-		t.Fatalf("claimed %d, ok=%v, want %d", claimed.ID, ok, leadID)
+	if !ok || claimed.ID != postingID {
+		t.Fatalf("claimed %d, ok=%v, want %d", claimed.ID, ok, postingID)
 	}
 	rating := domain.Rating{
 		IsJobPosting: isJob,
@@ -27,7 +27,7 @@ func completeJobRating(t *testing.T, st *Store, leadID int64, company string, is
 		Summary:      "A match.",
 		Extracted:    domain.Extracted{Company: company},
 	}
-	if err := st.CompleteRating(ctx, leadID, rating, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+	if err := st.CompleteRating(ctx, postingID, rating, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -88,33 +88,33 @@ func TestCompleteRatingLinksCompany(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead1 := testLead(t, st, src, "1")
-	completeJobRating(t, st, lead1.ID, "Acme, Inc.", true)
+	posting1 := testPosting(t, st, src, "1")
+	completeJobRating(t, st, posting1.ID, "Acme, Inc.", true)
 
-	got, err := st.GetLead(ctx, lead1.ID)
+	got, err := st.GetPosting(ctx, posting1.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.CompanyID == 0 {
-		t.Fatal("lead was not linked to a company")
+		t.Fatal("posting was not linked to a company")
 	}
 	companies, err := st.ListCompanies(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(companies) != 1 || companies[0].Name != "Acme, Inc." || companies[0].LeadCount != 1 {
+	if len(companies) != 1 || companies[0].Name != "Acme, Inc." || companies[0].PostingCount != 1 {
 		t.Fatalf("companies = %+v", companies)
 	}
 
-	lead2 := testLead(t, st, src, "2")
-	completeJobRating(t, st, lead2.ID, "Acme", true)
-	got2, _ := st.GetLead(ctx, lead2.ID)
+	posting2 := testPosting(t, st, src, "2")
+	completeJobRating(t, st, posting2.ID, "Acme", true)
+	got2, _ := st.GetPosting(ctx, posting2.ID)
 	if got2.CompanyID != got.CompanyID {
-		t.Fatalf("second lead linked to %d, want %d", got2.CompanyID, got.CompanyID)
+		t.Fatalf("second posting linked to %d, want %d", got2.CompanyID, got.CompanyID)
 	}
 	companies, _ = st.ListCompanies(ctx)
-	if len(companies) != 1 || companies[0].LeadCount != 2 || companies[0].SourceCount != 1 {
-		t.Fatalf("companies after second lead = %+v", companies)
+	if len(companies) != 1 || companies[0].PostingCount != 2 || companies[0].SourceCount != 1 {
+		t.Fatalf("companies after second posting = %+v", companies)
 	}
 }
 
@@ -122,19 +122,19 @@ func TestCompleteRatingUnlinksNonJob(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	completeJobRating(t, st, lead.ID, "Acme", true)
-	if err := st.SetLeadRatingPending(ctx, lead.ID); err != nil {
+	posting := testPosting(t, st, src, "1")
+	completeJobRating(t, st, posting.ID, "Acme", true)
+	if err := st.SetPostingRatingPending(ctx, posting.ID); err != nil {
 		t.Fatal(err)
 	}
-	completeJobRating(t, st, lead.ID, "Acme", false)
-	got, _ := st.GetLead(ctx, lead.ID)
+	completeJobRating(t, st, posting.ID, "Acme", false)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.CompanyID != 0 {
 		t.Fatalf("company id = %d, want 0", got.CompanyID)
 	}
 	companies, _ := st.ListCompanies(ctx)
-	if len(companies) != 1 || companies[0].LeadCount != 0 {
-		t.Fatalf("company should remain without leads: %+v", companies)
+	if len(companies) != 1 || companies[0].PostingCount != 0 {
+		t.Fatalf("company should remain without postings: %+v", companies)
 	}
 }
 
@@ -195,8 +195,8 @@ func TestMergeCompanies(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
-	if _, err := st.db.ExecContext(ctx, `UPDATE leads SET company_id = ? WHERE id = ?`, source, lead.ID); err != nil {
+	posting := testPosting(t, st, src, "1")
+	if _, err := st.db.ExecContext(ctx, `UPDATE postings SET company_id = ? WHERE id = ?`, source, posting.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MergeCompany(ctx, source, target); err != nil {
@@ -206,8 +206,8 @@ func TestMergeCompanies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.LeadCount != 1 {
-		t.Fatalf("lead count = %d", detail.LeadCount)
+	if detail.PostingCount != 1 {
+		t.Fatalf("posting count = %d", detail.PostingCount)
 	}
 	if detail.Website != "https://acme.example" {
 		t.Fatalf("website = %q", detail.Website)
@@ -253,21 +253,21 @@ func TestBackfillCompanies(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	src := testSource(t, st)
-	lead := testLead(t, st, src, "1")
+	posting := testPosting(t, st, src, "1")
 	if _, err := st.db.ExecContext(ctx,
-		`UPDATE leads SET rating_status = 'done', is_job_posting = 1 WHERE id = ?`, lead.ID,
+		`UPDATE postings SET rating_status = 'done', is_job_posting = 1 WHERE id = ?`, posting.ID,
 	); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.backfillCompanies(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.CompanyID == 0 {
-		t.Fatal("lead was not backfilled")
+		t.Fatal("posting was not backfilled")
 	}
 	companies, _ := st.ListCompanies(ctx)
-	if len(companies) != 1 || companies[0].LeadCount != 1 {
+	if len(companies) != 1 || companies[0].PostingCount != 1 {
 		t.Fatalf("companies = %+v", companies)
 	}
 	if err := st.backfillCompanies(ctx); err != nil {
@@ -279,7 +279,7 @@ func TestBackfillCompanies(t *testing.T) {
 	}
 }
 
-func TestMigrationV2BackfillsExistingLeads(t *testing.T) {
+func TestMigrationV2BackfillsExistingPostings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v1.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -316,14 +316,14 @@ func TestMigrationV2BackfillsExistingLeads(t *testing.T) {
 	if err := st.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 5 {
+	if version != 6 {
 		t.Fatalf("user_version = %d", version)
 	}
 	companies, err := st.ListCompanies(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(companies) != 1 || companies[0].Name != "Acme, Inc." || companies[0].LeadCount != 1 {
+	if len(companies) != 1 || companies[0].Name != "Acme, Inc." || companies[0].PostingCount != 1 {
 		t.Fatalf("companies = %+v", companies)
 	}
 }

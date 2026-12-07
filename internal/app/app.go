@@ -166,13 +166,13 @@ func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
 		_ = a.Store.MarkSourceSync(ctx, id, "", err.Error(), time.Now())
 		return SyncResult{}, err
 	}
-	leads := make([]domain.LeadInput, 0, len(fetched.Leads))
-	for _, lead := range fetched.Leads {
-		leads = append(leads, convertLead(lead))
+	postings := make([]domain.PostingInput, 0, len(fetched.Leads))
+	for _, posting := range fetched.Leads {
+		postings = append(postings, convertPosting(posting))
 	}
-	upserted, err := a.Store.UpsertLeads(ctx, id, leads)
+	upserted, err := a.Store.UpsertPostings(ctx, id, postings)
 	if err != nil {
-		_ = a.Store.MarkSourceSync(ctx, id, "", "store leads: "+err.Error(), time.Now())
+		_ = a.Store.MarkSourceSync(ctx, id, "", "store postings: "+err.Error(), time.Now())
 		return SyncResult{}, err
 	}
 	if err := a.Store.MarkSourceSync(ctx, id, fetched.SourceTitle, "", time.Now()); err != nil {
@@ -189,7 +189,7 @@ func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
 		SourceID:    id,
 		SourceLabel: label,
 		SourceTitle: fetched.SourceTitle,
-		Fetched:     len(leads),
+		Fetched:     len(postings),
 		New:         upserted.NewCount,
 		Updated:     upserted.UpdatedCount,
 		Message:     fmt.Sprintf("%s: %d new, %d updated", label, upserted.NewCount, upserted.UpdatedCount),
@@ -261,18 +261,18 @@ func (a *App) syncSources(ctx context.Context, due func(domain.Source) bool) Syn
 	return out
 }
 
-func convertLead(lead pluginapi.Lead) domain.LeadInput {
-	company, role := deriveCompanyRole(lead.Title)
-	return domain.LeadInput{
-		ExternalID: lead.ExternalID,
-		URL:        lead.URL,
-		Title:      lead.Title,
+func convertPosting(posting pluginapi.Lead) domain.PostingInput {
+	company, role := deriveCompanyRole(posting.Title)
+	return domain.PostingInput{
+		ExternalID: posting.ExternalID,
+		URL:        posting.URL,
+		Title:      posting.Title,
 		Company:    company,
 		Role:       role,
-		Body:       lead.Body,
-		Author:     lead.Author,
-		PostedAt:   lead.PostedAt,
-		Links:      cleanLinks(lead.Links),
+		Body:       posting.Body,
+		Author:     posting.Author,
+		PostedAt:   posting.PostedAt,
+		Links:      cleanLinks(posting.Links),
 	}
 }
 
@@ -310,7 +310,7 @@ func cleanLinks(links []string) []string {
 }
 
 // EnsurePluginSources creates a source row for every source a loaded plugin
-// declares. Existing rows keep their leads, enabled state, and sync history;
+// declares. Existing rows keep their postings, enabled state, and sync history;
 // their label follows the plugin's declared title.
 func (a *App) EnsurePluginSources(ctx context.Context) error {
 	return a.ensureSources(ctx, a.Registry.Loaded())
@@ -376,26 +376,26 @@ func (a *App) SetSourceEnabled(ctx context.Context, id int64, enabled bool) erro
 	return a.Store.SetSourceEnabled(ctx, id, enabled)
 }
 
-// ---- leads ----
+// ---- postings ----
 
-func (a *App) GetLead(ctx context.Context, id int64) (LeadDetail, error) {
-	lead, err := a.Store.GetLead(ctx, id)
+func (a *App) GetPosting(ctx context.Context, id int64) (PostingDetail, error) {
+	posting, err := a.Store.GetPosting(ctx, id)
 	if err != nil {
-		return LeadDetail{}, err
+		return PostingDetail{}, err
 	}
-	return buildDetail(lead), nil
+	return buildDetail(posting), nil
 }
 
-func (a *App) MoveLead(ctx context.Context, id int64, stage string) error {
-	return a.Store.MoveLead(ctx, id, stage)
+func (a *App) MovePosting(ctx context.Context, id int64, stage string) error {
+	return a.Store.MovePosting(ctx, id, stage)
 }
 
 func (a *App) SetPriority(ctx context.Context, id int64, priority string, locked bool) error {
 	return a.Store.SetPriority(ctx, id, priority, locked)
 }
 
-func (a *App) DeleteLead(ctx context.Context, id int64) error {
-	return a.Store.DeleteLead(ctx, id)
+func (a *App) DeletePosting(ctx context.Context, id int64) error {
+	return a.Store.DeletePosting(ctx, id)
 }
 
 // ---- companies ----
@@ -527,16 +527,16 @@ func (a *App) GetRecruiter(ctx context.Context, id int64) (RecruiterDetail, erro
 	return buildRecruiterDetail(detail), nil
 }
 
-func (a *App) SetLeadRecruiter(ctx context.Context, leadID, recruiterID int64) error {
-	return a.Store.SetLeadRecruiter(ctx, leadID, recruiterID)
+func (a *App) SetPostingRecruiter(ctx context.Context, postingID, recruiterID int64) error {
+	return a.Store.SetPostingRecruiter(ctx, postingID, recruiterID)
 }
 
-func (a *App) CreateManualLead(ctx context.Context, in domain.ManualLeadInput) (int64, error) {
-	in, err := normalizeManualLeadInput(in)
+func (a *App) CreateManualPosting(ctx context.Context, in domain.ManualPostingInput) (int64, error) {
+	in, err := normalizeManualPostingInput(in)
 	if err != nil {
 		return 0, err
 	}
-	id, err := a.Store.CreateManualLead(ctx, in)
+	id, err := a.Store.CreateManualPosting(ctx, in)
 	if err != nil {
 		return 0, err
 	}
@@ -575,7 +575,7 @@ func normalizeRecruiterInput(in domain.RecruiterInput) (domain.RecruiterInput, e
 	return in, nil
 }
 
-func normalizeManualLeadInput(in domain.ManualLeadInput) (domain.ManualLeadInput, error) {
+func normalizeManualPostingInput(in domain.ManualPostingInput) (domain.ManualPostingInput, error) {
 	in.Title = strings.TrimSpace(in.Title)
 	in.Company = strings.TrimSpace(in.Company)
 	in.Role = strings.TrimSpace(in.Role)
@@ -583,38 +583,38 @@ func normalizeManualLeadInput(in domain.ManualLeadInput) (domain.ManualLeadInput
 	in.Salary = strings.TrimSpace(in.Salary)
 	in.Body = strings.TrimSpace(in.Body)
 	if in.Title == "" {
-		return domain.ManualLeadInput{}, fmt.Errorf("lead title is empty")
+		return domain.ManualPostingInput{}, fmt.Errorf("posting title is empty")
 	}
 	if len(in.Title) > 300 {
-		return domain.ManualLeadInput{}, fmt.Errorf("lead title is too long")
+		return domain.ManualPostingInput{}, fmt.Errorf("posting title is too long")
 	}
 	if len(in.Company) > 300 || len(in.Role) > 300 || len(in.Location) > 300 || len(in.Salary) > 200 {
-		return domain.ManualLeadInput{}, fmt.Errorf("lead details are too long")
+		return domain.ManualPostingInput{}, fmt.Errorf("posting details are too long")
 	}
 	if len(in.Body) > 64<<10 {
-		return domain.ManualLeadInput{}, fmt.Errorf("lead notes are larger than 64 KB")
+		return domain.ManualPostingInput{}, fmt.Errorf("posting notes are larger than 64 KB")
 	}
 	url, err := normalizeWebsite(in.URL)
 	if err != nil {
-		return domain.ManualLeadInput{}, fmt.Errorf("job URL: %w", err)
+		return domain.ManualPostingInput{}, fmt.Errorf("job URL: %w", err)
 	}
 	in.URL = url
 	workplace, err := normalizeWorkplaceInput(in.Workplace)
 	if err != nil {
-		return domain.ManualLeadInput{}, err
+		return domain.ManualPostingInput{}, err
 	}
 	in.Workplace = workplace
 	if in.Stage == "" {
-		in.Stage = domain.StageLead
+		in.Stage = domain.StageNew
 	}
 	if !domain.ValidStage(in.Stage) {
-		return domain.ManualLeadInput{}, fmt.Errorf("unknown stage %q", in.Stage)
+		return domain.ManualPostingInput{}, fmt.Errorf("unknown stage %q", in.Stage)
 	}
 	if in.Priority == "" {
 		in.Priority = domain.PriorityBacklog
 	}
 	if in.Priority != domain.PriorityActive && in.Priority != domain.PriorityBacklog {
-		return domain.ManualLeadInput{}, fmt.Errorf("unknown priority %q", in.Priority)
+		return domain.ManualPostingInput{}, fmt.Errorf("unknown priority %q", in.Priority)
 	}
 	return in, nil
 }
@@ -645,12 +645,12 @@ type ApplyField = apply.Field
 // ApplyOption is one selectable answer.
 type ApplyOption = apply.Option
 
-func (a *App) StartApplication(ctx context.Context, leadID int64) (ApplyView, error) {
-	lead, err := a.Store.GetLead(ctx, leadID)
+func (a *App) StartApplication(ctx context.Context, postingID int64) (ApplyView, error) {
+	posting, err := a.Store.GetPosting(ctx, postingID)
 	if err != nil {
 		return ApplyView{}, err
 	}
-	return a.Apply.Start(ctx, lead)
+	return a.Apply.Start(ctx, posting)
 }
 
 func (a *App) AnswerApplication(ctx context.Context, sessionID string, fields []ApplyField) (ApplyView, error) {
@@ -684,9 +684,9 @@ func (a *App) CloseApplications() {
 
 // ---- linked jobs ----
 
-// RecheckLeadATS queues one lead's linked job for a fresh check.
-func (a *App) RecheckLeadATS(ctx context.Context, id int64) error {
-	if err := a.Store.SetLeadATSPending(ctx, id); err != nil {
+// RecheckPostingATS queues one posting's linked job for a fresh check.
+func (a *App) RecheckPostingATS(ctx context.Context, id int64) error {
+	if err := a.Store.SetPostingATSPending(ctx, id); err != nil {
 		return err
 	}
 	if a.ATS != nil {
@@ -695,7 +695,7 @@ func (a *App) RecheckLeadATS(ctx context.Context, id int64) error {
 	return nil
 }
 
-// RecheckAllATS queues every lead for a fresh linked-job check.
+// RecheckAllATS queues every posting for a fresh linked-job check.
 func (a *App) RecheckAllATS(ctx context.Context) (int64, error) {
 	n, err := a.Store.QueueAllATSChecks(ctx)
 	if err != nil {
@@ -709,8 +709,8 @@ func (a *App) RecheckAllATS(ctx context.Context) (int64, error) {
 
 // ---- rating ----
 
-func (a *App) RateLead(ctx context.Context, id int64) error {
-	if err := a.Store.SetLeadRatingPending(ctx, id); err != nil {
+func (a *App) RatePosting(ctx context.Context, id int64) error {
+	if err := a.Store.SetPostingRatingPending(ctx, id); err != nil {
 		return err
 	}
 	a.Worker.Wake()

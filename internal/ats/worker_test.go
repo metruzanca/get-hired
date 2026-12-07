@@ -12,12 +12,12 @@ import (
 
 type fakeChecker struct {
 	calls int
-	fn    func(domain.Lead) (domain.ATSPosting, error)
+	fn    func(domain.Posting) (domain.ATSPosting, error)
 }
 
-func (f *fakeChecker) CheckLead(_ context.Context, lead domain.Lead) (domain.ATSPosting, error) {
+func (f *fakeChecker) CheckPosting(_ context.Context, posting domain.Posting) (domain.ATSPosting, error) {
 	f.calls++
-	return f.fn(lead)
+	return f.fn(posting)
 }
 
 func testWorkerStore(t *testing.T) (*store.Store, int64) {
@@ -38,15 +38,15 @@ func testWorkerStore(t *testing.T) (*store.Store, int64) {
 func TestWorkerChecksAndMarksNoLink(t *testing.T) {
 	st, sourceID := testWorkerStore(t)
 	ctx := context.Background()
-	res, err := st.UpsertLeads(ctx, sourceID, []domain.LeadInput{
+	res, err := st.UpsertPostings(ctx, sourceID, []domain.PostingInput{
 		{ExternalID: "1", Title: "Engineer", Links: []string{"https://jobs.ashbyhq.com/acme/abc"}},
 		{ExternalID: "2", Title: "Writer", Links: []string{"https://example.com/blog"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := &fakeChecker{fn: func(lead domain.Lead) (domain.ATSPosting, error) {
-		if lead.ExternalID == "1" {
+	checker := &fakeChecker{fn: func(posting domain.Posting) (domain.ATSPosting, error) {
+		if posting.ExternalID == "1" {
 			return domain.ATSPosting{
 				Provider: domain.ATSAshby,
 				JobID:    "abc",
@@ -65,7 +65,7 @@ func TestWorkerChecksAndMarksNoLink(t *testing.T) {
 	if checker.calls != 2 {
 		t.Fatalf("calls = %d", checker.calls)
 	}
-	first, err := st.GetLead(ctx, res.NewIDs[0])
+	first, err := st.GetPosting(ctx, res.NewIDs[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestWorkerChecksAndMarksNoLink(t *testing.T) {
 	if first.ATSTitle != "Platform Engineer" {
 		t.Fatalf("first title = %q", first.ATSTitle)
 	}
-	second, err := st.GetLead(ctx, res.NewIDs[1])
+	second, err := st.GetPosting(ctx, res.NewIDs[1])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestWorkerChecksAndMarksNoLink(t *testing.T) {
 func TestWorkerRecordsFailure(t *testing.T) {
 	st, sourceID := testWorkerStore(t)
 	ctx := context.Background()
-	res, err := st.UpsertLeads(ctx, sourceID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(ctx, sourceID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Engineer",
 		Links:      []string{"https://jobs.ashbyhq.com/acme/abc"},
@@ -95,7 +95,7 @@ func TestWorkerRecordsFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := &fakeChecker{fn: func(domain.Lead) (domain.ATSPosting, error) {
+	checker := &fakeChecker{fn: func(domain.Posting) (domain.ATSPosting, error) {
 		return domain.ATSPosting{
 			Provider: domain.ATSAshby,
 			JobID:    "abc",
@@ -106,22 +106,22 @@ func TestWorkerRecordsFailure(t *testing.T) {
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, res.NewIDs[0])
+	posting, err := st.GetPosting(ctx, res.NewIDs[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.ATSStatus != domain.ATSError {
-		t.Fatalf("status = %q", lead.ATSStatus)
+	if posting.ATSStatus != domain.ATSError {
+		t.Fatalf("status = %q", posting.ATSStatus)
 	}
-	if lead.ATSError != "upstream exploded" || lead.ATSJobID != "abc" {
-		t.Fatalf("lead = %+v", lead)
+	if posting.ATSError != "upstream exploded" || posting.ATSJobID != "abc" {
+		t.Fatalf("posting = %+v", posting)
 	}
 }
 
 func TestWorkerHonorsRecheckTTL(t *testing.T) {
 	st, sourceID := testWorkerStore(t)
 	ctx := context.Background()
-	_, err := st.UpsertLeads(ctx, sourceID, []domain.LeadInput{{
+	_, err := st.UpsertPostings(ctx, sourceID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Engineer",
 		Links:      []string{"https://jobs.ashbyhq.com/acme/abc"},
@@ -129,7 +129,7 @@ func TestWorkerHonorsRecheckTTL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := &fakeChecker{fn: func(domain.Lead) (domain.ATSPosting, error) {
+	checker := &fakeChecker{fn: func(domain.Posting) (domain.ATSPosting, error) {
 		return domain.ATSPosting{Provider: domain.ATSAshby, JobID: "abc", Status: domain.ATSOpen}, nil
 	}}
 	w := New(st, checker)

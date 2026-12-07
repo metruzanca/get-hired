@@ -10,10 +10,10 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
-// ClaimATSCheck picks one lead that needs a linked-job check and marks it as
-// checking. Unchecked leads go first, then failed checks, then stale results.
+// ClaimATSCheck picks one posting that needs a linked-job check and marks it as
+// checking. Unchecked postings go first, then failed checks, then stale results.
 // It returns false when nothing is due.
-func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.Duration) (domain.Lead, bool, error) {
+func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.Duration) (domain.Posting, bool, error) {
 	if recheck <= 0 {
 		recheck = 24 * time.Hour
 	}
@@ -30,14 +30,14 @@ func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	defer tx.Rollback()
 
 	var id int64
 	var status string
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, ats_status FROM leads
+		`SELECT id, ats_status FROM postings
 		 WHERE ats_status = ''
 		    OR (ats_status = 'error' AND (ats_checked_at = '' OR ats_checked_at < ?))
 		    OR (ats_status = 'none' AND (ats_checked_at = '' OR ats_checked_at < ?))
@@ -47,31 +47,31 @@ func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.
 		retryBefore, noneBefore, recheckBefore,
 	).Scan(&id, &status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Lead{}, false, nil
+		return domain.Posting{}, false, nil
 	}
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	updated := dbTime(now)
 	res, err := tx.ExecContext(ctx,
-		`UPDATE leads SET ats_status = ?, ats_error = '', updated_at = ?
+		`UPDATE postings SET ats_status = ?, ats_error = '', updated_at = ?
 		 WHERE id = ? AND ats_status = ?`,
 		domain.ATSChecking, updated, id, status,
 	)
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return domain.Lead{}, false, nil
+		return domain.Posting{}, false, nil
 	}
 	if err := tx.Commit(); err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
-	lead, err := s.GetLead(ctx, id)
+	posting, err := s.GetPosting(ctx, id)
 	if err != nil {
-		return domain.Lead{}, false, err
+		return domain.Posting{}, false, err
 	}
-	return lead, true, nil
+	return posting, true, nil
 }
 
 // CompleteATSCheck stores a successful check, including a confirmed closed
@@ -79,7 +79,7 @@ func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.
 func (s *Store) CompleteATSCheck(ctx context.Context, id int64, p domain.ATSPosting) error {
 	now := dbTime(time.Now())
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET
+		`UPDATE postings SET
 			ats_provider = ?, ats_job_id = ?, ats_url = ?, ats_apply_url = ?,
 			ats_status = ?, ats_title = ?, ats_company = ?, ats_location = ?,
 			ats_workplace = ?, ats_salary = ?, ats_description = ?,
@@ -101,7 +101,7 @@ func (s *Store) FailATSCheck(ctx context.Context, id int64, p domain.ATSPosting,
 	}
 	now := dbTime(time.Now())
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET
+		`UPDATE postings SET
 			ats_provider = ?, ats_job_id = ?, ats_url = ?, ats_apply_url = ?,
 			ats_status = ?, ats_error = ?, ats_checked_at = ?, updated_at = ?
 		 WHERE id = ?`,
@@ -111,11 +111,11 @@ func (s *Store) FailATSCheck(ctx context.Context, id int64, p domain.ATSPosting,
 	return err
 }
 
-// MarkATSNoLink records that the lead has no supported ATS link.
+// MarkATSNoLink records that the posting has no supported ATS link.
 func (s *Store) MarkATSNoLink(ctx context.Context, id int64) error {
 	now := dbTime(time.Now())
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET ats_status = ?, ats_error = '', ats_checked_at = ?,
+		`UPDATE postings SET ats_status = ?, ats_error = '', ats_checked_at = ?,
 			ats_provider = '', ats_job_id = '', ats_url = '', ats_apply_url = '',
 			ats_title = '', ats_company = '', ats_location = '', ats_workplace = '',
 			ats_salary = '', ats_description = '', ats_details_json = '', updated_at = ?
@@ -130,7 +130,7 @@ func (s *Store) MarkATSNoLink(ctx context.Context, id int64) error {
 func (s *Store) ResetATSChecks(ctx context.Context) (int64, error) {
 	now := dbTime(time.Now())
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET ats_status = ?, ats_error = ?, ats_checked_at = ?, updated_at = ?
+		`UPDATE postings SET ats_status = ?, ats_error = ?, ats_checked_at = ?, updated_at = ?
 		 WHERE ats_status = ?`,
 		domain.ATSError, "check interrupted by restart", now, now, domain.ATSChecking,
 	)
@@ -140,10 +140,10 @@ func (s *Store) ResetATSChecks(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-// SetLeadATSPending queues one lead for a fresh check.
-func (s *Store) SetLeadATSPending(ctx context.Context, id int64) error {
+// SetPostingATSPending queues one posting for a fresh check.
+func (s *Store) SetPostingATSPending(ctx context.Context, id int64) error {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET ats_status = '', ats_error = '', ats_checked_at = '', updated_at = ?
+		`UPDATE postings SET ats_status = '', ats_error = '', ats_checked_at = '', updated_at = ?
 		 WHERE id = ?`,
 		dbTime(time.Now()), id,
 	)
@@ -151,17 +151,17 @@ func (s *Store) SetLeadATSPending(ctx context.Context, id int64) error {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("lead %d not found", id)
+		return fmt.Errorf("posting %d not found", id)
 	}
 	return nil
 }
 
-// QueueAllATSChecks marks every lead for a fresh check, except one already in
+// QueueAllATSChecks marks every posting for a fresh check, except one already in
 // flight. The caller wakes the worker afterwards.
 func (s *Store) QueueAllATSChecks(ctx context.Context) (int64, error) {
 	now := dbTime(time.Now())
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET ats_status = '', ats_error = '', ats_checked_at = '', updated_at = ?
+		`UPDATE postings SET ats_status = '', ats_error = '', ats_checked_at = '', updated_at = ?
 		 WHERE ats_status != ?`,
 		now, domain.ATSChecking,
 	)
@@ -171,10 +171,10 @@ func (s *Store) QueueAllATSChecks(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
-// CountATSPending returns how many leads still need a first check.
+// CountATSPending returns how many postings still need a first check.
 func (s *Store) CountATSPending(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM leads WHERE ats_status = ''`).Scan(&n)
+		`SELECT COUNT(*) FROM postings WHERE ats_status = ''`).Scan(&n)
 	return n, err
 }

@@ -10,76 +10,76 @@ view ScoreBadge(props ScoreBadgeProps) {
 	</span>
 }
 
-view LeadCardView(props LeadCardProps) {
-	<article class="card" draggable="true" data-drag-lead={ props.Lead.ID } ondragstart={ LeadDragged{ID: props.Lead.ID} } ondragend={ LeadDragEnded{} }>
+view PostingCardView(props PostingCardProps) {
+	<article class="card" draggable="true" data-drag-posting={ props.Posting.ID } ondragstart={ PostingDragged{ID: props.Posting.ID} } ondragend={ PostingDragEnded{} }>
 		<div class="card-top">
-			<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
-			<span class="source">{ props.Lead.Source }</span>
+			<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
+			<span class="source">{ props.Posting.Source }</span>
 		</div>
-		if props.Lead.Company != "" {
-			<p class="company">{ props.Lead.Company }</p>
+		if props.Posting.Company != "" {
+			<p class="company">{ props.Posting.Company }</p>
 		}
-		<button type="button" class="card-title" onclick={ CardClicked{ID: props.Lead.ID} }>
-			if props.Lead.Role != "" {
-				{ props.Lead.Role }
+		<button type="button" class="card-title" onclick={ CardClicked{ID: props.Posting.ID} }>
+			if props.Posting.Role != "" {
+				{ props.Posting.Role }
 			} else {
-				{ props.Lead.Title }
+				{ props.Posting.Title }
 			}
 		</button>
-		if props.Lead.Location != "" || props.Lead.WorkplaceLabel != "" || props.Lead.Salary != "" {
+		if props.Posting.Location != "" || props.Posting.WorkplaceLabel != "" || props.Posting.Salary != "" {
 			<div class="chips">
-				if props.Lead.WorkplaceLabel != "" {
-					<span class="chip">{ props.Lead.WorkplaceLabel }</span>
+				if props.Posting.WorkplaceLabel != "" {
+					<span class="chip">{ props.Posting.WorkplaceLabel }</span>
 				}
-				if props.Lead.Location != "" {
-					<span class="chip">{ props.Lead.Location }</span>
+				if props.Posting.Location != "" {
+					<span class="chip">{ props.Posting.Location }</span>
 				}
-				if props.Lead.Salary != "" {
-					<span class="chip">{ props.Lead.Salary }</span>
+				if props.Posting.Salary != "" {
+					<span class="chip">{ props.Posting.Salary }</span>
 				}
 			</div>
 		}
-		if props.Lead.ATSHas || props.Lead.HasRecruiter {
+		if props.Posting.ATSHas || props.Posting.HasRecruiter {
 			<div class="chips">
-				if props.Lead.ATSHas {
-					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
+				if props.Posting.ATSHas {
+					<span class="chip { props.Posting.ATSStatusClass }">{ props.Posting.ATSLabel } · { props.Posting.ATSStatusLabel }</span>
 				}
-				if props.Lead.HasRecruiter {
-					<span class="chip">Recruiter: { props.Lead.RecruiterLabel }</span>
+				if props.Posting.HasRecruiter {
+					<span class="chip">Recruiter: { props.Posting.RecruiterLabel }</span>
 				}
 			</div>
 		}
-		if props.Lead.HasTech {
+		if props.Posting.HasTech {
 			<div class="tech">
-				for _, tag := range props.Lead.Tech {
+				for _, tag := range props.Posting.Tech {
 					<span class="tech-tag">{ tag }</span>
 				}
 			</div>
 		}
-		if props.Lead.NotAJob {
+		if props.Posting.NotAJob {
 			<p class="card-note">Not a job posting</p>
 		}
-		if props.Lead.HasError {
-			<p class="card-error">{ props.Lead.ErrorText }</p>
+		if props.Posting.HasError {
+			<p class="card-error">{ props.Posting.ErrorText }</p>
 		}
 		<div class="card-foot">
 			<div class="card-meta">
-				<span class="meta">{ props.Lead.PostedLabel }</span>
-				if props.Lead.RatingLabel != "" {
-					<span class="meta">{ props.Lead.RatingLabel }</span>
+				<span class="meta">{ props.Posting.PostedLabel }</span>
+				if props.Posting.RatingLabel != "" {
+					<span class="meta">{ props.Posting.RatingLabel }</span>
 				}
 			</div>
 			<div class="card-actions">
-				if props.Lead.CanPrev {
-					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Lead.ID, Stage: props.Lead.PrevStage} }>‹</button>
+				if props.Posting.CanPrev {
+					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Posting.ID, Stage: props.Posting.PrevStage} }>‹</button>
 				}
-				if props.Lead.CanNext {
-					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Lead.ID, Stage: props.Lead.NextStage} }>›</button>
+				if props.Posting.CanNext {
+					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Posting.ID, Stage: props.Posting.NextStage} }>›</button>
 				}
-				if props.Lead.Priority == "backlog" {
-					<button type="button" class="text-btn" onclick={ PromoteClicked{ID: props.Lead.ID} }>Promote</button>
+				if props.Posting.Priority == "backlog" {
+					<button type="button" class="text-btn" onclick={ PromoteClicked{ID: props.Posting.ID} }>Promote</button>
 				} else {
-					<button type="button" class="text-btn" onclick={ DemoteClicked{ID: props.Lead.ID} }>Backlog</button>
+					<button type="button" class="text-btn" onclick={ DemoteClicked{ID: props.Posting.ID} }>Backlog</button>
 				}
 			</div>
 		</div>
@@ -87,62 +87,62 @@ view LeadCardView(props LeadCardProps) {
 }
 
 view BoardColumn(props BoardColumnProps) {
-	<section class="column" data-drop-stage={ props.Column.ID } ondrop={ LeadDropped{Stage: props.Column.ID} }>
+	<section class="column" data-drop-stage={ props.Column.ID } ondrop={ PostingDropped{Stage: props.Column.ID} }>
 		<header class="column-head">
 			<span>{ props.Column.Label }</span>
 			<span class="count">{ props.Column.Count }</span>
 		</header>
 		if props.Column.Count == 0 {
-			<p class="column-empty">Drop a lead here.</p>
+			<p class="column-empty">Drop a posting here.</p>
 		}
-		for _, lead := range props.Column.Leads {
-			<LeadCardView key={ lead.Key } lead={ lead } />
+		for _, posting := range props.Column.Postings {
+			<PostingCardView key={ posting.Key } posting={ posting } />
 		}
 	</section>
 }
 
 view BacklogRow(props BacklogRowProps) {
 	<article class="backlog-row">
-		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
 		<div class="backlog-main">
-			<button type="button" class="backlog-title" onclick={ CardClicked{ID: props.Lead.ID} }>
-				if props.Lead.Company != "" {
-					<span class="company">{ props.Lead.Company }</span>
+			<button type="button" class="backlog-title" onclick={ CardClicked{ID: props.Posting.ID} }>
+				if props.Posting.Company != "" {
+					<span class="company">{ props.Posting.Company }</span>
 				}
-				if props.Lead.Role != "" {
-					<span class="role">{ props.Lead.Role }</span>
+				if props.Posting.Role != "" {
+					<span class="role">{ props.Posting.Role }</span>
 				} else {
-					<span class="role">{ props.Lead.Title }</span>
+					<span class="role">{ props.Posting.Title }</span>
 				}
 			</button>
 			<div class="chips">
-				if props.Lead.WorkplaceLabel != "" {
-					<span class="chip">{ props.Lead.WorkplaceLabel }</span>
+				if props.Posting.WorkplaceLabel != "" {
+					<span class="chip">{ props.Posting.WorkplaceLabel }</span>
 				}
-				if props.Lead.Location != "" {
-					<span class="chip">{ props.Lead.Location }</span>
+				if props.Posting.Location != "" {
+					<span class="chip">{ props.Posting.Location }</span>
 				}
-				if props.Lead.Salary != "" {
-					<span class="chip">{ props.Lead.Salary }</span>
+				if props.Posting.Salary != "" {
+					<span class="chip">{ props.Posting.Salary }</span>
 				}
-				if props.Lead.NotAJob {
+				if props.Posting.NotAJob {
 					<span class="chip chip-warn">Not a job</span>
 				}
-				if props.Lead.ATSHas {
-					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
+				if props.Posting.ATSHas {
+					<span class="chip { props.Posting.ATSStatusClass }">{ props.Posting.ATSLabel } · { props.Posting.ATSStatusLabel }</span>
 				}
-				if props.Lead.HasRecruiter {
-					<span class="chip">Recruiter: { props.Lead.RecruiterLabel }</span>
+				if props.Posting.HasRecruiter {
+					<span class="chip">Recruiter: { props.Posting.RecruiterLabel }</span>
 				}
 			</div>
-			<p class="meta">{ props.Lead.MetaLabel }</p>
-			if props.Lead.HasError {
-				<p class="card-error">{ props.Lead.ErrorText }</p>
+			<p class="meta">{ props.Posting.MetaLabel }</p>
+			if props.Posting.HasError {
+				<p class="card-error">{ props.Posting.ErrorText }</p>
 			}
 		</div>
 		<div class="backlog-actions">
-			<button type="button" class="btn" onclick={ PromoteClicked{ID: props.Lead.ID} }>Promote</button>
-			<button type="button" class="btn" onclick={ CardClicked{ID: props.Lead.ID} }>Open</button>
+			<button type="button" class="btn" onclick={ PromoteClicked{ID: props.Posting.ID} }>Promote</button>
+			<button type="button" class="btn" onclick={ CardClicked{ID: props.Posting.ID} }>Open</button>
 		</div>
 	</article>
 }
@@ -159,7 +159,7 @@ view CompanyRowView(props CompanyRowProps) {
 					<span class="chip chip-warn">{ props.Company.OpenLabel }</span>
 				}
 			</div>
-			<p class="meta">{ props.Company.LeadLabel }</p>
+			<p class="meta">{ props.Company.PostingLabel }</p>
 			<p class="meta">{ props.Company.SeenLabel }</p>
 			if props.Company.HasWebsite {
 				<a class="company-site" href={ props.Company.Website } target="_blank" rel="noreferrer">{ props.Company.Website }<span class="external-mark">↗</span></a>
@@ -174,14 +174,14 @@ view CompanyRowView(props CompanyRowProps) {
 	</article>
 }
 
-view CompanyLeadRowView(props CompanyLeadRowProps) {
-	<button type="button" class="company-lead" onclick={ CardClicked{ID: props.Lead.LeadID} }>
-		<span class="company-lead-stage">{ props.Lead.StageLabel }</span>
-		<span class="company-lead-main">
-			<span class="company-lead-title">{ props.Lead.DisplayTitle }</span>
-			<span class="meta">{ props.Lead.MetaLabel }</span>
+view CompanyPostingRowView(props CompanyPostingRowProps) {
+	<button type="button" class="company-posting" onclick={ CardClicked{ID: props.Posting.PostingID} }>
+		<span class="company-posting-stage">{ props.Posting.StageLabel }</span>
+		<span class="company-posting-main">
+			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>
+			<span class="meta">{ props.Posting.MetaLabel }</span>
 		</span>
-		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
 	</button>
 }
 
@@ -197,7 +197,7 @@ view RecruiterRowView(props RecruiterRowProps) {
 					<span class="chip chip-warn">{ props.Recruiter.OpenLabel }</span>
 				}
 			</div>
-			<p class="meta">{ props.Recruiter.LeadLabel }</p>
+			<p class="meta">{ props.Recruiter.PostingLabel }</p>
 			<p class="meta">{ props.Recruiter.SeenLabel }</p>
 			if props.Recruiter.Email != "" {
 				<p class="meta">{ props.Recruiter.Email }</p>
@@ -218,14 +218,14 @@ view RecruiterRowView(props RecruiterRowProps) {
 	</article>
 }
 
-view RecruiterLeadRowView(props RecruiterLeadRowProps) {
-	<button type="button" class="company-lead" onclick={ CardClicked{ID: props.Lead.LeadID} }>
-		<span class="company-lead-stage">{ props.Lead.StageLabel }</span>
-		<span class="company-lead-main">
-			<span class="company-lead-title">{ props.Lead.DisplayTitle }</span>
-			<span class="meta">{ props.Lead.MetaLabel }</span>
+view RecruiterPostingRowView(props RecruiterPostingRowProps) {
+	<button type="button" class="company-posting" onclick={ CardClicked{ID: props.Posting.PostingID} }>
+		<span class="company-posting-stage">{ props.Posting.StageLabel }</span>
+		<span class="company-posting-main">
+			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>
+			<span class="meta">{ props.Posting.MetaLabel }</span>
 		</span>
-		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
 	</button>
 }
 

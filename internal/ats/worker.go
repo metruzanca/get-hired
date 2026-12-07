@@ -13,9 +13,9 @@ import (
 	"github.com/metruzanca/get-hired/internal/store"
 )
 
-// JobChecker checks one lead's linked job. Checker implements it.
+// JobChecker checks one posting's linked job. Checker implements it.
 type JobChecker interface {
-	CheckLead(ctx context.Context, lead domain.Lead) (domain.ATSPosting, error)
+	CheckPosting(ctx context.Context, posting domain.Posting) (domain.ATSPosting, error)
 }
 
 // Worker checks linked ATS jobs in the background.
@@ -118,30 +118,30 @@ func (w *Worker) loop() {
 }
 
 func (w *Worker) processOne(ctx context.Context) (bool, error) {
-	lead, ok, err := w.store.ClaimATSCheck(ctx, w.recheck, w.retry, w.noneTTL)
+	posting, ok, err := w.store.ClaimATSCheck(ctx, w.recheck, w.retry, w.noneTTL)
 	if err != nil || !ok {
 		return false, err
 	}
 	callCtx, cancel := context.WithTimeout(ctx, w.callTimeout)
 	defer cancel()
-	posting, err := w.checker.CheckLead(callCtx, lead)
+	checked, err := w.checker.CheckPosting(callCtx, posting)
 	if errors.Is(err, ErrNoLink) {
-		if markErr := w.store.MarkATSNoLink(context.Background(), lead.ID); markErr != nil {
+		if markErr := w.store.MarkATSNoLink(context.Background(), posting.ID); markErr != nil {
 			return true, markErr
 		}
 		return true, nil
 	}
 	if err != nil {
-		if failErr := w.store.FailATSCheck(context.Background(), lead.ID, posting, err.Error()); failErr != nil {
+		if failErr := w.store.FailATSCheck(context.Background(), posting.ID, checked, err.Error()); failErr != nil {
 			return true, failErr
 		}
-		log.Printf("ats: lead %d check failed: %v", lead.ID, err)
+		log.Printf("ats: posting %d check failed: %v", posting.ID, err)
 		return true, nil
 	}
-	if err := w.store.CompleteATSCheck(ctx, lead.ID, posting); err != nil {
+	if err := w.store.CompleteATSCheck(ctx, posting.ID, checked); err != nil {
 		return true, err
 	}
-	log.Printf("ats: lead %d %s job %s (%s)", lead.ID, posting.Status, posting.JobID, posting.Provider)
+	log.Printf("ats: posting %d %s job %s (%s)", posting.ID, checked.Status, checked.JobID, checked.Provider)
 	return true, nil
 }
 
@@ -162,7 +162,7 @@ func (w *Worker) Drain(ctx context.Context) error {
 	}
 }
 
-// QueueAll marks every lead for a fresh check.
+// QueueAll marks every posting for a fresh check.
 func (w *Worker) QueueAll(ctx context.Context) (int64, error) {
 	n, err := w.store.QueueAllATSChecks(ctx)
 	if err != nil {
@@ -172,7 +172,7 @@ func (w *Worker) QueueAll(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
-// Pending reports how many leads still need a first check.
+// Pending reports how many postings still need a first check.
 func (w *Worker) Pending(ctx context.Context) (int, error) {
 	return w.store.CountATSPending(ctx)
 }

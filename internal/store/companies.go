@@ -110,9 +110,9 @@ const companySelect = `
 	       COALESCE(SUM(CASE WHEN l.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
 	       MIN(NULLIF(l.posted_at, '')), MAX(NULLIF(l.posted_at, ''))
 	FROM companies c
-	LEFT JOIN leads l ON l.company_id = c.id`
+	LEFT JOIN postings l ON l.company_id = c.id`
 
-// ListCompanies returns companies with their lead and source counts. Applied
+// ListCompanies returns companies with their posting and source counts. Applied
 // companies sort first, then the most recently seen, then name.
 func (s *Store) ListCompanies(ctx context.Context) ([]domain.Company, error) {
 	rows, err := s.db.QueryContext(ctx, companySelect+`
@@ -171,37 +171,37 @@ func (s *Store) GetCompany(ctx context.Context, id int64) (domain.CompanyDetail,
 		return domain.CompanyDetail{}, err
 	}
 
-	leadRows, err := s.db.QueryContext(ctx, `
+	postingRows, err := s.db.QueryContext(ctx, `
 		SELECT l.id, l.title, l.company, l.role, l.stage, s.plugin, s.label,
 		       l.posted_at, l.score, l.rating_status, l.priority, l.url
-		FROM leads l
+		FROM postings l
 		JOIN sources s ON s.id = l.source_id
 		WHERE l.company_id = ?
 		ORDER BY l.posted_at DESC, l.id DESC`, id)
 	if err != nil {
 		return domain.CompanyDetail{}, err
 	}
-	defer leadRows.Close()
-	var leads []domain.CompanyLead
-	for leadRows.Next() {
-		var lead domain.CompanyLead
+	defer postingRows.Close()
+	var postings []domain.CompanyPosting
+	for postingRows.Next() {
+		var posting domain.CompanyPosting
 		var posted string
 		var score sql.NullInt64
-		if err := leadRows.Scan(
-			&lead.LeadID, &lead.Title, &lead.Company, &lead.Role, &lead.Stage,
-			&lead.SourcePlugin, &lead.SourceLabel, &posted, &score,
-			&lead.RatingStatus, &lead.Priority, &lead.URL,
+		if err := postingRows.Scan(
+			&posting.PostingID, &posting.Title, &posting.Company, &posting.Role, &posting.Stage,
+			&posting.SourcePlugin, &posting.SourceLabel, &posted, &score,
+			&posting.RatingStatus, &posting.Priority, &posting.URL,
 		); err != nil {
 			return domain.CompanyDetail{}, err
 		}
-		lead.PostedAt = parseTime(posted)
-		lead.Score = scanInt(score)
-		leads = append(leads, lead)
+		posting.PostedAt = parseTime(posted)
+		posting.Score = scanInt(score)
+		postings = append(postings, posting)
 	}
-	if err := leadRows.Err(); err != nil {
+	if err := postingRows.Err(); err != nil {
 		return domain.CompanyDetail{}, err
 	}
-	return domain.CompanyDetail{Company: company, Leads: leads}, nil
+	return domain.CompanyDetail{Company: company, Postings: postings}, nil
 }
 
 func scanCompany(row scanner) (domain.Company, error) {
@@ -210,7 +210,7 @@ func scanCompany(row scanner) (domain.Company, error) {
 	var firstSeen, lastSeen sql.NullString
 	err := row.Scan(
 		&c.ID, &c.Name, &c.Website, &c.Notes, &c.AppliedOn, &created, &updated,
-		&c.LeadCount, &c.SourceCount, &c.OpenCount, &firstSeen, &lastSeen,
+		&c.PostingCount, &c.SourceCount, &c.OpenCount, &firstSeen, &lastSeen,
 	)
 	if err != nil {
 		return domain.Company{}, err
@@ -470,7 +470,7 @@ func mergeCompanyTx(ctx context.Context, tx *sql.Tx, from, to int64) error {
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE leads SET company_id = ? WHERE company_id = ?`, to, from,
+		`UPDATE postings SET company_id = ? WHERE company_id = ?`, to, from,
 	); err != nil {
 		return err
 	}
@@ -501,11 +501,11 @@ func mergeCompanyTx(ctx context.Context, tx *sql.Tx, from, to int64) error {
 	return nil
 }
 
-// backfillCompanies links already-rated job leads to companies once after the
+// backfillCompanies links already-rated job postings to companies once after the
 // version 2 migration.
 func (s *Store) backfillCompanies(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, company FROM leads
+		SELECT id, company FROM postings
 		WHERE company_id IS NULL AND rating_status = 'done'
 		  AND is_job_posting = 1 AND company <> ''`)
 	if err != nil {
@@ -538,7 +538,7 @@ func (s *Store) backfillCompanies(ctx context.Context) error {
 			continue
 		}
 		if _, err := s.db.ExecContext(ctx,
-			`UPDATE leads SET company_id = ? WHERE id = ?`, companyID, item.id,
+			`UPDATE postings SET company_id = ? WHERE id = ?`, companyID, item.id,
 		); err != nil {
 			return err
 		}

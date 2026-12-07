@@ -11,12 +11,12 @@ matches in front of you while everything else waits in a searchable backlog.
 - **Backlog** for every ingested post. Low match scores and non-job comments
   stay here, sorted by score, so nothing is discarded and the board stays
   focused.
-- **Companies tab** that groups leads from every source under one company,
+- **Companies tab** that groups postings from every source under one company,
   keeps company notes and a company applied date, and supports search, manual
   entries, and company merges.
-- **Recruiters tab** that tracks the person or agency who supplied a lead, with
-  contact details, notes, and the leads attributed to them.
-- **Manual lead entry** from the board, backlog, Sources page, or a recruiter.
+- **Recruiters tab** that tracks the person or agency who supplied a posting, with
+  contact details, notes, and the postings attributed to them.
+- **Manual posting entry** from the board, backlog, Sources page, or a recruiter.
   Choose the stage and whether it belongs on the board; the choice is locked
   against later rating changes.
 - **AI rating** with one structured OpenRouter call per post. The result
@@ -24,7 +24,7 @@ matches in front of you while everything else waits in a searchable backlog.
   company, role, location, salary, workplace, seniority, tech stack, and visa
   details.
 - **Automatic promotion.** A real job post at or above the threshold moves to
-  the board. Moving a lead out of New locks it active so later ratings cannot
+  the board. Moving a posting out of New locks it active so later ratings cannot
   demote it.
 - **Pluggable sources** over `hashicorp/go-plugin` and gRPC. Plugins run out of
   process, use a host-mediated HTTP client, declare their API version, and
@@ -44,7 +44,7 @@ matches in front of you while everything else waits in a searchable backlog.
   description and details.
 - **Application prefill** that opens the application in Chrome, fills the
   resume-derived fields, attaches a generated PDF, and brings employer-specific
-  questions back into the lead drawer.
+  questions back into the posting drawer.
 
 ## Requirements
 
@@ -73,7 +73,7 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 4. Open **Sources** and click **Sync** on the Hacker News source.
 
 On startup, every loaded plugin's declared sources are added to the database.
-New leads start in the backlog and are rated in the background.
+New postings start in the backlog and are rated in the background.
 
 ## Deployment
 
@@ -100,16 +100,16 @@ starts.
 
 ## How a sync works
 
-1. The host asks the source's plugin for every page of leads.
+1. The host asks the source's plugin for every page of postings.
 2. The plugin uses `Host.Do` for HTTP, so the host applies its user agent,
    timeout, response cap, and per-host rate-limit cooldown. A plugin may ask for
    a different user agent per request.
-3. New leads are inserted and existing ones have their raw post fields
+3. New postings are inserted and existing ones have their raw post fields
    refreshed. Stage, priority, and an existing rating are never reset.
 4. The linked-job worker finds Ashby, Greenhouse, and Workday links, checks
    whether the posting is still open, and stores its verified details.
-5. The rating worker claims pending leads, calls OpenRouter, stores the result,
-   links a job posting to its company, and promotes or keeps the lead according
+5. The rating worker claims pending postings, calls OpenRouter, stores the result,
+   links a job posting to its company, and promotes or keeps the posting according
    to the threshold.
 6. The UI polls a snapshot while ratings or linked-job checks are in progress.
 
@@ -135,66 +135,66 @@ post to the selected model. The response is a JSON schema with these fields:
 
 Ratings run with bounded concurrency and retry transient upstream failures.
 OpenRouter rate limits pause the worker and surface the reason in the UI.
-Tokens and reported cost are stored per lead and totaled in Settings.
+Tokens and reported cost are stored per posting and totaled in Settings.
 
 Reasoning models can spend the whole output budget before writing JSON. The
 client starts with 4096 output tokens and retries once with 8192 and reasoning
 disabled when the model returns empty or truncated content. A failed rating
-keeps the raw model output so the lead drawer can show what went wrong.
+keeps the raw model output so the posting drawer can show what went wrong.
 
 The default threshold is 65. Change it in Settings, then use **Re-rate all** if
 you want the new threshold applied to existing scores.
 
 ## Companies
 
-Companies group leads across sources by a normalized name and company aliases.
+Companies group postings across sources by a normalized name and company aliases.
 A company is created when a rating marks a post as a job and extracts a company
-name, or when a manual lead includes a company. Unrated ingested leads and posts
+name, or when a manual posting includes a company. Unrated ingested postings and posts
 marked as not a job do not create companies.
-Existing rated leads are backfilled once on the schema 2 migration.
+Existing rated postings are backfilled once on the schema 2 migration.
 
 A company carries notes, a website, and a company applied date. The applied date
 is manual, except that a successful in-app application fills it when it is
-empty. If a lead is in Applied, Interviewing, or Offer but the company has no
-applied date, the company detail suggests one. Moving a lead never sets or
+empty. If a posting is in Applied, Interviewing, or Offer but the company has no
+applied date, the company detail suggests one. Moving a posting never sets or
 clears the company applied date.
 
 The Companies tab searches company names, company aliases, websites, and notes.
 It filters by all companies, companies with a company applied date, companies
-without one, or companies with an open lead. You can add a company manually for
+without one, or companies with an open posting. You can add a company manually for
 an application that happened before the app. Renaming a company to an existing
-name performs a company merge: leads, notes, the earliest applied date, and
+name performs a company merge: postings, notes, the earliest applied date, and
 aliases move to the surviving company.
 
 See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
 
-## Manual leads and recruiters
+## Manual postings and recruiters
 
-Not every lead comes from a plugin. Use **New lead** on the Board, Backlog, or
+Not every posting comes from a plugin. Use **New posting** on the Board, Backlog, or
 the Manual source row, or from a recruiter's detail drawer. The form accepts a
 title, company, role, location, workplace, salary, job URL, and notes.
 
-Manual leads keep the stage and board choice made at creation. Ratings still
+Manual postings keep the stage and board choice made at creation. Ratings still
 fill the score, summary, company, and extracted details, but they cannot move a
-manual lead. You can move it by hand at any time. If a job URL is supplied, the
-linked-job checker verifies it like any other lead.
+manual posting. You can move it by hand at any time. If a job URL is supplied, the
+linked-job checker verifies it like any other posting.
 
 The Manual source is a real row on the Sources page. It is disabled, has no sync
-action, and only exists to group hand-entered leads and offer the New lead
+action, and only exists to group hand-entered postings and offer the New posting
 action.
 
 **Recruiters** are tracked separately from companies. A recruiter has a name,
-agency, email, phone, profile URL, and notes. One lead can be linked to one
+agency, email, phone, profile URL, and notes. One posting can be linked to one
 recruiter. Recruiters are matched by normalized name and agency, so the same
 name at two agencies stays separate. Use the Recruiters tab to search, add,
-edit, delete, and see every lead a recruiter supplied. Deleting a recruiter keeps
-the leads and clears their recruiter link.
+edit, delete, and see every posting a recruiter supplied. Deleting a recruiter keeps
+the postings and clears their recruiter link.
 
 ## Linked jobs
 
-A lead often links to an Ashby, Greenhouse, or Workday posting. The app detects
+A posting often links to an Ashby, Greenhouse, or Workday posting. The app detects
 that link, fetches the public job data, and records whether the posting is still
-open. The lead drawer shows the provider, the verified status, the verified
+open. The posting drawer shows the provider, the verified status, the verified
 description, and a direct application link.
 
 - **Greenhouse** uses the public job board API and recognizes embedded
@@ -204,16 +204,16 @@ description, and a direct application link.
 - **Workday** uses the public `wday/cxs` detail endpoint.
 
 A 404 is treated as closed. Network and login failures are recorded as check
-failures, not as closed jobs. Checks run in the background for new leads and
+failures, not as closed jobs. Checks run in the background for new postings and
 re-run after `GH_ATS_RECHECK` (24 hours by default). The Sources page has a
-Check linked jobs button, and the drawer has a per-lead Re-check link action.
+Check linked jobs button, and the drawer has a per-posting Re-check link action.
 Closed jobs are flagged but not moved automatically, so the user-owned priority
 rule still applies. See [`docs/ats.md`](docs/ats.md) for provider details,
 statuses, and troubleshooting.
 
 ## Applying
 
-When a verified link has a supported application page, the lead drawer shows an
+When a verified link has a supported application page, the posting drawer shows an
 Apply button. The app opens a real Chrome window, fills the basic fields from
 the master resume, attaches the generated resume PDF, and brings the remaining
 employer questions back into the drawer. Fill those in the app, click Save
@@ -229,7 +229,7 @@ answers and check, then Submit application.
   and the drawer has Confirm submitted to record the result.
 - Applications always pass through a review and submit step. There is no silent
   auto-submit.
-- A successful submission moves the lead to Applied and sets the company applied
+- A successful submission moves the posting to Applied and sets the company applied
   date when the company does not already have one.
 
 ### Application resume PDF
@@ -293,7 +293,7 @@ The domain vocabulary is in [`GLOSSARY.md`](GLOSSARY.md). The plugin API is a
 small gRPC service:
 
 ```go
-type Leads interface {
+type Postings interface {
 	Meta() Meta
 	Fetch(ctx context.Context, req FetchRequest, h Host) (FetchResult, error)
 }
@@ -305,7 +305,7 @@ type Host interface {
 }
 ```
 
-A plugin returns leads with a durable `ExternalID`, a URL, a heading, the full
+A plugin returns postings with a durable `ExternalID`, a URL, a heading, the full
 post text, an author, a posted time, and extracted links. The host deduplicates
 on `(source, external ID)`. See [`docs/plugins.md`](docs/plugins.md) for the
 wire protocol, pagination, error types, and a minimal plugin.
@@ -330,7 +330,7 @@ a fallback.
 ## Manual search workflows
 
 Some useful sources cannot be honest plugins. Search those by hand and add a
-company manually when a lead is worth tracking.
+company manually when a posting is worth tracking.
 
 ### LinkedIn early applicants
 
@@ -364,7 +364,7 @@ the verified data sources, the filter rules, and the open design decision.
 
 ## Data and privacy
 
-- The SQLite database holds sources, leads, companies, settings, the resume
+- The SQLite database holds sources, postings, companies, settings, the resume
   copy, and ratings.
 - Company notes, recruiter contacts and notes, and the company applied date stay
   local. They are not sent to OpenRouter.
@@ -377,7 +377,7 @@ the verified data sources, the filter rules, and the open design decision.
   takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` are not passed to them.
-- The app does not delete old leads when a new HN thread appears. Everything
+- The app does not delete old postings when a new HN thread appears. Everything
   stays available in the backlog.
 
 ## Development
@@ -427,7 +427,7 @@ GLOSSARY.md              domain vocabulary
 - Companies come only from rated job postings. If ratings are not configured,
   the Companies tab stays empty until you add companies manually.
 - The company applied date is normally manual. A successful in-app application
-  sets it when it is empty; moving a lead to Applied by hand does not.
+  sets it when it is empty; moving a posting to Applied by hand does not.
 - There is no LinkedIn or TrueUp ingestion. See
   [Manual search workflows](#manual-search-workflows) for the by-hand process.
 - Application automation drives Chrome on the machine running get hired. If you

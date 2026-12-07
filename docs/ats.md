@@ -1,6 +1,6 @@
 # Linked jobs and applications
 
-A lead is one post from a source. The job itself often lives on an applicant
+A posting is one post from a source. The job itself often lives on an applicant
 tracking system (ATS). get hired reads that linked job, keeps its verified
 details, and can drive the application form.
 
@@ -14,7 +14,7 @@ Supported ATSs:
 
 ## Status
 
-Each lead has one linked-job status:
+Each posting has one linked-job status:
 
 - `open`: the provider returned a live posting.
 - `closed`: the provider returned 404 for the posting.
@@ -28,13 +28,13 @@ automatically, because the user owns stage and priority changes.
 
 ## Re-checks
 
-New leads are checked in the background after sync. Results are reused for
+New postings are checked in the background after sync. Results are reused for
 `GH_ATS_RECHECK` (24 hours by default). Failed checks retry after
-`GH_ATS_RETRY` (one hour by default). Use the Sources page button or the lead
+`GH_ATS_RETRY` (one hour by default). Use the Sources page button or the posting
 drawer action to force a check.
 
 Ashby board responses are cached in memory for ten minutes so checking many
-leads from the same board does not refetch the full board. All public requests
+postings from the same board does not refetch the full board. All public requests
 go through a shared rate-limited client with per-host pacing and cooldown.
 
 ## Applying
@@ -42,10 +42,10 @@ go through a shared rate-limited client with per-host pacing and cooldown.
 The Apply action is available when the linked job has an application URL. The
 app opens Chrome, fills the fields it can derive from the master resume, and
 attaches the generated resume PDF. Employer-specific questions are shown in the
-lead drawer. You can also answer them in the browser.
+posting drawer. You can also answer them in the browser.
 
 The flow always stops for a review and submit step. It never submits silently.
-A confirmed submission records the answers, moves the lead to Applied, and sets
+A confirmed submission records the answers, moves the posting to Applied, and sets
 the company applied date if it is empty.
 
 ### Greenhouse

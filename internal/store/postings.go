@@ -11,7 +11,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
-const leadColumns = `
+const postingColumns = `
 	l.id, l.source_id, l.company_id, l.recruiter_id,
 	COALESCE(r.name, ''), COALESCE(r.agency, ''),
 	s.plugin, s.label, l.external_id, l.url, l.title,
@@ -32,9 +32,9 @@ type UpsertResult struct {
 	UpdatedCount int
 }
 
-// UpsertLeads inserts new leads and refreshes the source-owned fields of
+// UpsertPostings inserts new postings and refreshes the source-owned fields of
 // existing ones. It never resets stage, priority, or a rating.
-func (s *Store) UpsertLeads(ctx context.Context, sourceID int64, leads []domain.LeadInput) (UpsertResult, error) {
+func (s *Store) UpsertPostings(ctx context.Context, sourceID int64, postings []domain.PostingInput) (UpsertResult, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return UpsertResult{}, err
@@ -44,53 +44,53 @@ func (s *Store) UpsertLeads(ctx context.Context, sourceID int64, leads []domain.
 	var result UpsertResult
 	seen := map[string]bool{}
 	now := dbTime(time.Now())
-	for _, lead := range leads {
-		lead.ExternalID = strings.TrimSpace(lead.ExternalID)
-		if lead.ExternalID == "" || seen[lead.ExternalID] {
+	for _, posting := range postings {
+		posting.ExternalID = strings.TrimSpace(posting.ExternalID)
+		if posting.ExternalID == "" || seen[posting.ExternalID] {
 			continue
 		}
-		seen[lead.ExternalID] = true
-		lead.Title = strings.TrimSpace(lead.Title)
-		if lead.Title == "" {
-			lead.Title = "Untitled lead"
+		seen[posting.ExternalID] = true
+		posting.Title = strings.TrimSpace(posting.Title)
+		if posting.Title == "" {
+			posting.Title = "Untitled posting"
 		}
-		lead.URL = strings.TrimSpace(lead.URL)
-		lead.Body = strings.TrimSpace(lead.Body)
-		lead.Author = strings.TrimSpace(lead.Author)
-		lead.Company = strings.TrimSpace(lead.Company)
-		lead.Role = strings.TrimSpace(lead.Role)
-		links := marshalStrings(lead.Links)
+		posting.URL = strings.TrimSpace(posting.URL)
+		posting.Body = strings.TrimSpace(posting.Body)
+		posting.Author = strings.TrimSpace(posting.Author)
+		posting.Company = strings.TrimSpace(posting.Company)
+		posting.Role = strings.TrimSpace(posting.Role)
+		links := marshalStrings(posting.Links)
 
 		var existingID int64
 		var existingLinks, existingURL string
 		err := tx.QueryRowContext(ctx,
-			`SELECT id, links, url FROM leads WHERE source_id = ? AND external_id = ?`,
-			sourceID, lead.ExternalID,
+			`SELECT id, links, url FROM postings WHERE source_id = ? AND external_id = ?`,
+			sourceID, posting.ExternalID,
 		).Scan(&existingID, &existingLinks, &existingURL)
 		switch {
 		case err == nil:
-			resetATS := existingLinks != links || existingURL != lead.URL
+			resetATS := existingLinks != links || existingURL != posting.URL
 			if resetATS {
 				if _, err := tx.ExecContext(ctx,
-					`UPDATE leads SET url = ?, title = ?, body = ?, author = ?,
+					`UPDATE postings SET url = ?, title = ?, body = ?, author = ?,
 						posted_at = ?, links = ?, updated_at = ?,
 						ats_provider = '', ats_job_id = '', ats_url = '', ats_apply_url = '',
 						ats_status = '', ats_title = '', ats_company = '', ats_location = '',
 						ats_workplace = '', ats_salary = '', ats_description = '',
 						ats_error = '', ats_checked_at = '', ats_details_json = ''
 					 WHERE id = ?`,
-					lead.URL, lead.Title, lead.Body, lead.Author,
-					dbTime(lead.PostedAt), links, now, existingID,
+					posting.URL, posting.Title, posting.Body, posting.Author,
+					dbTime(posting.PostedAt), links, now, existingID,
 				); err != nil {
 					return UpsertResult{}, err
 				}
 			} else {
 				if _, err := tx.ExecContext(ctx,
-					`UPDATE leads SET url = ?, title = ?, body = ?, author = ?,
+					`UPDATE postings SET url = ?, title = ?, body = ?, author = ?,
 						posted_at = ?, links = ?, updated_at = ?
 					 WHERE id = ?`,
-					lead.URL, lead.Title, lead.Body, lead.Author,
-					dbTime(lead.PostedAt), links, now, existingID,
+					posting.URL, posting.Title, posting.Body, posting.Author,
+					dbTime(posting.PostedAt), links, now, existingID,
 				); err != nil {
 					return UpsertResult{}, err
 				}
@@ -98,13 +98,13 @@ func (s *Store) UpsertLeads(ctx context.Context, sourceID int64, leads []domain.
 			result.UpdatedCount++
 		case errors.Is(err, sql.ErrNoRows):
 			res, err := tx.ExecContext(ctx,
-				`INSERT INTO leads(
+				`INSERT INTO postings(
 					source_id, external_id, url, title, company, role, body, author,
 					posted_at, links, stage, priority, rating_status, created_at, updated_at
 				 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				sourceID, lead.ExternalID, lead.URL, lead.Title, lead.Company, lead.Role,
-				lead.Body, lead.Author, dbTime(lead.PostedAt), links,
-				domain.StageLead, domain.PriorityBacklog, domain.RatingPending, now, now,
+				sourceID, posting.ExternalID, posting.URL, posting.Title, posting.Company, posting.Role,
+				posting.Body, posting.Author, dbTime(posting.PostedAt), links,
+				domain.StageNew, domain.PriorityBacklog, domain.RatingPending, now, now,
 			)
 			if err != nil {
 				return UpsertResult{}, err
@@ -125,9 +125,9 @@ func (s *Store) UpsertLeads(ctx context.Context, sourceID int64, leads []domain.
 	return result, nil
 }
 
-// ListBoard returns active leads, best match first.
-func (s *Store) ListBoard(ctx context.Context) ([]domain.Lead, error) {
-	return s.listLeads(ctx,
+// ListBoard returns active postings, best match first.
+func (s *Store) ListBoard(ctx context.Context) ([]domain.Posting, error) {
+	return s.listPostings(ctx,
 		`WHERE l.priority = ?
 		 ORDER BY CASE WHEN l.score IS NULL THEN 1 ELSE 0 END,
 		          l.score DESC, l.posted_at DESC`,
@@ -135,12 +135,12 @@ func (s *Store) ListBoard(ctx context.Context) ([]domain.Lead, error) {
 	)
 }
 
-// ListBacklog returns low-priority and unrated leads, best match first.
-func (s *Store) ListBacklog(ctx context.Context, limit int) ([]domain.Lead, error) {
+// ListBacklog returns low-priority and unrated postings, best match first.
+func (s *Store) ListBacklog(ctx context.Context, limit int) ([]domain.Posting, error) {
 	if limit <= 0 {
 		limit = 2000
 	}
-	return s.listLeads(ctx,
+	return s.listPostings(ctx,
 		`WHERE l.priority = ?
 		 ORDER BY CASE WHEN l.score IS NULL THEN 1 ELSE 0 END,
 		          l.score DESC, l.posted_at DESC
@@ -149,9 +149,9 @@ func (s *Store) ListBacklog(ctx context.Context, limit int) ([]domain.Lead, erro
 	)
 }
 
-func (s *Store) listLeads(ctx context.Context, tail string, args ...any) ([]domain.Lead, error) {
-	query := `SELECT ` + leadColumns + `
-		FROM leads l
+func (s *Store) listPostings(ctx context.Context, tail string, args ...any) ([]domain.Posting, error) {
+	query := `SELECT ` + postingColumns + `
+		FROM postings l
 		JOIN sources s ON s.id = l.source_id
 		LEFT JOIN recruiters r ON r.id = l.recruiter_id
 		` + tail
@@ -160,29 +160,29 @@ func (s *Store) listLeads(ctx context.Context, tail string, args ...any) ([]doma
 		return nil, err
 	}
 	defer rows.Close()
-	var out []domain.Lead
+	var out []domain.Posting
 	for rows.Next() {
-		lead, err := scanLead(rows)
+		posting, err := scanPosting(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, lead)
+		out = append(out, posting)
 	}
 	return out, rows.Err()
 }
 
-func (s *Store) GetLead(ctx context.Context, id int64) (domain.Lead, error) {
+func (s *Store) GetPosting(ctx context.Context, id int64) (domain.Posting, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT `+leadColumns+`
-		 FROM leads l
+		`SELECT `+postingColumns+`
+		 FROM postings l
 		 JOIN sources s ON s.id = l.source_id
 		 LEFT JOIN recruiters r ON r.id = l.recruiter_id
 		 WHERE l.id = ?`, id)
-	return scanLead(row)
+	return scanPosting(row)
 }
 
-func scanLead(row scanner) (domain.Lead, error) {
-	var l domain.Lead
+func scanPosting(row scanner) (domain.Posting, error) {
+	var l domain.Posting
 	var posted, rated, checked, created, updated string
 	var links, tech string
 	var locked int
@@ -202,7 +202,7 @@ func scanLead(row scanner) (domain.Lead, error) {
 		&created, &updated,
 	)
 	if err != nil {
-		return domain.Lead{}, err
+		return domain.Posting{}, err
 	}
 	l.PostedAt = parseTime(posted)
 	l.ATSCheckedAt = parseTime(checked)
@@ -225,22 +225,22 @@ func scanLead(row scanner) (domain.Lead, error) {
 	return l, nil
 }
 
-// MoveLead changes a lead's stage. Moving it out of Leads means the user is
+// MovePosting changes a posting's stage. Moving it out of Postings means the user is
 // pursuing it, so it becomes active and locked against automatic demotion.
-func (s *Store) MoveLead(ctx context.Context, id int64, stage string) error {
+func (s *Store) MovePosting(ctx context.Context, id int64, stage string) error {
 	if !domain.ValidStage(stage) {
 		return fmt.Errorf("unknown stage %q", stage)
 	}
 	now := dbTime(time.Now())
 	var err error
-	if stage == domain.StageLead {
+	if stage == domain.StageNew {
 		_, err = s.db.ExecContext(ctx,
-			`UPDATE leads SET stage = ?, updated_at = ? WHERE id = ?`,
+			`UPDATE postings SET stage = ?, updated_at = ? WHERE id = ?`,
 			stage, now, id,
 		)
 	} else {
 		_, err = s.db.ExecContext(ctx,
-			`UPDATE leads SET stage = ?, priority = ?, priority_locked = 1, updated_at = ? WHERE id = ?`,
+			`UPDATE postings SET stage = ?, priority = ?, priority_locked = 1, updated_at = ? WHERE id = ?`,
 			stage, domain.PriorityActive, now, id,
 		)
 	}
@@ -252,14 +252,14 @@ func (s *Store) SetPriority(ctx context.Context, id int64, priority string, lock
 		return fmt.Errorf("unknown priority %q", priority)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET priority = ?, priority_locked = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE postings SET priority = ?, priority_locked = ?, updated_at = ? WHERE id = ?`,
 		priority, boolInt(locked), dbTime(time.Now()), id,
 	)
 	return err
 }
 
-func (s *Store) DeleteLead(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM leads WHERE id = ?`, id)
+func (s *Store) DeletePosting(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM postings WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -270,9 +270,9 @@ func (s *Store) DeleteLead(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (s *Store) CountLeads(ctx context.Context) (int, error) {
+func (s *Store) CountPostings(ctx context.Context) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM leads`).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM postings`).Scan(&n)
 	return n, err
 }
 
@@ -285,7 +285,7 @@ func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
 		        COALESCE(SUM(prompt_tokens), 0),
 		        COALESCE(SUM(completion_tokens), 0),
 		        COALESCE(SUM(cost_usd), 0)
-		 FROM leads GROUP BY priority, rating_status`)
+		 FROM postings GROUP BY priority, rating_status`)
 	if err != nil {
 		return domain.Stats{}, err
 	}
@@ -321,7 +321,7 @@ func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
 		return domain.Stats{}, err
 	}
 	atsRows, err := s.db.QueryContext(ctx,
-		`SELECT ats_status, COUNT(*) FROM leads GROUP BY ats_status`)
+		`SELECT ats_status, COUNT(*) FROM postings GROUP BY ats_status`)
 	if err != nil {
 		return domain.Stats{}, err
 	}

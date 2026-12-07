@@ -27,9 +27,9 @@ func NewChecker(client *http.Client) *Checker {
 	}
 }
 
-// CheckLead finds the first supported ATS link on a lead and checks it.
-func (c *Checker) CheckLead(ctx context.Context, lead domain.Lead) (domain.ATSPosting, error) {
-	ref, ok := c.ResolveLead(ctx, lead)
+// CheckPosting finds the first supported ATS link on a posting and checks it.
+func (c *Checker) CheckPosting(ctx context.Context, posting domain.Posting) (domain.ATSPosting, error) {
+	ref, ok := c.ResolvePosting(ctx, posting)
 	if !ok {
 		return domain.ATSPosting{}, ErrNoLink
 	}
@@ -50,13 +50,13 @@ func (c *Checker) CheckRef(ctx context.Context, ref Ref) (domain.ATSPosting, err
 	}
 }
 
-// ResolveLead scans a lead's links before its own URL. The post URL is often
+// ResolvePosting scans a posting's links before its own URL. The post URL is often
 // the discussion page, while the job is in one of the links.
-func (c *Checker) ResolveLead(ctx context.Context, lead domain.Lead) (Ref, bool) {
-	candidates := make([]string, 0, len(lead.Links)+4)
-	candidates = append(candidates, lead.Links...)
-	candidates = append(candidates, lead.URL)
-	candidates = append(candidates, urlsFromText(lead.Body)...)
+func (c *Checker) ResolvePosting(ctx context.Context, posting domain.Posting) (Ref, bool) {
+	candidates := make([]string, 0, len(posting.Links)+4)
+	candidates = append(candidates, posting.Links...)
+	candidates = append(candidates, posting.URL)
+	candidates = append(candidates, urlsFromText(posting.Body)...)
 	seen := map[string]bool{}
 	embedded := make([]string, 0, 3)
 	for _, raw := range candidates {

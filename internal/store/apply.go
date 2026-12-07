@@ -121,10 +121,10 @@ func (s *Store) SaveApplicationAnswers(ctx context.Context, answers []Applicatio
 	return tx.Commit()
 }
 
-// ApplicationRecord is one application attempt for a lead.
+// ApplicationRecord is one application attempt for a posting.
 type ApplicationRecord struct {
 	ID           int64
-	LeadID       int64
+	PostingID    int64
 	Provider     string
 	Status       string
 	URL          string
@@ -135,12 +135,12 @@ type ApplicationRecord struct {
 	SubmittedAt  time.Time
 }
 
-func (s *Store) CreateApplication(ctx context.Context, leadID int64, provider, url string) (int64, error) {
+func (s *Store) CreateApplication(ctx context.Context, postingID int64, provider, url string) (int64, error) {
 	now := dbTime(time.Now())
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO applications(lead_id, provider, status, url, started_at)
+		`INSERT INTO applications(posting_id, provider, status, url, started_at)
 		 VALUES(?, ?, 'started', ?, ?)`,
-		leadID, provider, url, now,
+		postingID, provider, url, now,
 	)
 	if err != nil {
 		return 0, err
@@ -165,14 +165,14 @@ func (s *Store) FailApplication(ctx context.Context, id int64, message string) e
 	return err
 }
 
-func (s *Store) LatestApplicationForLead(ctx context.Context, leadID int64) (ApplicationRecord, bool, error) {
+func (s *Store) LatestApplicationForPosting(ctx context.Context, postingID int64) (ApplicationRecord, bool, error) {
 	var a ApplicationRecord
 	var started, submitted string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, lead_id, provider, status, url, confirmation, error, answers_json,
+		`SELECT id, posting_id, provider, status, url, confirmation, error, answers_json,
 			started_at, submitted_at
-		 FROM applications WHERE lead_id = ? ORDER BY id DESC LIMIT 1`, leadID,
-	).Scan(&a.ID, &a.LeadID, &a.Provider, &a.Status, &a.URL, &a.Confirmation,
+		 FROM applications WHERE posting_id = ? ORDER BY id DESC LIMIT 1`, postingID,
+	).Scan(&a.ID, &a.PostingID, &a.Provider, &a.Status, &a.URL, &a.Confirmation,
 		&a.Error, &a.AnswersJSON, &started, &submitted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ApplicationRecord{}, false, nil

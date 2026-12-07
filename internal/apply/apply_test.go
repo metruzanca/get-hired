@@ -50,12 +50,12 @@ func TestApplyDetectsLoginPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	upserted, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{ExternalID: "1", Title: "Acme | Engineer"}})
+	upserted, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{ExternalID: "1", Title: "Acme | Engineer"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	leadID := upserted.NewIDs[0]
-	if err := st.CompleteATSCheck(ctx, leadID, domain.ATSPosting{
+	postingID := upserted.NewIDs[0]
+	if err := st.CompleteATSCheck(ctx, postingID, domain.ATSPosting{
 		Provider: domain.ATSWorkday,
 		JobID:    "R1",
 		URL:      srv.URL,
@@ -64,13 +64,13 @@ func TestApplyDetectsLoginPage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, leadID)
+	posting, err := st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mgr := New(st, fakeResumes{}, Options{Headless: true, Timeout: 20 * time.Second})
 	defer mgr.CloseAll()
-	view, err := mgr.Start(ctx, lead)
+	view, err := mgr.Start(ctx, posting)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestApplyFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	upserted, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	upserted, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Engineer",
 		Company:    "Acme",
@@ -142,8 +142,8 @@ func TestApplyFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leadID := upserted.NewIDs[0]
-	if err := st.CompleteATSCheck(ctx, leadID, domain.ATSPosting{
+	postingID := upserted.NewIDs[0]
+	if err := st.CompleteATSCheck(ctx, postingID, domain.ATSPosting{
 		Provider: domain.ATSGreenhouse,
 		JobID:    "1",
 		URL:      srv.URL,
@@ -152,14 +152,14 @@ func TestApplyFlow(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, leadID)
+	posting, err := st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	mgr := New(st, fakeResumes{}, Options{Headless: true, Timeout: 20 * time.Second})
 	defer mgr.CloseAll()
-	view, err := mgr.Start(ctx, lead)
+	view, err := mgr.Start(ctx, posting)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,14 +205,14 @@ func TestApplyFlow(t *testing.T) {
 	if !strings.Contains(strings.ToLower(view.Confirmation), "submitted") {
 		t.Fatalf("confirmation = %q", view.Confirmation)
 	}
-	lead, err = st.GetLead(ctx, leadID)
+	posting, err = st.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.Stage != domain.StageApplied {
-		t.Fatalf("stage = %q", lead.Stage)
+	if posting.Stage != domain.StageApplied {
+		t.Fatalf("stage = %q", posting.Stage)
 	}
-	record, ok, err := st.LatestApplicationForLead(ctx, leadID)
+	record, ok, err := st.LatestApplicationForPosting(ctx, postingID)
 	if err != nil || !ok {
 		t.Fatalf("record = %+v ok = %t err = %v", record, ok, err)
 	}

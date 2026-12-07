@@ -23,7 +23,7 @@ func (f *fakeRater) Rate(context.Context, openrouter.RateInput) (openrouter.Rate
 	return f.rating, f.err
 }
 
-func workerTest(t *testing.T) (*store.Store, domain.Lead, *fakeRater, *Worker) {
+func workerTest(t *testing.T) (*store.Store, domain.Posting, *fakeRater, *Worker) {
 	t.Helper()
 	ctx := context.Background()
 	st, err := store.Open(":memory:")
@@ -35,7 +35,7 @@ func workerTest(t *testing.T) (*store.Store, domain.Lead, *fakeRater, *Worker) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.UpsertLeads(ctx, src.ID, []domain.LeadInput{{
+	res, err := st.UpsertPostings(ctx, src.ID, []domain.PostingInput{{
 		ExternalID: "1",
 		Title:      "Acme | Backend Engineer",
 		Company:    "Acme",
@@ -45,7 +45,7 @@ func workerTest(t *testing.T) (*store.Store, domain.Lead, *fakeRater, *Worker) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(ctx, res.NewIDs[0])
+	posting, err := st.GetPosting(ctx, res.NewIDs[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,11 +69,11 @@ func workerTest(t *testing.T) (*store.Store, domain.Lead, *fakeRater, *Worker) {
 		Usage: domain.Usage{PromptTokens: 10, CompletionTokens: 5, CostUSD: 0.001},
 	}}
 	w.newRater = func(store.Settings) Rater { return fake }
-	return st, lead, fake, w
+	return st, posting, fake, w
 }
 
 func TestDrainPromotesGoodMatch(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
@@ -81,12 +81,12 @@ func TestDrainPromotesGoodMatch(t *testing.T) {
 	if fake.calls != 1 {
 		t.Fatalf("calls = %d", fake.calls)
 	}
-	got, err := st.GetLead(ctx, lead.ID)
+	got, err := st.GetPosting(ctx, posting.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.RatingStatus != domain.RatingDone || got.Score == nil || *got.Score != 82 {
-		t.Fatalf("lead = %+v", got)
+		t.Fatalf("posting = %+v", got)
 	}
 	if got.Priority != domain.PriorityActive {
 		t.Fatalf("priority = %q", got.Priority)
@@ -97,20 +97,20 @@ func TestDrainPromotesGoodMatch(t *testing.T) {
 }
 
 func TestDrainKeepsLowMatchInBacklog(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	fake.rating.Rating.Score = 20
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.Priority != domain.PriorityBacklog {
 		t.Fatalf("priority = %q", got.Priority)
 	}
 }
 
 func TestDrainDoesNothingWithoutConfig(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	w.settings = func(context.Context) (store.Settings, error) { return store.Settings{}, nil }
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
@@ -119,14 +119,14 @@ func TestDrainDoesNothingWithoutConfig(t *testing.T) {
 	if fake.calls != 0 {
 		t.Fatalf("calls = %d", fake.calls)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingPending {
 		t.Fatalf("status = %q", got.RatingStatus)
 	}
 }
 
 func TestDrainPausesOnRateLimit(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	fake.err = &openrouter.RateLimitError{RetryAfter: time.Minute, Message: "slow down"}
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
@@ -135,7 +135,7 @@ func TestDrainPausesOnRateLimit(t *testing.T) {
 	if fake.calls != 1 {
 		t.Fatalf("calls = %d", fake.calls)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingPending {
 		t.Fatalf("status = %q", got.RatingStatus)
 	}
@@ -146,7 +146,7 @@ func TestDrainPausesOnRateLimit(t *testing.T) {
 }
 
 func TestDrainStopsOnFatalError(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	fake.err = &openrouter.APIError{Status: 401, Message: "invalid key"}
 	ctx := context.Background()
 	err := w.Drain(ctx)
@@ -157,7 +157,7 @@ func TestDrainStopsOnFatalError(t *testing.T) {
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error = %v", err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingPending {
 		t.Fatalf("status = %q", got.RatingStatus)
 	}
@@ -166,14 +166,14 @@ func TestDrainStopsOnFatalError(t *testing.T) {
 	}
 }
 
-func TestDrainRecordsPerLeadFailure(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+func TestDrainRecordsPerPostingFailure(t *testing.T) {
+	st, posting, fake, w := workerTest(t)
 	fake.err = errors.New("model returned nonsense")
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingError {
 		t.Fatalf("status = %q", got.RatingStatus)
 	}
@@ -195,7 +195,7 @@ func TestWakeClearsFatal(t *testing.T) {
 }
 
 func TestDrainStoresRawResponseOnFailure(t *testing.T) {
-	st, lead, fake, w := workerTest(t)
+	st, posting, fake, w := workerTest(t)
 	fake.err = &openrouter.ResponseError{
 		Message:         "OpenRouter returned an empty response",
 		Raw:             "partial model output",
@@ -206,7 +206,7 @@ func TestDrainStoresRawResponseOnFailure(t *testing.T) {
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetLead(ctx, lead.ID)
+	got, _ := st.GetPosting(ctx, posting.ID)
 	if got.RatingStatus != domain.RatingError {
 		t.Fatalf("status = %q", got.RatingStatus)
 	}

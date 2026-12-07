@@ -42,7 +42,7 @@ func New(apiKey, model string) *Client {
 type RateInput struct {
 	ResumeJSON  string
 	Preferences string
-	Lead        domain.Lead
+	Posting     domain.Posting
 }
 
 // RateResult is the parsed rating plus the raw model output for audit.
@@ -52,7 +52,7 @@ type RateResult struct {
 	Usage  domain.Usage
 }
 
-// Rate matches one lead against the resume.
+// Rate matches one posting against the resume.
 func (c *Client) Rate(ctx context.Context, in RateInput) (RateResult, error) {
 	if strings.TrimSpace(c.APIKey) == "" {
 		return RateResult{}, errors.New("OpenRouter API key is not set")

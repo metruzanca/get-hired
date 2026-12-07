@@ -57,7 +57,7 @@ func TestRateParsesStructuredResponse(t *testing.T) {
 	})
 	res, err := c.Rate(context.Background(), RateInput{
 		ResumeJSON: `{"basics":{"name":"Ada"}}`,
-		Lead: domain.Lead{
+		Posting: domain.Posting{
 			SourcePlugin: "hn-whoishiring",
 			Title:        "Acme | Backend Engineer",
 			Body:         "Go and Postgres.",

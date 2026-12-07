@@ -38,7 +38,7 @@ const recruiterSelect = `
 	       COALESCE(MIN(NULLIF(l.posted_at, '')), ''),
 	       COALESCE(MAX(NULLIF(l.posted_at, '')), '')
 	FROM recruiters r
-	LEFT JOIN leads l ON l.recruiter_id = r.id`
+	LEFT JOIN postings l ON l.recruiter_id = r.id`
 
 // CreateRecruiter adds a recruiter or returns the existing one with the same
 // name and agency.
@@ -168,39 +168,39 @@ func (s *Store) GetRecruiter(ctx context.Context, id int64) (domain.RecruiterDet
 	if err != nil {
 		return domain.RecruiterDetail{}, err
 	}
-	leads, err := s.recruiterLeads(ctx, id)
+	postings, err := s.recruiterPostings(ctx, id)
 	if err != nil {
 		return domain.RecruiterDetail{}, err
 	}
-	return domain.RecruiterDetail{Recruiter: recruiter, Leads: leads}, nil
+	return domain.RecruiterDetail{Recruiter: recruiter, Postings: postings}, nil
 }
 
-func (s *Store) recruiterLeads(ctx context.Context, id int64) ([]domain.RecruiterLead, error) {
+func (s *Store) recruiterPostings(ctx context.Context, id int64) ([]domain.RecruiterPosting, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT l.id, l.title, l.company, l.role, l.stage, s.plugin, s.label,
 		        l.posted_at, l.score, l.rating_status, l.priority, l.url
-		 FROM leads l JOIN sources s ON s.id = l.source_id
+		 FROM postings l JOIN sources s ON s.id = l.source_id
 		 WHERE l.recruiter_id = ?
 		 ORDER BY l.posted_at DESC, l.id DESC`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []domain.RecruiterLead
+	var out []domain.RecruiterPosting
 	for rows.Next() {
-		var lead domain.RecruiterLead
+		var posting domain.RecruiterPosting
 		var posted string
 		var score sql.NullInt64
 		if err := rows.Scan(
-			&lead.LeadID, &lead.Title, &lead.Company, &lead.Role, &lead.Stage,
-			&lead.SourcePlugin, &lead.SourceLabel, &posted, &score,
-			&lead.RatingStatus, &lead.Priority, &lead.URL,
+			&posting.PostingID, &posting.Title, &posting.Company, &posting.Role, &posting.Stage,
+			&posting.SourcePlugin, &posting.SourceLabel, &posted, &score,
+			&posting.RatingStatus, &posting.Priority, &posting.URL,
 		); err != nil {
 			return nil, err
 		}
-		lead.PostedAt = parseTime(posted)
-		lead.Score = scanInt(score)
-		out = append(out, lead)
+		posting.PostedAt = parseTime(posted)
+		posting.Score = scanInt(score)
+		out = append(out, posting)
 	}
 	return out, rows.Err()
 }
@@ -210,7 +210,7 @@ func scanRecruiter(row scanner) (domain.Recruiter, error) {
 	var created, updated, firstSeen, lastSeen string
 	err := row.Scan(
 		&r.ID, &r.Name, &r.Agency, &r.Email, &r.Phone, &r.URL, &r.Notes,
-		&created, &updated, &r.LeadCount, &r.OpenCount, &firstSeen, &lastSeen,
+		&created, &updated, &r.PostingCount, &r.OpenCount, &firstSeen, &lastSeen,
 	)
 	if err != nil {
 		return domain.Recruiter{}, err
@@ -222,8 +222,8 @@ func scanRecruiter(row scanner) (domain.Recruiter, error) {
 	return r, nil
 }
 
-// SetLeadRecruiter assigns or clears the recruiter on a lead.
-func (s *Store) SetLeadRecruiter(ctx context.Context, leadID, recruiterID int64) error {
+// SetPostingRecruiter assigns or clears the recruiter on a posting.
+func (s *Store) SetPostingRecruiter(ctx context.Context, postingID, recruiterID int64) error {
 	if recruiterID > 0 {
 		var exists int
 		if err := s.db.QueryRowContext(ctx,
@@ -239,19 +239,19 @@ func (s *Store) SetLeadRecruiter(ctx context.Context, leadID, recruiterID int64)
 		value = recruiterID
 	}
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE leads SET recruiter_id = ?, updated_at = ? WHERE id = ?`,
-		value, dbTime(time.Now()), leadID,
+		`UPDATE postings SET recruiter_id = ?, updated_at = ? WHERE id = ?`,
+		value, dbTime(time.Now()), postingID,
 	)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("lead %d not found", leadID)
+		return fmt.Errorf("posting %d not found", postingID)
 	}
 	return nil
 }
 
-// ensureManualSource returns the source row that owns hand-entered leads.
+// ensureManualSource returns the source row that owns hand-entered postings.
 // It is disabled, so sync never tries to run it as a plugin source.
 func (s *Store) ensureManualSource(ctx context.Context) (int64, error) {
 	var id int64
@@ -283,16 +283,16 @@ func (s *Store) ensureManualSource(ctx context.Context) (int64, error) {
 	return res.LastInsertId()
 }
 
-// CreateManualLead inserts a hand-entered lead. The chosen stage and priority
-// are locked, so a later rating cannot move the lead.
-func (s *Store) CreateManualLead(ctx context.Context, in domain.ManualLeadInput) (int64, error) {
+// CreateManualPosting inserts a hand-entered posting. The chosen stage and priority
+// are locked, so a later rating cannot move the posting.
+func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPostingInput) (int64, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
-		return 0, fmt.Errorf("lead title is empty")
+		return 0, fmt.Errorf("posting title is empty")
 	}
 	stage := strings.TrimSpace(in.Stage)
 	if stage == "" {
-		stage = domain.StageLead
+		stage = domain.StageNew
 	}
 	if !domain.ValidStage(stage) {
 		return 0, fmt.Errorf("unknown stage %q", stage)
@@ -344,7 +344,7 @@ func (s *Store) CreateManualLead(ctx context.Context, in domain.ManualLeadInput)
 		recruiterValue = in.RecruiterID
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO leads(
+		`INSERT INTO postings(
 			source_id, external_id, url, title, company, company_id, role,
 			location, workplace, salary, body, author, posted_at, links,
 			stage, priority, priority_locked, rating_status, recruiter_id,

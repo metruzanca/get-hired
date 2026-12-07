@@ -13,7 +13,7 @@ import (
 const sourceColumns = `
 	s.id, s.plugin, s.url, s.label, s.enabled, s.last_synced_at, s.last_title,
 	s.last_error, s.created_at,
-	(SELECT COUNT(*) FROM leads l WHERE l.source_id = s.id)`
+	(SELECT COUNT(*) FROM postings l WHERE l.source_id = s.id)`
 
 func (s *Store) ListSources(ctx context.Context) ([]domain.Source, error) {
 	rows, err := s.db.QueryContext(ctx,
@@ -49,7 +49,7 @@ func scanSource(row scanner) (domain.Source, error) {
 	var synced, created string
 	err := row.Scan(
 		&src.ID, &src.Plugin, &src.URL, &src.Label, &enabled, &synced,
-		&src.LastTitle, &src.LastError, &created, &src.LeadCount,
+		&src.LastTitle, &src.LastError, &created, &src.PostingCount,
 	)
 	if err != nil {
 		return domain.Source{}, err

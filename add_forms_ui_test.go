@@ -121,10 +121,10 @@ func TestAddFormModalBackdrop(t *testing.T) {
 	if _, err := page.Goto(ts.URL + "/backlog"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`button:has-text("New lead")`, 30000); err != nil {
+	if err := ui.WaitForSelector(`button:has-text("New posting")`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("New lead")`); err != nil {
+	if err := ui.Click(`button:has-text("New posting")`); err != nil {
 		t.Fatal(err)
 	}
 	if err := ui.WaitForSelector(`input[placeholder="Staff Backend Engineer"]`, 30000); err != nil {
@@ -139,10 +139,10 @@ func TestAddFormModalBackdrop(t *testing.T) {
 	if visible, err := page.IsVisible(`[role="dialog"]`); err != nil {
 		t.Fatal(err)
 	} else if !visible {
-		t.Fatal("backdrop closed a dirty lead modal")
+		t.Fatal("backdrop closed a dirty posting modal")
 	}
 	if got := value(`input[placeholder="Staff Backend Engineer"]`); got != "Staff Engineer" {
-		t.Fatalf("lead title = %q, want Staff Engineer", got)
+		t.Fatalf("posting title = %q, want Staff Engineer", got)
 	}
 	if err := ui.Click(`button.btn.ghost:has-text("Close")`); err != nil {
 		t.Fatal(err)

@@ -18,7 +18,7 @@ import (
 	"github.com/metruzanca/gothic/gothicest"
 )
 
-func TestRecruitersAndManualLeadUI(t *testing.T) {
+func TestRecruitersAndManualPostingUI(t *testing.T) {
 	if _, err := exec.LookPath("google-chrome"); err != nil {
 		t.Skip("google-chrome is not installed")
 	}
@@ -79,7 +79,7 @@ func TestRecruitersAndManualLeadUI(t *testing.T) {
 	if err := ui.WaitForSelector(`text=Recruiter detail`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("New lead from this recruiter")`); err != nil {
+	if err := ui.Click(`button:has-text("New posting from this recruiter")`); err != nil {
 		t.Fatal(err)
 	}
 	if err := ui.WaitForSelector(`input[placeholder="Staff Backend Engineer"]`, 30000); err != nil {
@@ -94,10 +94,10 @@ func TestRecruitersAndManualLeadUI(t *testing.T) {
 	if err := page.Fill(`input[placeholder="Backend Engineer"]`, "Staff Engineer"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button.btn.primary:has-text("Add lead")`); err != nil {
+	if err := ui.Click(`button.btn.primary:has-text("Add posting")`); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`text=Lead added.`, 30000); err != nil {
+	if err := ui.WaitForSelector(`text=Posting added.`, 30000); err != nil {
 		t.Fatal(err)
 	}
 
@@ -105,21 +105,21 @@ func TestRecruitersAndManualLeadUI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var leadID int64
-	for _, lead := range backlog {
-		if lead.Title != "Staff Engineer" {
+	var postingID int64
+	for _, posting := range backlog {
+		if posting.Title != "Staff Engineer" {
 			continue
 		}
-		leadID = lead.ID
-		if lead.RecruiterName != "Jane Doe" || lead.RecruiterID == 0 {
-			t.Fatalf("lead recruiter = %+v", lead)
+		postingID = posting.ID
+		if posting.RecruiterName != "Jane Doe" || posting.RecruiterID == 0 {
+			t.Fatalf("posting recruiter = %+v", posting)
 		}
-		if lead.Stage != domain.StageLead || lead.Priority != domain.PriorityBacklog || !lead.PriorityLocked {
-			t.Fatalf("lead = %+v", lead)
+		if posting.Stage != domain.StageNew || posting.Priority != domain.PriorityBacklog || !posting.PriorityLocked {
+			t.Fatalf("posting = %+v", posting)
 		}
 	}
-	if leadID == 0 {
-		t.Fatal("manual lead was not created")
+	if postingID == 0 {
+		t.Fatal("manual posting was not created")
 	}
 
 	if err := ui.Click(`button:has-text("None")`); err != nil {
@@ -131,11 +131,11 @@ func TestRecruitersAndManualLeadUI(t *testing.T) {
 	if err := ui.WaitForSelector(`text=No recruiter assigned.`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	lead, err := st.GetLead(context.Background(), leadID)
+	posting, err := st.GetPosting(context.Background(), postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead.RecruiterID != 0 {
-		t.Fatalf("recruiter was not cleared: %+v", lead)
+	if posting.RecruiterID != 0 {
+		t.Fatalf("recruiter was not cleared: %+v", posting)
 	}
 }

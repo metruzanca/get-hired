@@ -1,4 +1,4 @@
-// Package ats verifies and enriches jobs linked from leads. It knows the
+// Package ats verifies and enriches jobs linked from postings. It knows the
 // public read APIs of Ashby, Greenhouse, and Workday. Applying lives in a
 // separate package because it needs a browser session.
 package ats
@@ -13,8 +13,8 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
-// ErrNoLink means no supported ATS link was found on the lead.
-var ErrNoLink = errors.New("no supported ATS link on this lead")
+// ErrNoLink means no supported ATS link was found on the posting.
+var ErrNoLink = errors.New("no supported ATS link on this posting")
 
 // Ref identifies one job on one ATS.
 type Ref struct {

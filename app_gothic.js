@@ -5,26 +5,26 @@ import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readStat
 const Snapshot = (...args) => rpc("Snapshot", ...args);
 const SyncAll = (...args) => rpc("SyncAll", ...args);
 const SyncSource = (...args) => rpc("SyncSource", ...args);
-const MoveLead = (...args) => rpc("MoveLead", ...args);
+const MovePosting = (...args) => rpc("MovePosting", ...args);
 const SetPriority = (...args) => rpc("SetPriority", ...args);
-const GetLead = (...args) => rpc("GetLead", ...args);
+const GetPosting = (...args) => rpc("GetPosting", ...args);
 const StartApplication = (...args) => rpc("StartApplication", ...args);
 const AnswerApplication = (...args) => rpc("AnswerApplication", ...args);
 const SubmitApplication = (...args) => rpc("SubmitApplication", ...args);
 const ConfirmApplication = (...args) => rpc("ConfirmApplication", ...args);
 const CancelApplication = (...args) => rpc("CancelApplication", ...args);
-const RateLead = (...args) => rpc("RateLead", ...args);
-const RecheckLeadATS = (...args) => rpc("RecheckLeadATS", ...args);
+const RatePosting = (...args) => rpc("RatePosting", ...args);
+const RecheckPostingATS = (...args) => rpc("RecheckPostingATS", ...args);
 const RecheckAllATS = (...args) => rpc("RecheckAllATS", ...args);
 const RateAll = (...args) => rpc("RateAll", ...args);
 const RetryFailed = (...args) => rpc("RetryFailed", ...args);
-const DeleteLead = (...args) => rpc("DeleteLead", ...args);
-const CreateLead = (...args) => rpc("CreateLead", ...args);
+const DeletePosting = (...args) => rpc("DeletePosting", ...args);
+const CreatePosting = (...args) => rpc("CreatePosting", ...args);
 const CreateRecruiter = (...args) => rpc("CreateRecruiter", ...args);
 const SaveRecruiter = (...args) => rpc("SaveRecruiter", ...args);
 const DeleteRecruiter = (...args) => rpc("DeleteRecruiter", ...args);
 const GetRecruiter = (...args) => rpc("GetRecruiter", ...args);
-const SetLeadRecruiter = (...args) => rpc("SetLeadRecruiter", ...args);
+const SetPostingRecruiter = (...args) => rpc("SetPostingRecruiter", ...args);
 const GetCompany = (...args) => rpc("GetCompany", ...args);
 const CreateCompany = (...args) => rpc("CreateCompany", ...args);
 const SaveCompany = (...args) => rpc("SaveCompany", ...args);
@@ -195,7 +195,7 @@ function render(model) {
  },
     (region) => {  });
   ifBlock(root, "8",
-    model.ShowAddLead,
+    model.ShowAddPosting,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "modal-layer");
@@ -216,7 +216,7 @@ function render(model) {
     const e16 = document.createElement("div");
     const e17 = document.createElement("h2");
     e17.appendChild(document.createComment("g:text:11:open"));
-    e17.appendChild(document.createTextNode(String(("New lead"))));
+    e17.appendChild(document.createTextNode(String(("New posting"))));
     e17.appendChild(document.createComment("g:text:11:close"));
     e16.appendChild(e17);
     e16.appendChild(document.createComment("g:if:9:open"));
@@ -335,7 +335,7 @@ function render(model) {
     const e49 = document.createElement("textarea");
     e49.setAttribute("rows", "5");
     e49.setAttribute("data-gothic-attr-13", "value");
-    e49.setAttribute("placeholder", "Paste the posting or add why this lead is interesting.");
+    e49.setAttribute("placeholder", "Paste the posting or add why this posting is interesting.");
     e49.setAttribute("data-gothic-on", "21");
     e47.appendChild(e49);
     e14.appendChild(e47);
@@ -414,46 +414,46 @@ function render(model) {
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "11", "click", (event) => dispatch(({tag: "AddLeadBackdropClicked"})));
-  attr(region, "2", ("New lead"));
+    (region) => {   on(region, "11", "click", (event) => dispatch(({tag: "AddPostingBackdropClicked"})));
+  attr(region, "2", ("New posting"));
   focus(region, "0", true);
-  on(region, "12", "keydown", (event) => { if (event.key === "Escape") dispatch(({tag: "AddLeadBackdropClicked"})); });
-  text(region, "11", ("New lead"));
+  on(region, "12", "keydown", (event) => { if (event.key === "Escape") dispatch(({tag: "AddPostingBackdropClicked"})); });
+  text(region, "11", ("New posting"));
   ifBlock(region, "9",
-    ("Add a lead you found yourself. Manual leads keep the stage and board you choose here.") != "",
+    ("Add a posting you found yourself. Manual postings keep the stage and board you choose here.") != "",
     () => { const frag = document.createDocumentFragment();
     const e18 = document.createElement("p");
     e18.setAttribute("class", "meta");
     e18.appendChild(document.createComment("g:text:12:open"));
-    e18.appendChild(document.createTextNode(String(("Add a lead you found yourself. Manual leads keep the stage and board you choose here."))));
+    e18.appendChild(document.createTextNode(String(("Add a posting you found yourself. Manual postings keep the stage and board you choose here."))));
     e18.appendChild(document.createComment("g:text:12:close"));
   frag.appendChild(e18);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "12", ("Add a lead you found yourself. Manual leads keep the stage and board you choose here."));
+    (region) => {   text(region, "12", ("Add a posting you found yourself. Manual postings keep the stage and board you choose here."));
  },
     (region) => {  });
-  on(region, "13", "click", (event) => dispatch(({tag: "AddLeadCancelled"})));
-  attr(region, "3", model.AddLeadTitle);
-  on(region, "14", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "title", Text: event.target.value}));
-  attr(region, "4", model.AddLeadCompany);
-  on(region, "15", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "company", Text: event.target.value}));
-  attr(region, "5", model.AddLeadRole);
-  on(region, "16", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "role", Text: event.target.value}));
-  attr(region, "6", model.AddLeadLocation);
-  on(region, "17", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "location", Text: event.target.value}));
-  on(region, "18", "change", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "workplace", Text: event.target.value}));
-  attr(region, "7", model.AddLeadWorkplace == "");
-  attr(region, "8", model.AddLeadWorkplace == "remote");
-  attr(region, "9", model.AddLeadWorkplace == "hybrid");
-  attr(region, "10", model.AddLeadWorkplace == "onsite");
-  attr(region, "11", model.AddLeadSalary);
-  on(region, "19", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "salary", Text: event.target.value}));
-  attr(region, "12", model.AddLeadURL);
-  on(region, "20", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "url", Text: event.target.value}));
-  attr(region, "13", model.AddLeadBody);
-  on(region, "21", "input", (event) => dispatch({tag: "AddLeadFieldChanged", Field: "body", Text: event.target.value}));
+  on(region, "13", "click", (event) => dispatch(({tag: "AddPostingCancelled"})));
+  attr(region, "3", model.AddPostingTitle);
+  on(region, "14", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "title", Text: event.target.value}));
+  attr(region, "4", model.AddPostingCompany);
+  on(region, "15", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "company", Text: event.target.value}));
+  attr(region, "5", model.AddPostingRole);
+  on(region, "16", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "role", Text: event.target.value}));
+  attr(region, "6", model.AddPostingLocation);
+  on(region, "17", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "location", Text: event.target.value}));
+  on(region, "18", "change", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "workplace", Text: event.target.value}));
+  attr(region, "7", model.AddPostingWorkplace == "");
+  attr(region, "8", model.AddPostingWorkplace == "remote");
+  attr(region, "9", model.AddPostingWorkplace == "hybrid");
+  attr(region, "10", model.AddPostingWorkplace == "onsite");
+  attr(region, "11", model.AddPostingSalary);
+  on(region, "19", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "salary", Text: event.target.value}));
+  attr(region, "12", model.AddPostingURL);
+  on(region, "20", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "url", Text: event.target.value}));
+  attr(region, "13", model.AddPostingBody);
+  on(region, "21", "input", (event) => dispatch({tag: "AddPostingFieldChanged", Field: "body", Text: event.target.value}));
   const renderList0 = list(region, "0", (option, __i0) => {
   const e0 = document.createElement("button");
   e0.setAttribute("type", "button");
@@ -462,22 +462,22 @@ function render(model) {
   e0.appendChild(document.createComment("g:text:13:open"));
   e0.appendChild(document.createTextNode(String(option.Label)));
   e0.appendChild(document.createComment("g:text:13:close"));
-  classToggle(e0, "6", model.AddLeadStage == option.ID);
-  on(e0, "22", "click", (event) => dispatch({tag: "AddLeadStageChanged", Stage: option.ID}));
+  classToggle(e0, "6", model.AddPostingStage == option.ID);
+  on(e0, "22", "click", (event) => dispatch({tag: "AddPostingStageChanged", Stage: option.ID}));
   text(e0, "13", option.Label);
   return e0;
 }, (node, option, __i0) => {
-  classToggle(node, "6", model.AddLeadStage == option.ID);
-  on(node, "22", "click", (event) => dispatch({tag: "AddLeadStageChanged", Stage: option.ID}));
+  classToggle(node, "6", model.AddPostingStage == option.ID);
+  on(node, "22", "click", (event) => dispatch({tag: "AddPostingStageChanged", Stage: option.ID}));
   text(node, "13", option.Label);
 });
 renderList0(model.StageOptions);
-  classToggle(region, "7", model.AddLeadPriority == "backlog");
-  on(region, "23", "click", (event) => dispatch({tag: "AddLeadPriorityChanged", Priority: "backlog"}));
-  classToggle(region, "8", model.AddLeadPriority == "active");
-  on(region, "24", "click", (event) => dispatch({tag: "AddLeadPriorityChanged", Priority: "active"}));
-  classToggle(region, "9", model.AddLeadRecruiterID == 0);
-  on(region, "25", "click", (event) => dispatch({tag: "AddLeadRecruiterChanged", ID: 0}));
+  classToggle(region, "7", model.AddPostingPriority == "backlog");
+  on(region, "23", "click", (event) => dispatch({tag: "AddPostingPriorityChanged", Priority: "backlog"}));
+  classToggle(region, "8", model.AddPostingPriority == "active");
+  on(region, "24", "click", (event) => dispatch({tag: "AddPostingPriorityChanged", Priority: "active"}));
+  classToggle(region, "9", model.AddPostingRecruiterID == 0);
+  on(region, "25", "click", (event) => dispatch({tag: "AddPostingRecruiterChanged", ID: 0}));
   const renderList1 = list(region, "1", (recruiter, __i1) => {
   const e0 = document.createElement("button");
   e0.setAttribute("type", "button");
@@ -488,8 +488,8 @@ renderList0(model.StageOptions);
   e0.appendChild(document.createComment("g:text:14:close"));
   e0.appendChild(document.createComment("g:if:10:open"));
   e0.appendChild(document.createComment("g:if:10:close"));
-  classToggle(e0, "10", model.AddLeadRecruiterID == recruiter.ID);
-  on(e0, "26", "click", (event) => dispatch({tag: "AddLeadRecruiterChanged", ID: recruiter.ID}));
+  classToggle(e0, "10", model.AddPostingRecruiterID == recruiter.ID);
+  on(e0, "26", "click", (event) => dispatch({tag: "AddPostingRecruiterChanged", ID: recruiter.ID}));
   text(e0, "14", recruiter.Name);
   ifBlock(e0, "10",
     recruiter.Agency != "",
@@ -508,8 +508,8 @@ renderList0(model.StageOptions);
     (region) => {  });
   return e0;
 }, (node, recruiter, __i1) => {
-  classToggle(node, "10", model.AddLeadRecruiterID == recruiter.ID);
-  on(node, "26", "click", (event) => dispatch({tag: "AddLeadRecruiterChanged", ID: recruiter.ID}));
+  classToggle(node, "10", model.AddPostingRecruiterID == recruiter.ID);
+  on(node, "26", "click", (event) => dispatch({tag: "AddPostingRecruiterChanged", ID: recruiter.ID}));
   text(node, "14", recruiter.Name);
   ifBlock(node, "10",
     recruiter.Agency != "",
@@ -533,7 +533,7 @@ renderList1(model.RecruitersAll);
     () => { const frag = document.createDocumentFragment();
     const e63 = document.createElement("p");
     e63.setAttribute("class", "hint");
-    e63.appendChild(document.createTextNode("Add a recruiter in the Recruiters tab to attribute this lead."));
+    e63.appendChild(document.createTextNode("Add a recruiter in the Recruiters tab to attribute this posting."));
   frag.appendChild(e63);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -541,24 +541,24 @@ renderList1(model.RecruitersAll);
     (region) => {  },
     (region) => {  });
   ifBlock(region, "12",
-    model.AddLeadError != "",
+    model.AddPostingError != "",
     () => { const frag = document.createDocumentFragment();
     const e64 = document.createElement("p");
     e64.setAttribute("class", "error-text");
     e64.appendChild(document.createComment("g:text:16:open"));
-    e64.appendChild(document.createTextNode(String(model.AddLeadError)));
+    e64.appendChild(document.createTextNode(String(model.AddPostingError)));
     e64.appendChild(document.createComment("g:text:16:close"));
   frag.appendChild(e64);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "16", model.AddLeadError);
+    (region) => {   text(region, "16", model.AddPostingError);
  },
     (region) => {  });
-  on(region, "27", "click", (event) => dispatch({tag: "AddLeadSubmitted"}));
-  attr(region, "14", model.AddLeadSaving);
+  on(region, "27", "click", (event) => dispatch({tag: "AddPostingSubmitted"}));
+  attr(region, "14", model.AddPostingSaving);
   ifBlock(region, "13",
-    model.AddLeadSaving,
+    model.AddPostingSaving,
     () => { const frag = document.createDocumentFragment();
     const e67 = document.createElement("span");
     e67.appendChild(document.createTextNode("Adding..."));
@@ -566,12 +566,12 @@ renderList1(model.RecruitersAll);
   return frag; },
     () => { const frag = document.createDocumentFragment();
     const e68 = document.createElement("span");
-    e68.appendChild(document.createTextNode("Add lead"));
+    e68.appendChild(document.createTextNode("Add posting"));
   frag.appendChild(e68);
   return frag; },
     (region) => {  },
     (region) => {  });
-  on(region, "28", "click", (event) => dispatch({tag: "AddLeadCancelled"}));
+  on(region, "28", "click", (event) => dispatch({tag: "AddPostingCancelled"}));
  },
     (region) => {  });
   ifBlock(root, "14",
@@ -583,7 +583,7 @@ renderList1(model.RecruitersAll);
     e71.setAttribute("class", "page-head");
     const e72 = document.createElement("div");
     const e73 = document.createElement("h1");
-    e73.appendChild(document.createTextNode("Leads"));
+    e73.appendChild(document.createTextNode("Postings"));
     e72.appendChild(e73);
     const e74 = document.createElement("p");
     e74.setAttribute("class", "meta");
@@ -598,7 +598,7 @@ renderList1(model.RecruitersAll);
     e76.setAttribute("type", "button");
     e76.setAttribute("class", "btn");
     e76.setAttribute("data-gothic-on", "29");
-    e76.appendChild(document.createTextNode("New lead"));
+    e76.appendChild(document.createTextNode("New posting"));
     e75.appendChild(e76);
     const e77 = document.createElement("input");
     e77.setAttribute("class", "search");
@@ -622,7 +622,7 @@ renderList1(model.RecruitersAll);
   frag.appendChild(document.createComment("g:if:126:close"));
   return frag; },
     (region) => {   text(region, "17", model.Stats.SummaryLabel);
-  on(region, "29", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: 0}));
+  on(region, "29", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: 0}));
   attr(region, "15", model.BoardQuery);
   on(region, "30", "input", (event) => dispatch({tag: "BoardSearchChanged", Text: event.target.value}));
   ifBlock(region, "15",
@@ -807,7 +807,7 @@ renderList1(model.RecruitersAll);
   frag.appendChild(e111);
   return frag; },
     (region) => {   attr(region, "16", (model.Board[0]).ID);
-  on(region, "31", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[0]).ID}));
+  on(region, "31", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[0]).ID}));
   text(region, "20", (model.Board[0]).Label);
   text(region, "21", (model.Board[0]).Count);
   ifBlock(region, "18",
@@ -815,19 +815,19 @@ renderList1(model.RecruitersAll);
     () => { const frag = document.createDocumentFragment();
     const e85 = document.createElement("p");
     e85.setAttribute("class", "column-empty");
-    e85.appendChild(document.createTextNode("Drop a lead here."));
+    e85.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e85);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList2 = list(region, "2", (lead, __i2) => {
+  const renderList2 = list(region, "2", (posting, __i2) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-17", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-17", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "32 33");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -839,7 +839,7 @@ renderList1(model.RecruitersAll);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:23:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:23:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -869,7 +869,7 @@ renderList1(model.RecruitersAll);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:35:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:35:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:32:open"));
@@ -885,15 +885,15 @@ renderList1(model.RecruitersAll);
   e22.appendChild(document.createComment("g:if:35:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "17", (lead).ID);
-  on(e0, "32", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "33", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "17", (posting).ID);
+  on(e0, "32", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "33", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "19",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:22:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:22:close"));
   frag.appendChild(e3);
   return frag; },
@@ -902,44 +902,44 @@ renderList1(model.RecruitersAll);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "22", ((lead).Score));
+    (region) => {   text(region, "22", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "23", (lead).Source);
+  text(e0, "23", (posting).Source);
   ifBlock(e0, "20",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:24:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:24:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "24", (lead).Company);
+    (region) => {   text(region, "24", (posting).Company);
  },
     (region) => {  });
-  on(e0, "34", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "34", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "21",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:25:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:25:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:26:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:26:close"));
   return frag; },
-    (region) => {   text(region, "25", (lead).Role);
+    (region) => {   text(region, "25", (posting).Role);
  },
-    (region) => {   text(region, "26", (lead).Title);
+    (region) => {   text(region, "26", (posting).Title);
  });
   ifBlock(e0, "22",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -954,54 +954,54 @@ renderList1(model.RecruitersAll);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "23",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:27:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:27:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "27", (lead).WorkplaceLabel);
+    (region) => {   text(region, "27", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "24",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:28:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:28:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "28", (lead).Location);
+    (region) => {   text(region, "28", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "25",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:29:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:29:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "29", (lead).Salary);
+    (region) => {   text(region, "29", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "26",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -1014,45 +1014,45 @@ renderList1(model.RecruitersAll);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "27",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:30:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:30:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:31:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:31:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "30", (lead).ATSLabel);
-  text(region, "31", (lead).ATSStatusLabel);
+    (region) => {   text(region, "30", (posting).ATSLabel);
+  text(region, "31", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "28",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:32:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:32:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "32", (lead).RecruiterLabel);
+    (region) => {   text(region, "32", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "29",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -1073,11 +1073,11 @@ renderList1(model.RecruitersAll);
 }, (node, tag, __i3) => {
   text(node, "33", tag);
 });
-renderList3((lead).Tech);
+renderList3((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "30",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -1089,38 +1089,38 @@ renderList3((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "31",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:34:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:34:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "34", (lead).ErrorText);
+    (region) => {   text(region, "34", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "35", (lead).PostedLabel);
+  text(e0, "35", (posting).PostedLabel);
   ifBlock(e0, "32",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:36:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:36:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "36", (lead).RatingLabel);
+    (region) => {   text(region, "36", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "33",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -1132,11 +1132,11 @@ renderList3((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "35", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "35", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "34",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -1148,11 +1148,11 @@ renderList3((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "36", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "36", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "35",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -1169,21 +1169,21 @@ renderList3((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i2) => {
-  attr(node, "17", (lead).ID);
-  on(node, "32", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "33", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i2) => {
+  attr(node, "17", (posting).ID);
+  on(node, "32", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "33", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "19",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:22:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:22:close"));
   frag.appendChild(e3);
   return frag; },
@@ -1192,44 +1192,44 @@ renderList3((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "22", ((lead).Score));
+    (region) => {   text(region, "22", ((posting).Score));
  },
     (region) => {  });
-  text(node, "23", (lead).Source);
+  text(node, "23", (posting).Source);
   ifBlock(node, "20",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:24:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:24:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "24", (lead).Company);
+    (region) => {   text(region, "24", (posting).Company);
  },
     (region) => {  });
-  on(node, "34", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "34", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "21",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:25:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:25:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:26:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:26:close"));
   return frag; },
-    (region) => {   text(region, "25", (lead).Role);
+    (region) => {   text(region, "25", (posting).Role);
  },
-    (region) => {   text(region, "26", (lead).Title);
+    (region) => {   text(region, "26", (posting).Title);
  });
   ifBlock(node, "22",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -1244,54 +1244,54 @@ renderList3((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "23",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:27:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:27:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "27", (lead).WorkplaceLabel);
+    (region) => {   text(region, "27", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "24",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:28:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:28:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "28", (lead).Location);
+    (region) => {   text(region, "28", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "25",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:29:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:29:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "29", (lead).Salary);
+    (region) => {   text(region, "29", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "26",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -1304,45 +1304,45 @@ renderList3((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "27",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:30:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:30:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:31:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:31:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "30", (lead).ATSLabel);
-  text(region, "31", (lead).ATSStatusLabel);
+    (region) => {   text(region, "30", (posting).ATSLabel);
+  text(region, "31", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "28",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:32:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:32:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "32", (lead).RecruiterLabel);
+    (region) => {   text(region, "32", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "29",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -1363,11 +1363,11 @@ renderList3((lead).Tech);
 }, (node, tag, __i3) => {
   text(node, "33", tag);
 });
-renderList3((lead).Tech);
+renderList3((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "30",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -1379,38 +1379,38 @@ renderList3((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "31",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:34:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:34:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "34", (lead).ErrorText);
+    (region) => {   text(region, "34", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "35", (lead).PostedLabel);
+  text(node, "35", (posting).PostedLabel);
   ifBlock(node, "32",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:36:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:36:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "36", (lead).RatingLabel);
+    (region) => {   text(region, "36", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "33",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -1422,11 +1422,11 @@ renderList3((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "35", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "35", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "34",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -1438,11 +1438,11 @@ renderList3((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "36", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "36", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "35",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -1459,14 +1459,14 @@ renderList3((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i2) => String(lead.Key));
-renderList2((model.Board[0]).Leads);
+}, (posting, __i2) => String(posting.Key));
+renderList2((model.Board[0]).Postings);
   attr(region, "18", (model.Board[1]).ID);
-  on(region, "39", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[1]).ID}));
+  on(region, "39", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[1]).ID}));
   text(region, "37", (model.Board[1]).Label);
   text(region, "38", (model.Board[1]).Count);
   ifBlock(region, "36",
@@ -1474,19 +1474,19 @@ renderList2((model.Board[0]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e90 = document.createElement("p");
     e90.setAttribute("class", "column-empty");
-    e90.appendChild(document.createTextNode("Drop a lead here."));
+    e90.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e90);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList4 = list(region, "4", (lead, __i4) => {
+  const renderList4 = list(region, "4", (posting, __i4) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-19", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-19", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "40 41");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -1498,7 +1498,7 @@ renderList2((model.Board[0]).Leads);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:40:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:40:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -1528,7 +1528,7 @@ renderList2((model.Board[0]).Leads);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:52:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:52:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:50:open"));
@@ -1544,15 +1544,15 @@ renderList2((model.Board[0]).Leads);
   e22.appendChild(document.createComment("g:if:53:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "19", (lead).ID);
-  on(e0, "40", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "41", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "19", (posting).ID);
+  on(e0, "40", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "41", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "37",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:39:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:39:close"));
   frag.appendChild(e3);
   return frag; },
@@ -1561,44 +1561,44 @@ renderList2((model.Board[0]).Leads);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "39", ((lead).Score));
+    (region) => {   text(region, "39", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "40", (lead).Source);
+  text(e0, "40", (posting).Source);
   ifBlock(e0, "38",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:41:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:41:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "41", (lead).Company);
+    (region) => {   text(region, "41", (posting).Company);
  },
     (region) => {  });
-  on(e0, "42", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "42", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "39",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:42:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:42:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:43:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:43:close"));
   return frag; },
-    (region) => {   text(region, "42", (lead).Role);
+    (region) => {   text(region, "42", (posting).Role);
  },
-    (region) => {   text(region, "43", (lead).Title);
+    (region) => {   text(region, "43", (posting).Title);
  });
   ifBlock(e0, "40",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -1613,54 +1613,54 @@ renderList2((model.Board[0]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "41",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:44:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:44:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "44", (lead).WorkplaceLabel);
+    (region) => {   text(region, "44", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "42",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:45:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:45:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "45", (lead).Location);
+    (region) => {   text(region, "45", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "43",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:46:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:46:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "46", (lead).Salary);
+    (region) => {   text(region, "46", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "44",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -1673,45 +1673,45 @@ renderList2((model.Board[0]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "45",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:47:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:47:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:48:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:48:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "47", (lead).ATSLabel);
-  text(region, "48", (lead).ATSStatusLabel);
+    (region) => {   text(region, "47", (posting).ATSLabel);
+  text(region, "48", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "46",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:49:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:49:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "49", (lead).RecruiterLabel);
+    (region) => {   text(region, "49", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "47",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -1732,11 +1732,11 @@ renderList2((model.Board[0]).Leads);
 }, (node, tag, __i5) => {
   text(node, "50", tag);
 });
-renderList5((lead).Tech);
+renderList5((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "48",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -1748,38 +1748,38 @@ renderList5((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "49",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:51:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:51:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "51", (lead).ErrorText);
+    (region) => {   text(region, "51", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "52", (lead).PostedLabel);
+  text(e0, "52", (posting).PostedLabel);
   ifBlock(e0, "50",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:53:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:53:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "53", (lead).RatingLabel);
+    (region) => {   text(region, "53", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "51",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -1791,11 +1791,11 @@ renderList5((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "52",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -1807,11 +1807,11 @@ renderList5((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "53",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -1828,21 +1828,21 @@ renderList5((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "45", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "45", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "46", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "46", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i4) => {
-  attr(node, "19", (lead).ID);
-  on(node, "40", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "41", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i4) => {
+  attr(node, "19", (posting).ID);
+  on(node, "40", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "41", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "37",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:39:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:39:close"));
   frag.appendChild(e3);
   return frag; },
@@ -1851,44 +1851,44 @@ renderList5((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "39", ((lead).Score));
+    (region) => {   text(region, "39", ((posting).Score));
  },
     (region) => {  });
-  text(node, "40", (lead).Source);
+  text(node, "40", (posting).Source);
   ifBlock(node, "38",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:41:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:41:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "41", (lead).Company);
+    (region) => {   text(region, "41", (posting).Company);
  },
     (region) => {  });
-  on(node, "42", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "42", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "39",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:42:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:42:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:43:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:43:close"));
   return frag; },
-    (region) => {   text(region, "42", (lead).Role);
+    (region) => {   text(region, "42", (posting).Role);
  },
-    (region) => {   text(region, "43", (lead).Title);
+    (region) => {   text(region, "43", (posting).Title);
  });
   ifBlock(node, "40",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -1903,54 +1903,54 @@ renderList5((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "41",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:44:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:44:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "44", (lead).WorkplaceLabel);
+    (region) => {   text(region, "44", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "42",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:45:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:45:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "45", (lead).Location);
+    (region) => {   text(region, "45", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "43",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:46:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:46:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "46", (lead).Salary);
+    (region) => {   text(region, "46", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "44",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -1963,45 +1963,45 @@ renderList5((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "45",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:47:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:47:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:48:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:48:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "47", (lead).ATSLabel);
-  text(region, "48", (lead).ATSStatusLabel);
+    (region) => {   text(region, "47", (posting).ATSLabel);
+  text(region, "48", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "46",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:49:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:49:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "49", (lead).RecruiterLabel);
+    (region) => {   text(region, "49", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "47",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -2022,11 +2022,11 @@ renderList5((lead).Tech);
 }, (node, tag, __i5) => {
   text(node, "50", tag);
 });
-renderList5((lead).Tech);
+renderList5((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "48",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -2038,38 +2038,38 @@ renderList5((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "49",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:51:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:51:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "51", (lead).ErrorText);
+    (region) => {   text(region, "51", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "52", (lead).PostedLabel);
+  text(node, "52", (posting).PostedLabel);
   ifBlock(node, "50",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:53:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:53:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "53", (lead).RatingLabel);
+    (region) => {   text(region, "53", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "51",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -2081,11 +2081,11 @@ renderList5((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "52",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -2097,11 +2097,11 @@ renderList5((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "53",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -2118,14 +2118,14 @@ renderList5((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "45", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "45", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "46", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "46", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i4) => String(lead.Key));
-renderList4((model.Board[1]).Leads);
+}, (posting, __i4) => String(posting.Key));
+renderList4((model.Board[1]).Postings);
   attr(region, "20", (model.Board[2]).ID);
-  on(region, "47", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[2]).ID}));
+  on(region, "47", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[2]).ID}));
   text(region, "54", (model.Board[2]).Label);
   text(region, "55", (model.Board[2]).Count);
   ifBlock(region, "54",
@@ -2133,19 +2133,19 @@ renderList4((model.Board[1]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e95 = document.createElement("p");
     e95.setAttribute("class", "column-empty");
-    e95.appendChild(document.createTextNode("Drop a lead here."));
+    e95.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e95);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList6 = list(region, "6", (lead, __i6) => {
+  const renderList6 = list(region, "6", (posting, __i6) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-21", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-21", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "48 49");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -2157,7 +2157,7 @@ renderList4((model.Board[1]).Leads);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:57:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:57:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -2187,7 +2187,7 @@ renderList4((model.Board[1]).Leads);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:69:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:69:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:68:open"));
@@ -2203,15 +2203,15 @@ renderList4((model.Board[1]).Leads);
   e22.appendChild(document.createComment("g:if:71:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "21", (lead).ID);
-  on(e0, "48", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "49", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "21", (posting).ID);
+  on(e0, "48", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "49", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "55",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:56:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:56:close"));
   frag.appendChild(e3);
   return frag; },
@@ -2220,44 +2220,44 @@ renderList4((model.Board[1]).Leads);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "56", ((lead).Score));
+    (region) => {   text(region, "56", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "57", (lead).Source);
+  text(e0, "57", (posting).Source);
   ifBlock(e0, "56",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:58:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:58:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "58", (lead).Company);
+    (region) => {   text(region, "58", (posting).Company);
  },
     (region) => {  });
-  on(e0, "50", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "50", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "57",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:59:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:59:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:60:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:60:close"));
   return frag; },
-    (region) => {   text(region, "59", (lead).Role);
+    (region) => {   text(region, "59", (posting).Role);
  },
-    (region) => {   text(region, "60", (lead).Title);
+    (region) => {   text(region, "60", (posting).Title);
  });
   ifBlock(e0, "58",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -2272,54 +2272,54 @@ renderList4((model.Board[1]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "59",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:61:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:61:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "61", (lead).WorkplaceLabel);
+    (region) => {   text(region, "61", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "60",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:62:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:62:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "62", (lead).Location);
+    (region) => {   text(region, "62", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "61",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:63:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:63:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "63", (lead).Salary);
+    (region) => {   text(region, "63", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "62",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -2332,45 +2332,45 @@ renderList4((model.Board[1]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "63",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:64:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:64:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:65:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:65:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "64", (lead).ATSLabel);
-  text(region, "65", (lead).ATSStatusLabel);
+    (region) => {   text(region, "64", (posting).ATSLabel);
+  text(region, "65", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "64",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:66:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:66:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "66", (lead).RecruiterLabel);
+    (region) => {   text(region, "66", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "65",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -2391,11 +2391,11 @@ renderList4((model.Board[1]).Leads);
 }, (node, tag, __i7) => {
   text(node, "67", tag);
 });
-renderList7((lead).Tech);
+renderList7((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "66",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -2407,38 +2407,38 @@ renderList7((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "67",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:68:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:68:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "68", (lead).ErrorText);
+    (region) => {   text(region, "68", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "69", (lead).PostedLabel);
+  text(e0, "69", (posting).PostedLabel);
   ifBlock(e0, "68",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:70:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:70:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "70", (lead).RatingLabel);
+    (region) => {   text(region, "70", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "69",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -2450,11 +2450,11 @@ renderList7((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "51", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "51", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "70",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -2466,11 +2466,11 @@ renderList7((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "52", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "52", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "71",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -2487,21 +2487,21 @@ renderList7((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "53", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "53", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "54", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "54", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i6) => {
-  attr(node, "21", (lead).ID);
-  on(node, "48", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "49", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i6) => {
+  attr(node, "21", (posting).ID);
+  on(node, "48", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "49", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "55",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:56:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:56:close"));
   frag.appendChild(e3);
   return frag; },
@@ -2510,44 +2510,44 @@ renderList7((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "56", ((lead).Score));
+    (region) => {   text(region, "56", ((posting).Score));
  },
     (region) => {  });
-  text(node, "57", (lead).Source);
+  text(node, "57", (posting).Source);
   ifBlock(node, "56",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:58:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:58:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "58", (lead).Company);
+    (region) => {   text(region, "58", (posting).Company);
  },
     (region) => {  });
-  on(node, "50", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "50", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "57",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:59:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:59:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:60:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:60:close"));
   return frag; },
-    (region) => {   text(region, "59", (lead).Role);
+    (region) => {   text(region, "59", (posting).Role);
  },
-    (region) => {   text(region, "60", (lead).Title);
+    (region) => {   text(region, "60", (posting).Title);
  });
   ifBlock(node, "58",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -2562,54 +2562,54 @@ renderList7((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "59",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:61:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:61:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "61", (lead).WorkplaceLabel);
+    (region) => {   text(region, "61", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "60",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:62:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:62:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "62", (lead).Location);
+    (region) => {   text(region, "62", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "61",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:63:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:63:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "63", (lead).Salary);
+    (region) => {   text(region, "63", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "62",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -2622,45 +2622,45 @@ renderList7((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "63",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:64:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:64:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:65:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:65:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "64", (lead).ATSLabel);
-  text(region, "65", (lead).ATSStatusLabel);
+    (region) => {   text(region, "64", (posting).ATSLabel);
+  text(region, "65", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "64",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:66:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:66:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "66", (lead).RecruiterLabel);
+    (region) => {   text(region, "66", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "65",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -2681,11 +2681,11 @@ renderList7((lead).Tech);
 }, (node, tag, __i7) => {
   text(node, "67", tag);
 });
-renderList7((lead).Tech);
+renderList7((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "66",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -2697,38 +2697,38 @@ renderList7((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "67",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:68:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:68:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "68", (lead).ErrorText);
+    (region) => {   text(region, "68", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "69", (lead).PostedLabel);
+  text(node, "69", (posting).PostedLabel);
   ifBlock(node, "68",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:70:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:70:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "70", (lead).RatingLabel);
+    (region) => {   text(region, "70", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "69",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -2740,11 +2740,11 @@ renderList7((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "51", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "51", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "70",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -2756,11 +2756,11 @@ renderList7((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "52", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "52", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "71",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -2777,14 +2777,14 @@ renderList7((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "53", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "53", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "54", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "54", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i6) => String(lead.Key));
-renderList6((model.Board[2]).Leads);
+}, (posting, __i6) => String(posting.Key));
+renderList6((model.Board[2]).Postings);
   attr(region, "22", (model.Board[3]).ID);
-  on(region, "55", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[3]).ID}));
+  on(region, "55", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[3]).ID}));
   text(region, "71", (model.Board[3]).Label);
   text(region, "72", (model.Board[3]).Count);
   ifBlock(region, "72",
@@ -2792,19 +2792,19 @@ renderList6((model.Board[2]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e100 = document.createElement("p");
     e100.setAttribute("class", "column-empty");
-    e100.appendChild(document.createTextNode("Drop a lead here."));
+    e100.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e100);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList8 = list(region, "8", (lead, __i8) => {
+  const renderList8 = list(region, "8", (posting, __i8) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-23", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-23", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "56 57");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -2816,7 +2816,7 @@ renderList6((model.Board[2]).Leads);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:74:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:74:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -2846,7 +2846,7 @@ renderList6((model.Board[2]).Leads);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:86:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:86:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:86:open"));
@@ -2862,15 +2862,15 @@ renderList6((model.Board[2]).Leads);
   e22.appendChild(document.createComment("g:if:89:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "23", (lead).ID);
-  on(e0, "56", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "57", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "23", (posting).ID);
+  on(e0, "56", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "57", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "73",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:73:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:73:close"));
   frag.appendChild(e3);
   return frag; },
@@ -2879,44 +2879,44 @@ renderList6((model.Board[2]).Leads);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "73", ((lead).Score));
+    (region) => {   text(region, "73", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "74", (lead).Source);
+  text(e0, "74", (posting).Source);
   ifBlock(e0, "74",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:75:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:75:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "75", (lead).Company);
+    (region) => {   text(region, "75", (posting).Company);
  },
     (region) => {  });
-  on(e0, "58", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "58", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "75",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:76:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:76:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:77:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:77:close"));
   return frag; },
-    (region) => {   text(region, "76", (lead).Role);
+    (region) => {   text(region, "76", (posting).Role);
  },
-    (region) => {   text(region, "77", (lead).Title);
+    (region) => {   text(region, "77", (posting).Title);
  });
   ifBlock(e0, "76",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -2931,54 +2931,54 @@ renderList6((model.Board[2]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "77",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:78:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:78:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "78", (lead).WorkplaceLabel);
+    (region) => {   text(region, "78", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "78",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:79:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:79:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "79", (lead).Location);
+    (region) => {   text(region, "79", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "79",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:80:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:80:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "80", (lead).Salary);
+    (region) => {   text(region, "80", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "80",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -2991,45 +2991,45 @@ renderList6((model.Board[2]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "81",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:81:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:81:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:82:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:82:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "81", (lead).ATSLabel);
-  text(region, "82", (lead).ATSStatusLabel);
+    (region) => {   text(region, "81", (posting).ATSLabel);
+  text(region, "82", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "82",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:83:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:83:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "83", (lead).RecruiterLabel);
+    (region) => {   text(region, "83", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "83",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -3050,11 +3050,11 @@ renderList6((model.Board[2]).Leads);
 }, (node, tag, __i9) => {
   text(node, "84", tag);
 });
-renderList9((lead).Tech);
+renderList9((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "84",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -3066,38 +3066,38 @@ renderList9((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "85",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:85:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:85:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "85", (lead).ErrorText);
+    (region) => {   text(region, "85", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "86", (lead).PostedLabel);
+  text(e0, "86", (posting).PostedLabel);
   ifBlock(e0, "86",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:87:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:87:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "87", (lead).RatingLabel);
+    (region) => {   text(region, "87", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "87",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -3109,11 +3109,11 @@ renderList9((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "59", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "59", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "88",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -3125,11 +3125,11 @@ renderList9((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "60", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "60", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "89",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -3146,21 +3146,21 @@ renderList9((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "61", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "61", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "62", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "62", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i8) => {
-  attr(node, "23", (lead).ID);
-  on(node, "56", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "57", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i8) => {
+  attr(node, "23", (posting).ID);
+  on(node, "56", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "57", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "73",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:73:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:73:close"));
   frag.appendChild(e3);
   return frag; },
@@ -3169,44 +3169,44 @@ renderList9((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "73", ((lead).Score));
+    (region) => {   text(region, "73", ((posting).Score));
  },
     (region) => {  });
-  text(node, "74", (lead).Source);
+  text(node, "74", (posting).Source);
   ifBlock(node, "74",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:75:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:75:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "75", (lead).Company);
+    (region) => {   text(region, "75", (posting).Company);
  },
     (region) => {  });
-  on(node, "58", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "58", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "75",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:76:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:76:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:77:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:77:close"));
   return frag; },
-    (region) => {   text(region, "76", (lead).Role);
+    (region) => {   text(region, "76", (posting).Role);
  },
-    (region) => {   text(region, "77", (lead).Title);
+    (region) => {   text(region, "77", (posting).Title);
  });
   ifBlock(node, "76",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -3221,54 +3221,54 @@ renderList9((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "77",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:78:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:78:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "78", (lead).WorkplaceLabel);
+    (region) => {   text(region, "78", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "78",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:79:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:79:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "79", (lead).Location);
+    (region) => {   text(region, "79", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "79",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:80:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:80:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "80", (lead).Salary);
+    (region) => {   text(region, "80", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "80",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -3281,45 +3281,45 @@ renderList9((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "81",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:81:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:81:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:82:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:82:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "81", (lead).ATSLabel);
-  text(region, "82", (lead).ATSStatusLabel);
+    (region) => {   text(region, "81", (posting).ATSLabel);
+  text(region, "82", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "82",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:83:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:83:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "83", (lead).RecruiterLabel);
+    (region) => {   text(region, "83", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "83",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -3340,11 +3340,11 @@ renderList9((lead).Tech);
 }, (node, tag, __i9) => {
   text(node, "84", tag);
 });
-renderList9((lead).Tech);
+renderList9((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "84",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -3356,38 +3356,38 @@ renderList9((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "85",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:85:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:85:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "85", (lead).ErrorText);
+    (region) => {   text(region, "85", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "86", (lead).PostedLabel);
+  text(node, "86", (posting).PostedLabel);
   ifBlock(node, "86",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:87:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:87:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "87", (lead).RatingLabel);
+    (region) => {   text(region, "87", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "87",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -3399,11 +3399,11 @@ renderList9((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "59", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "59", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "88",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -3415,11 +3415,11 @@ renderList9((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "60", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "60", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "89",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -3436,14 +3436,14 @@ renderList9((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "61", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "61", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "62", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "62", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i8) => String(lead.Key));
-renderList8((model.Board[3]).Leads);
+}, (posting, __i8) => String(posting.Key));
+renderList8((model.Board[3]).Postings);
   attr(region, "24", (model.Board[4]).ID);
-  on(region, "63", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[4]).ID}));
+  on(region, "63", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[4]).ID}));
   text(region, "88", (model.Board[4]).Label);
   text(region, "89", (model.Board[4]).Count);
   ifBlock(region, "90",
@@ -3451,19 +3451,19 @@ renderList8((model.Board[3]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e105 = document.createElement("p");
     e105.setAttribute("class", "column-empty");
-    e105.appendChild(document.createTextNode("Drop a lead here."));
+    e105.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e105);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList10 = list(region, "10", (lead, __i10) => {
+  const renderList10 = list(region, "10", (posting, __i10) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-25", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-25", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "64 65");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -3475,7 +3475,7 @@ renderList8((model.Board[3]).Leads);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:91:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:91:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -3505,7 +3505,7 @@ renderList8((model.Board[3]).Leads);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:103:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:103:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:104:open"));
@@ -3521,15 +3521,15 @@ renderList8((model.Board[3]).Leads);
   e22.appendChild(document.createComment("g:if:107:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "25", (lead).ID);
-  on(e0, "64", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "65", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "25", (posting).ID);
+  on(e0, "64", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "65", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "91",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:90:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:90:close"));
   frag.appendChild(e3);
   return frag; },
@@ -3538,44 +3538,44 @@ renderList8((model.Board[3]).Leads);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "90", ((lead).Score));
+    (region) => {   text(region, "90", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "91", (lead).Source);
+  text(e0, "91", (posting).Source);
   ifBlock(e0, "92",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:92:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:92:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "92", (lead).Company);
+    (region) => {   text(region, "92", (posting).Company);
  },
     (region) => {  });
-  on(e0, "66", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "66", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "93",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:93:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:93:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:94:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:94:close"));
   return frag; },
-    (region) => {   text(region, "93", (lead).Role);
+    (region) => {   text(region, "93", (posting).Role);
  },
-    (region) => {   text(region, "94", (lead).Title);
+    (region) => {   text(region, "94", (posting).Title);
  });
   ifBlock(e0, "94",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -3590,54 +3590,54 @@ renderList8((model.Board[3]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "95",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:95:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:95:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "95", (lead).WorkplaceLabel);
+    (region) => {   text(region, "95", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "96",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:96:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:96:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "96", (lead).Location);
+    (region) => {   text(region, "96", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "97",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:97:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:97:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "97", (lead).Salary);
+    (region) => {   text(region, "97", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "98",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -3650,45 +3650,45 @@ renderList8((model.Board[3]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "99",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:98:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:98:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:99:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:99:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "98", (lead).ATSLabel);
-  text(region, "99", (lead).ATSStatusLabel);
+    (region) => {   text(region, "98", (posting).ATSLabel);
+  text(region, "99", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "100",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:100:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:100:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "100", (lead).RecruiterLabel);
+    (region) => {   text(region, "100", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "101",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -3709,11 +3709,11 @@ renderList8((model.Board[3]).Leads);
 }, (node, tag, __i11) => {
   text(node, "101", tag);
 });
-renderList11((lead).Tech);
+renderList11((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "102",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -3725,38 +3725,38 @@ renderList11((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "103",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:102:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:102:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "102", (lead).ErrorText);
+    (region) => {   text(region, "102", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "103", (lead).PostedLabel);
+  text(e0, "103", (posting).PostedLabel);
   ifBlock(e0, "104",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:104:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:104:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "104", (lead).RatingLabel);
+    (region) => {   text(region, "104", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "105",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -3768,11 +3768,11 @@ renderList11((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "67", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "67", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "106",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -3784,11 +3784,11 @@ renderList11((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "68", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "68", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "107",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -3805,21 +3805,21 @@ renderList11((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "69", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "69", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "70", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "70", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i10) => {
-  attr(node, "25", (lead).ID);
-  on(node, "64", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "65", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i10) => {
+  attr(node, "25", (posting).ID);
+  on(node, "64", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "65", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "91",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:90:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:90:close"));
   frag.appendChild(e3);
   return frag; },
@@ -3828,44 +3828,44 @@ renderList11((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "90", ((lead).Score));
+    (region) => {   text(region, "90", ((posting).Score));
  },
     (region) => {  });
-  text(node, "91", (lead).Source);
+  text(node, "91", (posting).Source);
   ifBlock(node, "92",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:92:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:92:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "92", (lead).Company);
+    (region) => {   text(region, "92", (posting).Company);
  },
     (region) => {  });
-  on(node, "66", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "66", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "93",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:93:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:93:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:94:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:94:close"));
   return frag; },
-    (region) => {   text(region, "93", (lead).Role);
+    (region) => {   text(region, "93", (posting).Role);
  },
-    (region) => {   text(region, "94", (lead).Title);
+    (region) => {   text(region, "94", (posting).Title);
  });
   ifBlock(node, "94",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -3880,54 +3880,54 @@ renderList11((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "95",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:95:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:95:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "95", (lead).WorkplaceLabel);
+    (region) => {   text(region, "95", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "96",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:96:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:96:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "96", (lead).Location);
+    (region) => {   text(region, "96", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "97",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:97:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:97:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "97", (lead).Salary);
+    (region) => {   text(region, "97", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "98",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -3940,45 +3940,45 @@ renderList11((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "99",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:98:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:98:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:99:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:99:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "98", (lead).ATSLabel);
-  text(region, "99", (lead).ATSStatusLabel);
+    (region) => {   text(region, "98", (posting).ATSLabel);
+  text(region, "99", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "100",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:100:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:100:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "100", (lead).RecruiterLabel);
+    (region) => {   text(region, "100", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "101",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -3999,11 +3999,11 @@ renderList11((lead).Tech);
 }, (node, tag, __i11) => {
   text(node, "101", tag);
 });
-renderList11((lead).Tech);
+renderList11((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "102",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -4015,38 +4015,38 @@ renderList11((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "103",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:102:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:102:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "102", (lead).ErrorText);
+    (region) => {   text(region, "102", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "103", (lead).PostedLabel);
+  text(node, "103", (posting).PostedLabel);
   ifBlock(node, "104",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:104:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:104:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "104", (lead).RatingLabel);
+    (region) => {   text(region, "104", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "105",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -4058,11 +4058,11 @@ renderList11((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "67", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "67", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "106",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -4074,11 +4074,11 @@ renderList11((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "68", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "68", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "107",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -4095,14 +4095,14 @@ renderList11((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "69", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "69", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "70", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "70", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i10) => String(lead.Key));
-renderList10((model.Board[4]).Leads);
+}, (posting, __i10) => String(posting.Key));
+renderList10((model.Board[4]).Postings);
   attr(region, "26", (model.Board[5]).ID);
-  on(region, "71", "drop", (event) => dispatch({tag: "LeadDropped", Stage: (model.Board[5]).ID}));
+  on(region, "71", "drop", (event) => dispatch({tag: "PostingDropped", Stage: (model.Board[5]).ID}));
   text(region, "105", (model.Board[5]).Label);
   text(region, "106", (model.Board[5]).Count);
   ifBlock(region, "108",
@@ -4110,19 +4110,19 @@ renderList10((model.Board[4]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e110 = document.createElement("p");
     e110.setAttribute("class", "column-empty");
-    e110.appendChild(document.createTextNode("Drop a lead here."));
+    e110.appendChild(document.createTextNode("Drop a posting here."));
   frag.appendChild(e110);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList12 = list(region, "12", (lead, __i12) => {
+  const renderList12 = list(region, "12", (posting, __i12) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "card");
   e0.setAttribute("draggable", "true");
-  e0.setAttribute("data-gothic-attr-27", "data-drag-lead");
+  e0.setAttribute("data-gothic-attr-27", "data-drag-posting");
   e0.setAttribute("data-gothic-on", "72 73");
   const e1 = document.createElement("div");
   e1.setAttribute("class", "card-top");
@@ -4134,7 +4134,7 @@ renderList10((model.Board[4]).Leads);
   const e5 = document.createElement("span");
   e5.setAttribute("class", "source");
   e5.appendChild(document.createComment("g:text:108:open"));
-  e5.appendChild(document.createTextNode(String((lead).Source)));
+  e5.appendChild(document.createTextNode(String((posting).Source)));
   e5.appendChild(document.createComment("g:text:108:close"));
   e1.appendChild(e5);
   e0.appendChild(e1);
@@ -4164,7 +4164,7 @@ renderList10((model.Board[4]).Leads);
   const e20 = document.createElement("span");
   e20.setAttribute("class", "meta");
   e20.appendChild(document.createComment("g:text:120:open"));
-  e20.appendChild(document.createTextNode(String((lead).PostedLabel)));
+  e20.appendChild(document.createTextNode(String((posting).PostedLabel)));
   e20.appendChild(document.createComment("g:text:120:close"));
   e19.appendChild(e20);
   e19.appendChild(document.createComment("g:if:122:open"));
@@ -4180,15 +4180,15 @@ renderList10((model.Board[4]).Leads);
   e22.appendChild(document.createComment("g:if:125:close"));
   e18.appendChild(e22);
   e0.appendChild(e18);
-  attr(e0, "27", (lead).ID);
-  on(e0, "72", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(e0, "73", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+  attr(e0, "27", (posting).ID);
+  on(e0, "72", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(e0, "73", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(e0, "109",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:107:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:107:close"));
   frag.appendChild(e3);
   return frag; },
@@ -4197,44 +4197,44 @@ renderList10((model.Board[4]).Leads);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "107", ((lead).Score));
+    (region) => {   text(region, "107", ((posting).Score));
  },
     (region) => {  });
-  text(e0, "108", (lead).Source);
+  text(e0, "108", (posting).Source);
   ifBlock(e0, "110",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:109:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:109:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "109", (lead).Company);
+    (region) => {   text(region, "109", (posting).Company);
  },
     (region) => {  });
-  on(e0, "74", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "74", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "111",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:110:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:110:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:111:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:111:close"));
   return frag; },
-    (region) => {   text(region, "110", (lead).Role);
+    (region) => {   text(region, "110", (posting).Role);
  },
-    (region) => {   text(region, "111", (lead).Title);
+    (region) => {   text(region, "111", (posting).Title);
  });
   ifBlock(e0, "112",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -4249,54 +4249,54 @@ renderList10((model.Board[4]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "113",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:112:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:112:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "112", (lead).WorkplaceLabel);
+    (region) => {   text(region, "112", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "114",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:113:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:113:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "113", (lead).Location);
+    (region) => {   text(region, "113", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "115",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:114:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:114:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "114", (lead).Salary);
+    (region) => {   text(region, "114", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "116",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -4309,45 +4309,45 @@ renderList10((model.Board[4]).Leads);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "117",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:115:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:115:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:116:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:116:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "115", (lead).ATSLabel);
-  text(region, "116", (lead).ATSStatusLabel);
+    (region) => {   text(region, "115", (posting).ATSLabel);
+  text(region, "116", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "118",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:117:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:117:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "117", (lead).RecruiterLabel);
+    (region) => {   text(region, "117", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(e0, "119",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -4368,11 +4368,11 @@ renderList10((model.Board[4]).Leads);
 }, (node, tag, __i13) => {
   text(node, "118", tag);
 });
-renderList13((lead).Tech);
+renderList13((posting).Tech);
  },
     (region) => {  });
   ifBlock(e0, "120",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -4384,38 +4384,38 @@ renderList13((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "121",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:119:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:119:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "119", (lead).ErrorText);
+    (region) => {   text(region, "119", (posting).ErrorText);
  },
     (region) => {  });
-  text(e0, "120", (lead).PostedLabel);
+  text(e0, "120", (posting).PostedLabel);
   ifBlock(e0, "122",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:121:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:121:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "121", (lead).RatingLabel);
+    (region) => {   text(region, "121", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(e0, "123",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -4427,11 +4427,11 @@ renderList13((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "75", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "75", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "124",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -4443,11 +4443,11 @@ renderList13((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "76", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "76", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(e0, "125",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -4464,21 +4464,21 @@ renderList13((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "77", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "77", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "78", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "78", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
   return e0;
-}, (node, lead, __i12) => {
-  attr(node, "27", (lead).ID);
-  on(node, "72", "dragstart", (event) => dispatch({tag: "LeadDragged", ID: (lead).ID}));
-  on(node, "73", "dragend", (event) => dispatch({tag: "LeadDragEnded"}));
+}, (node, posting, __i12) => {
+  attr(node, "27", (posting).ID);
+  on(node, "72", "dragstart", (event) => dispatch({tag: "PostingDragged", ID: (posting).ID}));
+  on(node, "73", "dragend", (event) => dispatch({tag: "PostingDragEnded"}));
   ifBlock(node, "109",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e3 = document.createElement("span");
     e3.appendChild(document.createComment("g:text:107:open"));
-    e3.appendChild(document.createTextNode(String(((lead).Score))));
+    e3.appendChild(document.createTextNode(String(((posting).Score))));
     e3.appendChild(document.createComment("g:text:107:close"));
   frag.appendChild(e3);
   return frag; },
@@ -4487,44 +4487,44 @@ renderList13((lead).Tech);
     e4.appendChild(document.createTextNode("?"));
   frag.appendChild(e4);
   return frag; },
-    (region) => {   text(region, "107", ((lead).Score));
+    (region) => {   text(region, "107", ((posting).Score));
  },
     (region) => {  });
-  text(node, "108", (lead).Source);
+  text(node, "108", (posting).Source);
   ifBlock(node, "110",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("p");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:109:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:109:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "109", (lead).Company);
+    (region) => {   text(region, "109", (posting).Company);
  },
     (region) => {  });
-  on(node, "74", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "74", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "111",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:110:open"));
-  frag.appendChild(document.createTextNode(String((lead).Role)));
+  frag.appendChild(document.createTextNode(String((posting).Role)));
   frag.appendChild(document.createComment("g:text:110:close"));
   return frag; },
     () => { const frag = document.createDocumentFragment();
   frag.appendChild(document.createComment("g:text:111:open"));
-  frag.appendChild(document.createTextNode(String((lead).Title)));
+  frag.appendChild(document.createTextNode(String((posting).Title)));
   frag.appendChild(document.createComment("g:text:111:close"));
   return frag; },
-    (region) => {   text(region, "110", (lead).Role);
+    (region) => {   text(region, "110", (posting).Role);
  },
-    (region) => {   text(region, "111", (lead).Title);
+    (region) => {   text(region, "111", (posting).Title);
  });
   ifBlock(node, "112",
-    (lead).Location != "" || (lead).WorkplaceLabel != "" || (lead).Salary != "",
+    (posting).Location != "" || (posting).WorkplaceLabel != "" || (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("div");
     e8.setAttribute("class", "chips");
@@ -4539,54 +4539,54 @@ renderList13((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "113",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e9 = document.createElement("span");
     e9.setAttribute("class", "chip");
     e9.appendChild(document.createComment("g:text:112:open"));
-    e9.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e9.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e9.appendChild(document.createComment("g:text:112:close"));
   frag.appendChild(e9);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "112", (lead).WorkplaceLabel);
+    (region) => {   text(region, "112", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(region, "114",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:113:open"));
-    e10.appendChild(document.createTextNode(String((lead).Location)));
+    e10.appendChild(document.createTextNode(String((posting).Location)));
     e10.appendChild(document.createComment("g:text:113:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "113", (lead).Location);
+    (region) => {   text(region, "113", (posting).Location);
  },
     (region) => {  });
   ifBlock(region, "115",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:114:open"));
-    e11.appendChild(document.createTextNode(String((lead).Salary)));
+    e11.appendChild(document.createTextNode(String((posting).Salary)));
     e11.appendChild(document.createComment("g:text:114:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "114", (lead).Salary);
+    (region) => {   text(region, "114", (posting).Salary);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "116",
-    (lead).ATSHas || (lead).HasRecruiter,
+    (posting).ATSHas || (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("div");
     e12.setAttribute("class", "chips");
@@ -4599,45 +4599,45 @@ renderList13((lead).Tech);
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   ifBlock(region, "117",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
-    e13.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e13.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e13.appendChild(document.createComment("g:text:115:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e13.appendChild(document.createComment("g:text:115:close"));
     e13.appendChild(document.createTextNode("·"));
     e13.appendChild(document.createComment("g:text:116:open"));
-    e13.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e13.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e13.appendChild(document.createComment("g:text:116:close"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "115", (lead).ATSLabel);
-  text(region, "116", (lead).ATSStatusLabel);
+    (region) => {   text(region, "115", (posting).ATSLabel);
+  text(region, "116", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(region, "118",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
     e14.setAttribute("class", "chip");
     e14.appendChild(document.createTextNode("Recruiter:"));
     e14.appendChild(document.createComment("g:text:117:open"));
-    e14.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e14.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e14.appendChild(document.createComment("g:text:117:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "117", (lead).RecruiterLabel);
+    (region) => {   text(region, "117", (posting).RecruiterLabel);
  },
     (region) => {  });
  },
     (region) => {  });
   ifBlock(node, "119",
-    (lead).HasTech,
+    (posting).HasTech,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("div");
     e15.setAttribute("class", "tech");
@@ -4658,11 +4658,11 @@ renderList13((lead).Tech);
 }, (node, tag, __i13) => {
   text(node, "118", tag);
 });
-renderList13((lead).Tech);
+renderList13((posting).Tech);
  },
     (region) => {  });
   ifBlock(node, "120",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e16 = document.createElement("p");
     e16.setAttribute("class", "card-note");
@@ -4674,38 +4674,38 @@ renderList13((lead).Tech);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "121",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:119:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:119:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "119", (lead).ErrorText);
+    (region) => {   text(region, "119", (posting).ErrorText);
  },
     (region) => {  });
-  text(node, "120", (lead).PostedLabel);
+  text(node, "120", (posting).PostedLabel);
   ifBlock(node, "122",
-    (lead).RatingLabel != "",
+    (posting).RatingLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e21 = document.createElement("span");
     e21.setAttribute("class", "meta");
     e21.appendChild(document.createComment("g:text:121:open"));
-    e21.appendChild(document.createTextNode(String((lead).RatingLabel)));
+    e21.appendChild(document.createTextNode(String((posting).RatingLabel)));
     e21.appendChild(document.createComment("g:text:121:close"));
   frag.appendChild(e21);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "121", (lead).RatingLabel);
+    (region) => {   text(region, "121", (posting).RatingLabel);
  },
     (region) => {  });
   ifBlock(node, "123",
-    (lead).CanPrev,
+    (posting).CanPrev,
     () => { const frag = document.createDocumentFragment();
     const e23 = document.createElement("button");
     e23.setAttribute("type", "button");
@@ -4717,11 +4717,11 @@ renderList13((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "75", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).PrevStage}));
+    (region) => {   on(region, "75", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "124",
-    (lead).CanNext,
+    (posting).CanNext,
     () => { const frag = document.createDocumentFragment();
     const e24 = document.createElement("button");
     e24.setAttribute("type", "button");
@@ -4733,11 +4733,11 @@ renderList13((lead).Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "76", "click", (event) => dispatch({tag: "MoveClicked", ID: (lead).ID, Stage: (lead).NextStage}));
+    (region) => {   on(region, "76", "click", (event) => dispatch({tag: "MoveClicked", ID: (posting).ID, Stage: (posting).NextStage}));
  },
     (region) => {  });
   ifBlock(node, "125",
-    (lead).Priority == "backlog",
+    (posting).Priority == "backlog",
     () => { const frag = document.createDocumentFragment();
     const e25 = document.createElement("button");
     e25.setAttribute("type", "button");
@@ -4754,12 +4754,12 @@ renderList13((lead).Tech);
     e26.appendChild(document.createTextNode("Backlog"));
   frag.appendChild(e26);
   return frag; },
-    (region) => {   on(region, "77", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "77", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
  },
-    (region) => {   on(region, "78", "click", (event) => dispatch({tag: "DemoteClicked", ID: (lead).ID}));
+    (region) => {   on(region, "78", "click", (event) => dispatch({tag: "DemoteClicked", ID: (posting).ID}));
  });
-}, (lead, __i12) => String(lead.Key));
-renderList12((model.Board[5]).Leads);
+}, (posting, __i12) => String(posting.Key));
+renderList12((model.Board[5]).Postings);
  },
     (region) => {  });
  },
@@ -4785,7 +4785,7 @@ renderList12((model.Board[5]).Leads);
     e118.setAttribute("type", "button");
     e118.setAttribute("class", "btn");
     e118.setAttribute("data-gothic-on", "79");
-    e118.appendChild(document.createTextNode("New lead"));
+    e118.appendChild(document.createTextNode("New posting"));
     e117.appendChild(e118);
     const e119 = document.createElement("input");
     e119.setAttribute("class", "search");
@@ -4815,7 +4815,7 @@ renderList12((model.Board[5]).Leads);
   frag.appendChild(document.createComment("g:if:138:open"));
   frag.appendChild(document.createComment("g:if:138:close"));
   return frag; },
-    (region) => {   on(region, "79", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: 0}));
+    (region) => {   on(region, "79", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: 0}));
   attr(region, "28", model.BacklogQuery);
   on(region, "80", "input", (event) => dispatch({tag: "BacklogSearchChanged", Text: event.target.value}));
   text(region, "122", model.Stats.BacklogLabel);
@@ -4824,16 +4824,16 @@ renderList12((model.Board[5]).Leads);
     () => { const frag = document.createDocumentFragment();
     const e121 = document.createElement("p");
     e121.setAttribute("class", "empty");
-    e121.appendChild(document.createTextNode("No leads here yet. Sync a source to fetch some."));
+    e121.appendChild(document.createTextNode("No postings here yet. Sync a source to fetch some."));
   frag.appendChild(e121);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList14 = list(region, "14", (lead, __i14) => {
+  const renderList14 = list(region, "14", (posting, __i14) => {
   const e0 = document.createElement("article");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("class", "backlog-row");
   const e1 = document.createElement("span");
   e1.setAttribute("class", "score { props.Class }");
@@ -4869,7 +4869,7 @@ renderList12((model.Board[5]).Leads);
   const e16 = document.createElement("p");
   e16.setAttribute("class", "meta");
   e16.appendChild(document.createComment("g:text:133:open"));
-  e16.appendChild(document.createTextNode(String((lead).MetaLabel)));
+  e16.appendChild(document.createTextNode(String((posting).MetaLabel)));
   e16.appendChild(document.createComment("g:text:133:close"));
   e4.appendChild(e16);
   e4.appendChild(document.createComment("g:if:137:open"));
@@ -4891,11 +4891,11 @@ renderList12((model.Board[5]).Leads);
   e18.appendChild(e20);
   e0.appendChild(e18);
   ifBlock(e0, "128",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e2 = document.createElement("span");
     e2.appendChild(document.createComment("g:text:123:open"));
-    e2.appendChild(document.createTextNode(String(((lead).Score))));
+    e2.appendChild(document.createTextNode(String(((posting).Score))));
     e2.appendChild(document.createComment("g:text:123:close"));
   frag.appendChild(e2);
   return frag; },
@@ -4904,32 +4904,32 @@ renderList12((model.Board[5]).Leads);
     e3.appendChild(document.createTextNode("?"));
   frag.appendChild(e3);
   return frag; },
-    (region) => {   text(region, "123", ((lead).Score));
+    (region) => {   text(region, "123", ((posting).Score));
  },
     (region) => {  });
-  on(e0, "81", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "81", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(e0, "129",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:124:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:124:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "124", (lead).Company);
+    (region) => {   text(region, "124", (posting).Company);
  },
     (region) => {  });
   ifBlock(e0, "130",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
     const e7 = document.createElement("span");
     e7.setAttribute("class", "role");
     e7.appendChild(document.createComment("g:text:125:open"));
-    e7.appendChild(document.createTextNode(String((lead).Role)));
+    e7.appendChild(document.createTextNode(String((posting).Role)));
     e7.appendChild(document.createComment("g:text:125:close"));
   frag.appendChild(e7);
   return frag; },
@@ -4937,61 +4937,61 @@ renderList12((model.Board[5]).Leads);
     const e8 = document.createElement("span");
     e8.setAttribute("class", "role");
     e8.appendChild(document.createComment("g:text:126:open"));
-    e8.appendChild(document.createTextNode(String((lead).Title)));
+    e8.appendChild(document.createTextNode(String((posting).Title)));
     e8.appendChild(document.createComment("g:text:126:close"));
   frag.appendChild(e8);
   return frag; },
-    (region) => {   text(region, "125", (lead).Role);
+    (region) => {   text(region, "125", (posting).Role);
  },
-    (region) => {   text(region, "126", (lead).Title);
+    (region) => {   text(region, "126", (posting).Title);
  });
   ifBlock(e0, "131",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:127:open"));
-    e10.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e10.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e10.appendChild(document.createComment("g:text:127:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "127", (lead).WorkplaceLabel);
+    (region) => {   text(region, "127", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(e0, "132",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:128:open"));
-    e11.appendChild(document.createTextNode(String((lead).Location)));
+    e11.appendChild(document.createTextNode(String((posting).Location)));
     e11.appendChild(document.createComment("g:text:128:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "128", (lead).Location);
+    (region) => {   text(region, "128", (posting).Location);
  },
     (region) => {  });
   ifBlock(e0, "133",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("span");
     e12.setAttribute("class", "chip");
     e12.appendChild(document.createComment("g:text:129:open"));
-    e12.appendChild(document.createTextNode(String((lead).Salary)));
+    e12.appendChild(document.createTextNode(String((posting).Salary)));
     e12.appendChild(document.createComment("g:text:129:close"));
   frag.appendChild(e12);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "129", (lead).Salary);
+    (region) => {   text(region, "129", (posting).Salary);
  },
     (region) => {  });
   ifBlock(e0, "134",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
     e13.setAttribute("class", "chip chip-warn");
@@ -5003,67 +5003,67 @@ renderList12((model.Board[5]).Leads);
     (region) => {  },
     (region) => {  });
   ifBlock(e0, "135",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
-    e14.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e14.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e14.appendChild(document.createComment("g:text:130:open"));
-    e14.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e14.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e14.appendChild(document.createComment("g:text:130:close"));
     e14.appendChild(document.createTextNode("·"));
     e14.appendChild(document.createComment("g:text:131:open"));
-    e14.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e14.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e14.appendChild(document.createComment("g:text:131:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "130", (lead).ATSLabel);
-  text(region, "131", (lead).ATSStatusLabel);
+    (region) => {   text(region, "130", (posting).ATSLabel);
+  text(region, "131", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(e0, "136",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("span");
     e15.setAttribute("class", "chip");
     e15.appendChild(document.createTextNode("Recruiter:"));
     e15.appendChild(document.createComment("g:text:132:open"));
-    e15.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e15.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e15.appendChild(document.createComment("g:text:132:close"));
   frag.appendChild(e15);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "132", (lead).RecruiterLabel);
+    (region) => {   text(region, "132", (posting).RecruiterLabel);
  },
     (region) => {  });
-  text(e0, "133", (lead).MetaLabel);
+  text(e0, "133", (posting).MetaLabel);
   ifBlock(e0, "137",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:134:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:134:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "134", (lead).ErrorText);
+    (region) => {   text(region, "134", (posting).ErrorText);
  },
     (region) => {  });
-  on(e0, "82", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
-  on(e0, "83", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(e0, "82", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
+  on(e0, "83", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   return e0;
-}, (node, lead, __i14) => {
+}, (node, posting, __i14) => {
   ifBlock(node, "128",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e2 = document.createElement("span");
     e2.appendChild(document.createComment("g:text:123:open"));
-    e2.appendChild(document.createTextNode(String(((lead).Score))));
+    e2.appendChild(document.createTextNode(String(((posting).Score))));
     e2.appendChild(document.createComment("g:text:123:close"));
   frag.appendChild(e2);
   return frag; },
@@ -5072,32 +5072,32 @@ renderList12((model.Board[5]).Leads);
     e3.appendChild(document.createTextNode("?"));
   frag.appendChild(e3);
   return frag; },
-    (region) => {   text(region, "123", ((lead).Score));
+    (region) => {   text(region, "123", ((posting).Score));
  },
     (region) => {  });
-  on(node, "81", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
+  on(node, "81", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
   ifBlock(node, "129",
-    (lead).Company != "",
+    (posting).Company != "",
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.setAttribute("class", "company");
     e6.appendChild(document.createComment("g:text:124:open"));
-    e6.appendChild(document.createTextNode(String((lead).Company)));
+    e6.appendChild(document.createTextNode(String((posting).Company)));
     e6.appendChild(document.createComment("g:text:124:close"));
   frag.appendChild(e6);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "124", (lead).Company);
+    (region) => {   text(region, "124", (posting).Company);
  },
     (region) => {  });
   ifBlock(node, "130",
-    (lead).Role != "",
+    (posting).Role != "",
     () => { const frag = document.createDocumentFragment();
     const e7 = document.createElement("span");
     e7.setAttribute("class", "role");
     e7.appendChild(document.createComment("g:text:125:open"));
-    e7.appendChild(document.createTextNode(String((lead).Role)));
+    e7.appendChild(document.createTextNode(String((posting).Role)));
     e7.appendChild(document.createComment("g:text:125:close"));
   frag.appendChild(e7);
   return frag; },
@@ -5105,61 +5105,61 @@ renderList12((model.Board[5]).Leads);
     const e8 = document.createElement("span");
     e8.setAttribute("class", "role");
     e8.appendChild(document.createComment("g:text:126:open"));
-    e8.appendChild(document.createTextNode(String((lead).Title)));
+    e8.appendChild(document.createTextNode(String((posting).Title)));
     e8.appendChild(document.createComment("g:text:126:close"));
   frag.appendChild(e8);
   return frag; },
-    (region) => {   text(region, "125", (lead).Role);
+    (region) => {   text(region, "125", (posting).Role);
  },
-    (region) => {   text(region, "126", (lead).Title);
+    (region) => {   text(region, "126", (posting).Title);
  });
   ifBlock(node, "131",
-    (lead).WorkplaceLabel != "",
+    (posting).WorkplaceLabel != "",
     () => { const frag = document.createDocumentFragment();
     const e10 = document.createElement("span");
     e10.setAttribute("class", "chip");
     e10.appendChild(document.createComment("g:text:127:open"));
-    e10.appendChild(document.createTextNode(String((lead).WorkplaceLabel)));
+    e10.appendChild(document.createTextNode(String((posting).WorkplaceLabel)));
     e10.appendChild(document.createComment("g:text:127:close"));
   frag.appendChild(e10);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "127", (lead).WorkplaceLabel);
+    (region) => {   text(region, "127", (posting).WorkplaceLabel);
  },
     (region) => {  });
   ifBlock(node, "132",
-    (lead).Location != "",
+    (posting).Location != "",
     () => { const frag = document.createDocumentFragment();
     const e11 = document.createElement("span");
     e11.setAttribute("class", "chip");
     e11.appendChild(document.createComment("g:text:128:open"));
-    e11.appendChild(document.createTextNode(String((lead).Location)));
+    e11.appendChild(document.createTextNode(String((posting).Location)));
     e11.appendChild(document.createComment("g:text:128:close"));
   frag.appendChild(e11);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "128", (lead).Location);
+    (region) => {   text(region, "128", (posting).Location);
  },
     (region) => {  });
   ifBlock(node, "133",
-    (lead).Salary != "",
+    (posting).Salary != "",
     () => { const frag = document.createDocumentFragment();
     const e12 = document.createElement("span");
     e12.setAttribute("class", "chip");
     e12.appendChild(document.createComment("g:text:129:open"));
-    e12.appendChild(document.createTextNode(String((lead).Salary)));
+    e12.appendChild(document.createTextNode(String((posting).Salary)));
     e12.appendChild(document.createComment("g:text:129:close"));
   frag.appendChild(e12);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "129", (lead).Salary);
+    (region) => {   text(region, "129", (posting).Salary);
  },
     (region) => {  });
   ifBlock(node, "134",
-    (lead).NotAJob,
+    (posting).NotAJob,
     () => { const frag = document.createDocumentFragment();
     const e13 = document.createElement("span");
     e13.setAttribute("class", "chip chip-warn");
@@ -5171,60 +5171,60 @@ renderList12((model.Board[5]).Leads);
     (region) => {  },
     (region) => {  });
   ifBlock(node, "135",
-    (lead).ATSHas,
+    (posting).ATSHas,
     () => { const frag = document.createDocumentFragment();
     const e14 = document.createElement("span");
-    e14.setAttribute("class", "chip { props.Lead.ATSStatusClass }");
+    e14.setAttribute("class", "chip { props.Posting.ATSStatusClass }");
     e14.appendChild(document.createComment("g:text:130:open"));
-    e14.appendChild(document.createTextNode(String((lead).ATSLabel)));
+    e14.appendChild(document.createTextNode(String((posting).ATSLabel)));
     e14.appendChild(document.createComment("g:text:130:close"));
     e14.appendChild(document.createTextNode("·"));
     e14.appendChild(document.createComment("g:text:131:open"));
-    e14.appendChild(document.createTextNode(String((lead).ATSStatusLabel)));
+    e14.appendChild(document.createTextNode(String((posting).ATSStatusLabel)));
     e14.appendChild(document.createComment("g:text:131:close"));
   frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "130", (lead).ATSLabel);
-  text(region, "131", (lead).ATSStatusLabel);
+    (region) => {   text(region, "130", (posting).ATSLabel);
+  text(region, "131", (posting).ATSStatusLabel);
  },
     (region) => {  });
   ifBlock(node, "136",
-    (lead).HasRecruiter,
+    (posting).HasRecruiter,
     () => { const frag = document.createDocumentFragment();
     const e15 = document.createElement("span");
     e15.setAttribute("class", "chip");
     e15.appendChild(document.createTextNode("Recruiter:"));
     e15.appendChild(document.createComment("g:text:132:open"));
-    e15.appendChild(document.createTextNode(String((lead).RecruiterLabel)));
+    e15.appendChild(document.createTextNode(String((posting).RecruiterLabel)));
     e15.appendChild(document.createComment("g:text:132:close"));
   frag.appendChild(e15);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "132", (lead).RecruiterLabel);
+    (region) => {   text(region, "132", (posting).RecruiterLabel);
  },
     (region) => {  });
-  text(node, "133", (lead).MetaLabel);
+  text(node, "133", (posting).MetaLabel);
   ifBlock(node, "137",
-    (lead).HasError,
+    (posting).HasError,
     () => { const frag = document.createDocumentFragment();
     const e17 = document.createElement("p");
     e17.setAttribute("class", "card-error");
     e17.appendChild(document.createComment("g:text:134:open"));
-    e17.appendChild(document.createTextNode(String((lead).ErrorText)));
+    e17.appendChild(document.createTextNode(String((posting).ErrorText)));
     e17.appendChild(document.createComment("g:text:134:close"));
   frag.appendChild(e17);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "134", (lead).ErrorText);
+    (region) => {   text(region, "134", (posting).ErrorText);
  },
     (region) => {  });
-  on(node, "82", "click", (event) => dispatch({tag: "PromoteClicked", ID: (lead).ID}));
-  on(node, "83", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).ID}));
-}, (lead, __i14) => String(lead.Key));
+  on(node, "82", "click", (event) => dispatch({tag: "PromoteClicked", ID: (posting).ID}));
+  on(node, "83", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).ID}));
+}, (posting, __i14) => String(posting.Key));
 renderList14(model.Backlog);
  },
     (region) => {   ifBlock(region, "138",
@@ -5290,7 +5290,7 @@ renderList14(model.Backlog);
     e163.setAttribute("type", "button");
     e163.setAttribute("data-gothic-class-14", "active");
     e163.setAttribute("data-gothic-on", "98");
-    e163.appendChild(document.createTextNode("Open leads"));
+    e163.appendChild(document.createTextNode("Open postings"));
     e159.appendChild(e163);
     e157.appendChild(e159);
     e123.appendChild(e157);
@@ -5420,18 +5420,18 @@ renderList14(model.Backlog);
   on(region, "86", "keydown", (event) => { if (event.key === "Escape") dispatch(({tag: "AddCompanyBackdropClicked"})); });
   text(region, "136", ("Add a company"));
   ifBlock(region, "140",
-    ("Use this for applications that started before the app, or for a company with no ingested lead yet.") != "",
+    ("Use this for applications that started before the app, or for a company with no ingested posting yet.") != "",
     () => { const frag = document.createDocumentFragment();
     const e136 = document.createElement("p");
     e136.setAttribute("class", "meta");
     e136.appendChild(document.createComment("g:text:137:open"));
-    e136.appendChild(document.createTextNode(String(("Use this for applications that started before the app, or for a company with no ingested lead yet."))));
+    e136.appendChild(document.createTextNode(String(("Use this for applications that started before the app, or for a company with no ingested posting yet."))));
     e136.appendChild(document.createComment("g:text:137:close"));
   frag.appendChild(e136);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "137", ("Use this for applications that started before the app, or for a company with no ingested lead yet."));
+    (region) => {   text(region, "137", ("Use this for applications that started before the app, or for a company with no ingested posting yet."));
  },
     (region) => {  });
   on(region, "87", "click", (event) => dispatch(({tag: "AddCompanyToggled"})));
@@ -5500,7 +5500,7 @@ renderList14(model.Backlog);
     () => { const frag = document.createDocumentFragment();
     const e164 = document.createElement("p");
     e164.setAttribute("class", "empty");
-    e164.appendChild(document.createTextNode("No companies yet. Add one manually, or rate some leads and they will appear here."));
+    e164.appendChild(document.createTextNode("No companies yet. Add one manually, or rate some postings and they will appear here."));
   frag.appendChild(e164);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -5537,7 +5537,7 @@ renderList14(model.Backlog);
   const e6 = document.createElement("p");
   e6.setAttribute("class", "meta");
   e6.appendChild(document.createComment("g:text:142:open"));
-  e6.appendChild(document.createTextNode(String((company).LeadLabel)));
+  e6.appendChild(document.createTextNode(String((company).PostingLabel)));
   e6.appendChild(document.createComment("g:text:142:close"));
   e1.appendChild(e6);
   const e7 = document.createElement("p");
@@ -5592,7 +5592,7 @@ renderList14(model.Backlog);
     (region) => {   text(region, "141", (company).OpenLabel);
  },
     (region) => {  });
-  text(e0, "142", (company).LeadLabel);
+  text(e0, "142", (company).PostingLabel);
   text(e0, "143", (company).SeenLabel);
   ifBlock(e0, "147",
     (company).HasWebsite,
@@ -5667,7 +5667,7 @@ renderList14(model.Backlog);
     (region) => {   text(region, "141", (company).OpenLabel);
  },
     (region) => {  });
-  text(node, "142", (company).LeadLabel);
+  text(node, "142", (company).PostingLabel);
   text(node, "143", (company).SeenLabel);
   ifBlock(node, "147",
     (company).HasWebsite,
@@ -5735,7 +5735,7 @@ renderList15(model.Companies);
     e173.setAttribute("type", "button");
     e173.setAttribute("class", "btn primary");
     e173.setAttribute("data-gothic-on", "101");
-    e173.appendChild(document.createTextNode("New lead"));
+    e173.appendChild(document.createTextNode("New posting"));
     e172.appendChild(e173);
     const e174 = document.createElement("button");
     e174.setAttribute("type", "button");
@@ -5768,19 +5768,19 @@ renderList15(model.Companies);
     e213.setAttribute("type", "button");
     e213.setAttribute("data-gothic-class-16", "active");
     e213.setAttribute("data-gothic-on", "116");
-    e213.appendChild(document.createTextNode("With leads"));
+    e213.appendChild(document.createTextNode("With postings"));
     e211.appendChild(e213);
     const e214 = document.createElement("button");
     e214.setAttribute("type", "button");
     e214.setAttribute("data-gothic-class-17", "active");
     e214.setAttribute("data-gothic-on", "117");
-    e214.appendChild(document.createTextNode("Without leads"));
+    e214.appendChild(document.createTextNode("Without postings"));
     e211.appendChild(e214);
     const e215 = document.createElement("button");
     e215.setAttribute("type", "button");
     e215.setAttribute("data-gothic-class-18", "active");
     e215.setAttribute("data-gothic-on", "118");
-    e215.appendChild(document.createTextNode("Open leads"));
+    e215.appendChild(document.createTextNode("Open postings"));
     e211.appendChild(e215);
     e209.appendChild(e211);
     e167.appendChild(e209);
@@ -5798,7 +5798,7 @@ renderList15(model.Companies);
   frag.appendChild(document.createComment("g:if:162:close"));
   return frag; },
     (region) => {   text(region, "146", model.RecruiterStats.SummaryLabel);
-  on(region, "101", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: 0}));
+  on(region, "101", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: 0}));
   on(region, "102", "click", (event) => dispatch({tag: "AddRecruiterToggled"}));
   ifBlock(region, "150",
     model.ShowAddRecruiter,
@@ -5937,18 +5937,18 @@ renderList15(model.Companies);
   on(region, "104", "keydown", (event) => { if (event.key === "Escape") dispatch(({tag: "AddRecruiterBackdropClicked"})); });
   text(region, "147", ("Add a recruiter"));
   ifBlock(region, "151",
-    ("Track the person or agency that supplied a lead. Leads can be linked to them without changing their company.") != "",
+    ("Track the person or agency that supplied a posting. Postings can be linked to them without changing their company.") != "",
     () => { const frag = document.createDocumentFragment();
     const e181 = document.createElement("p");
     e181.setAttribute("class", "meta");
     e181.appendChild(document.createComment("g:text:148:open"));
-    e181.appendChild(document.createTextNode(String(("Track the person or agency that supplied a lead. Leads can be linked to them without changing their company."))));
+    e181.appendChild(document.createTextNode(String(("Track the person or agency that supplied a posting. Postings can be linked to them without changing their company."))));
     e181.appendChild(document.createComment("g:text:148:close"));
   frag.appendChild(e181);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "148", ("Track the person or agency that supplied a lead. Leads can be linked to them without changing their company."));
+    (region) => {   text(region, "148", ("Track the person or agency that supplied a posting. Postings can be linked to them without changing their company."));
  },
     (region) => {  });
   on(region, "105", "click", (event) => dispatch(({tag: "AddRecruiterToggled"})));
@@ -6002,10 +6002,10 @@ renderList15(model.Companies);
   on(region, "114", "input", (event) => dispatch({tag: "RecruiterSearchChanged", Text: event.target.value}));
   classToggle(region, "15", model.RecruiterFilter == "all");
   on(region, "115", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "all"}));
-  classToggle(region, "16", model.RecruiterFilter == "with_leads");
-  on(region, "116", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "with_leads"}));
-  classToggle(region, "17", model.RecruiterFilter == "without_leads");
-  on(region, "117", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "without_leads"}));
+  classToggle(region, "16", model.RecruiterFilter == "with_postings");
+  on(region, "116", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "with_postings"}));
+  classToggle(region, "17", model.RecruiterFilter == "without_postings");
+  on(region, "117", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "without_postings"}));
   classToggle(region, "18", model.RecruiterFilter == "open");
   on(region, "118", "click", (event) => dispatch({tag: "RecruiterFilterChanged", Filter: "open"}));
   ifBlock(region, "154",
@@ -6021,7 +6021,7 @@ renderList15(model.Companies);
     () => { const frag = document.createDocumentFragment();
     const e216 = document.createElement("p");
     e216.setAttribute("class", "empty");
-    e216.appendChild(document.createTextNode("No recruiters yet. Add one to track who supplied your leads."));
+    e216.appendChild(document.createTextNode("No recruiters yet. Add one to track who supplied your postings."));
   frag.appendChild(e216);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6058,7 +6058,7 @@ renderList15(model.Companies);
   const e6 = document.createElement("p");
   e6.setAttribute("class", "meta");
   e6.appendChild(document.createComment("g:text:153:open"));
-  e6.appendChild(document.createTextNode(String((recruiter).LeadLabel)));
+  e6.appendChild(document.createTextNode(String((recruiter).PostingLabel)));
   e6.appendChild(document.createComment("g:text:153:close"));
   e1.appendChild(e6);
   const e7 = document.createElement("p");
@@ -6117,7 +6117,7 @@ renderList15(model.Companies);
     (region) => {   text(region, "152", (recruiter).OpenLabel);
  },
     (region) => {  });
-  text(e0, "153", (recruiter).LeadLabel);
+  text(e0, "153", (recruiter).PostingLabel);
   text(e0, "154", (recruiter).SeenLabel);
   ifBlock(e0, "158",
     (recruiter).Email != "",
@@ -6222,7 +6222,7 @@ renderList15(model.Companies);
     (region) => {   text(region, "152", (recruiter).OpenLabel);
  },
     (region) => {  });
-  text(node, "153", (recruiter).LeadLabel);
+  text(node, "153", (recruiter).PostingLabel);
   text(node, "154", (recruiter).SeenLabel);
   ifBlock(node, "158",
     (recruiter).Email != "",
@@ -6476,7 +6476,7 @@ renderList16(model.Recruiters);
     () => { const frag = document.createDocumentFragment();
     const e7 = document.createElement("p");
     e7.setAttribute("class", "meta");
-    e7.appendChild(document.createTextNode("Leads you add by hand appear here."));
+    e7.appendChild(document.createTextNode("Postings you add by hand appear here."));
   frag.appendChild(e7);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6535,7 +6535,7 @@ renderList16(model.Recruiters);
     e13.setAttribute("type", "button");
     e13.setAttribute("class", "btn primary");
     e13.setAttribute("data-gothic-on", "123");
-    e13.appendChild(document.createTextNode("New lead"));
+    e13.appendChild(document.createTextNode("New posting"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6549,7 +6549,7 @@ renderList16(model.Recruiters);
   frag.appendChild(document.createComment("g:if:171:open"));
   frag.appendChild(document.createComment("g:if:171:close"));
   return frag; },
-    (region) => {   on(region, "123", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: 0}));
+    (region) => {   on(region, "123", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: 0}));
  },
     (region) => {   on(region, "124", "click", (event) => dispatch({tag: "SyncOneClicked", ID: source.ID}));
   attr(region, "49", model.Syncing);
@@ -6617,7 +6617,7 @@ renderList16(model.Recruiters);
     () => { const frag = document.createDocumentFragment();
     const e7 = document.createElement("p");
     e7.setAttribute("class", "meta");
-    e7.appendChild(document.createTextNode("Leads you add by hand appear here."));
+    e7.appendChild(document.createTextNode("Postings you add by hand appear here."));
   frag.appendChild(e7);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6676,7 +6676,7 @@ renderList16(model.Recruiters);
     e13.setAttribute("type", "button");
     e13.setAttribute("class", "btn primary");
     e13.setAttribute("data-gothic-on", "123");
-    e13.appendChild(document.createTextNode("New lead"));
+    e13.appendChild(document.createTextNode("New posting"));
   frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -6690,7 +6690,7 @@ renderList16(model.Recruiters);
   frag.appendChild(document.createComment("g:if:171:open"));
   frag.appendChild(document.createComment("g:if:171:close"));
   return frag; },
-    (region) => {   on(region, "123", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: 0}));
+    (region) => {   on(region, "123", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: 0}));
  },
     (region) => {   on(region, "124", "click", (event) => dispatch({tag: "SyncOneClicked", ID: source.ID}));
   attr(region, "49", model.Syncing);
@@ -7442,7 +7442,7 @@ renderList18(model.Plugins);
     const e309 = document.createElement("div");
     e309.setAttribute("class", "confirm");
     const e310 = document.createElement("span");
-    e310.appendChild(document.createTextNode("Re-rate every lead? This sends every posting to OpenRouter again and can cost money."));
+    e310.appendChild(document.createTextNode("Re-rate every posting? This sends every posting to OpenRouter again and can cost money."));
     e309.appendChild(e310);
     const e311 = document.createElement("button");
     e311.setAttribute("type", "button");
@@ -7556,7 +7556,7 @@ renderList18(model.Plugins);
     () => { const frag = document.createDocumentFragment();
     const e325 = document.createElement("span");
     e325.setAttribute("class", "drawer-kicker");
-    e325.appendChild(document.createTextNode("Lead detail"));
+    e325.appendChild(document.createTextNode("Posting detail"));
   frag.appendChild(e325);
   return frag; },
     (region) => {  },
@@ -7684,7 +7684,7 @@ renderList18(model.Plugins);
     e335.appendChild(e337);
     const e338 = document.createElement("p");
     e338.setAttribute("class", "meta");
-    e338.appendChild(document.createTextNode("The lead was moved to Applied. The duplicate check in the browser has the details."));
+    e338.appendChild(document.createTextNode("The posting was moved to Applied. The duplicate check in the browser has the details."));
     e335.appendChild(e338);
   frag.appendChild(e335);
     const e339 = document.createElement("div");
@@ -8512,7 +8512,7 @@ renderList19(model.ApplySession.Fields);
  },
     (region) => {  });
   classToggle(region, "20", model.DetailRecruiterID == 0);
-  on(region, "162", "click", (event) => dispatch({tag: "LeadRecruiterChanged", ID: 0}));
+  on(region, "162", "click", (event) => dispatch({tag: "PostingRecruiterChanged", ID: 0}));
   const renderList21 = list(region, "21", (recruiter, __i21) => {
   const e0 = document.createElement("button");
   e0.setAttribute("type", "button");
@@ -8524,7 +8524,7 @@ renderList19(model.ApplySession.Fields);
   e0.appendChild(document.createComment("g:if:234:open"));
   e0.appendChild(document.createComment("g:if:234:close"));
   classToggle(e0, "21", model.DetailRecruiterID == recruiter.ID);
-  on(e0, "163", "click", (event) => dispatch({tag: "LeadRecruiterChanged", ID: recruiter.ID}));
+  on(e0, "163", "click", (event) => dispatch({tag: "PostingRecruiterChanged", ID: recruiter.ID}));
   text(e0, "209", recruiter.Name);
   ifBlock(e0, "234",
     recruiter.Agency != "",
@@ -8544,7 +8544,7 @@ renderList19(model.ApplySession.Fields);
   return e0;
 }, (node, recruiter, __i21) => {
   classToggle(node, "21", model.DetailRecruiterID == recruiter.ID);
-  on(node, "163", "click", (event) => dispatch({tag: "LeadRecruiterChanged", ID: recruiter.ID}));
+  on(node, "163", "click", (event) => dispatch({tag: "PostingRecruiterChanged", ID: recruiter.ID}));
   text(node, "209", recruiter.Name);
   ifBlock(node, "234",
     recruiter.Agency != "",
@@ -8568,14 +8568,14 @@ renderList21(model.RecruitersAll);
     () => { const frag = document.createDocumentFragment();
     const e396 = document.createElement("p");
     e396.setAttribute("class", "hint");
-    e396.appendChild(document.createTextNode("Add a recruiter in the Recruiters tab to attribute this lead."));
+    e396.appendChild(document.createTextNode("Add a recruiter in the Recruiters tab to attribute this posting."));
   frag.appendChild(e396);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  on(region, "164", "click", (event) => dispatch({tag: "LeadRecruiterSaved"}));
+  on(region, "164", "click", (event) => dispatch({tag: "PostingRecruiterSaved"}));
   const renderList22 = list(region, "22", (option, __i22) => {
   const e0 = document.createElement("button");
   e0.setAttribute("type", "button");
@@ -8631,8 +8631,8 @@ renderList22(model.StageOptions);
  },
     (region) => {   on(region, "168", "click", (event) => dispatch({tag: "DemoteClicked", ID: model.Detail.ID}));
  });
-  on(region, "169", "click", (event) => dispatch({tag: "RateLeadClicked", ID: model.Detail.ID}));
-  on(region, "170", "click", (event) => dispatch({tag: "DeleteLeadClicked", ID: model.Detail.ID}));
+  on(region, "169", "click", (event) => dispatch({tag: "RatePostingClicked", ID: model.Detail.ID}));
+  on(region, "170", "click", (event) => dispatch({tag: "DeletePostingClicked", ID: model.Detail.ID}));
   text(region, "220", model.Detail.Body);
   attr(region, "85", model.Detail.URL);
   ifBlock(region, "228",
@@ -8751,7 +8751,7 @@ renderList22(model.StageOptions);
     () => { const frag = document.createDocumentFragment();
     const e400 = document.createElement("p");
     e400.setAttribute("class", "hint");
-    e400.appendChild(document.createTextNode("You set this lead's priority, so ratings will not move it."));
+    e400.appendChild(document.createTextNode("You set this posting's priority, so ratings will not move it."));
   frag.appendChild(e400);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -8759,12 +8759,12 @@ renderList22(model.StageOptions);
     (region) => {  },
     (region) => {  });
   ifBlock(region, "239",
-    model.ConfirmDeleteLeadID == model.Detail.ID,
+    model.ConfirmDeletePostingID == model.Detail.ID,
     () => { const frag = document.createDocumentFragment();
     const e407 = document.createElement("div");
     e407.setAttribute("class", "confirm");
     const e408 = document.createElement("span");
-    e408.appendChild(document.createTextNode("Delete this lead permanently?"));
+    e408.appendChild(document.createTextNode("Delete this posting permanently?"));
     e407.appendChild(e408);
     const e409 = document.createElement("button");
     e409.setAttribute("type", "button");
@@ -8782,8 +8782,8 @@ renderList22(model.StageOptions);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "171", "click", (event) => dispatch({tag: "DeleteLeadConfirmed", ID: model.Detail.ID}));
-  on(region, "172", "click", (event) => dispatch({tag: "DeleteLeadCancelled"}));
+    (region) => {   on(region, "171", "click", (event) => dispatch({tag: "DeletePostingConfirmed", ID: model.Detail.ID}));
+  on(region, "172", "click", (event) => dispatch({tag: "DeletePostingCancelled"}));
  },
     (region) => {  });
   ifBlock(region, "240",
@@ -9062,7 +9062,7 @@ renderList26(model.Detail.Links);
     const e448 = document.createElement("p");
     e448.setAttribute("class", "meta");
     e448.appendChild(document.createComment("g:text:225:open"));
-    e448.appendChild(document.createTextNode(String(model.CompanyDetail.LeadLabel)));
+    e448.appendChild(document.createTextNode(String(model.CompanyDetail.PostingLabel)));
     e448.appendChild(document.createComment("g:text:225:close"));
   frag.appendChild(e448);
     const e449 = document.createElement("p");
@@ -9174,7 +9174,7 @@ renderList26(model.Detail.Links);
     const e491 = document.createElement("div");
     e491.setAttribute("class", "section");
     const e492 = document.createElement("h3");
-    e492.appendChild(document.createTextNode("Lead history"));
+    e492.appendChild(document.createTextNode("Posting history"));
     e491.appendChild(e492);
     e491.appendChild(document.createComment("g:if:262:open"));
     e491.appendChild(document.createComment("g:if:262:close"));
@@ -9214,7 +9214,7 @@ renderList26(model.Detail.Links);
     (region) => {   text(region, "224", model.CompanyDetail.OpenLabel);
  },
     (region) => {  });
-  text(region, "225", model.CompanyDetail.LeadLabel);
+  text(region, "225", model.CompanyDetail.PostingLabel);
   text(region, "226", model.CompanyDetail.SeenLabel);
   ifBlock(region, "255",
     model.CompanyDetail.Applied,
@@ -9325,41 +9325,41 @@ renderList26(model.Detail.Links);
     (region) => {  },
     (region) => {  });
   ifBlock(region, "262",
-    len(model.CompanyDetail.Leads) == 0,
+    len(model.CompanyDetail.Postings) == 0,
     () => { const frag = document.createDocumentFragment();
     const e493 = document.createElement("p");
     e493.setAttribute("class", "empty");
-    e493.appendChild(document.createTextNode("No linked leads yet."));
+    e493.appendChild(document.createTextNode("No linked postings yet."));
   frag.appendChild(e493);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList28 = list(region, "28", (lead, __i28) => {
+  const renderList28 = list(region, "28", (posting, __i28) => {
   const e0 = document.createElement("button");
-  e0.setAttribute("data-gothic-key", String(lead.LeadID));
+  e0.setAttribute("data-gothic-key", String(posting.PostingID));
   e0.setAttribute("type", "button");
-  e0.setAttribute("class", "company-lead");
+  e0.setAttribute("class", "company-posting");
   e0.setAttribute("data-gothic-on", "184");
   const e1 = document.createElement("span");
-  e1.setAttribute("class", "company-lead-stage");
+  e1.setAttribute("class", "company-posting-stage");
   e1.appendChild(document.createComment("g:text:231:open"));
-  e1.appendChild(document.createTextNode(String((lead).StageLabel)));
+  e1.appendChild(document.createTextNode(String((posting).StageLabel)));
   e1.appendChild(document.createComment("g:text:231:close"));
   e0.appendChild(e1);
   const e2 = document.createElement("span");
-  e2.setAttribute("class", "company-lead-main");
+  e2.setAttribute("class", "company-posting-main");
   const e3 = document.createElement("span");
-  e3.setAttribute("class", "company-lead-title");
+  e3.setAttribute("class", "company-posting-title");
   e3.appendChild(document.createComment("g:text:232:open"));
-  e3.appendChild(document.createTextNode(String((lead).DisplayTitle)));
+  e3.appendChild(document.createTextNode(String((posting).DisplayTitle)));
   e3.appendChild(document.createComment("g:text:232:close"));
   e2.appendChild(e3);
   const e4 = document.createElement("span");
   e4.setAttribute("class", "meta");
   e4.appendChild(document.createComment("g:text:233:open"));
-  e4.appendChild(document.createTextNode(String((lead).MetaLabel)));
+  e4.appendChild(document.createTextNode(String((posting).MetaLabel)));
   e4.appendChild(document.createComment("g:text:233:close"));
   e2.appendChild(e4);
   e0.appendChild(e2);
@@ -9368,16 +9368,16 @@ renderList26(model.Detail.Links);
   e5.appendChild(document.createComment("g:if:263:open"));
   e5.appendChild(document.createComment("g:if:263:close"));
   e0.appendChild(e5);
-  on(e0, "184", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(e0, "231", (lead).StageLabel);
-  text(e0, "232", (lead).DisplayTitle);
-  text(e0, "233", (lead).MetaLabel);
+  on(e0, "184", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).PostingID}));
+  text(e0, "231", (posting).StageLabel);
+  text(e0, "232", (posting).DisplayTitle);
+  text(e0, "233", (posting).MetaLabel);
   ifBlock(e0, "263",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.appendChild(document.createComment("g:text:234:open"));
-    e6.appendChild(document.createTextNode(String(((lead).Score))));
+    e6.appendChild(document.createTextNode(String(((posting).Score))));
     e6.appendChild(document.createComment("g:text:234:close"));
   frag.appendChild(e6);
   return frag; },
@@ -9386,21 +9386,21 @@ renderList26(model.Detail.Links);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "234", ((lead).Score));
+    (region) => {   text(region, "234", ((posting).Score));
  },
     (region) => {  });
   return e0;
-}, (node, lead, __i28) => {
-  on(node, "184", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(node, "231", (lead).StageLabel);
-  text(node, "232", (lead).DisplayTitle);
-  text(node, "233", (lead).MetaLabel);
+}, (node, posting, __i28) => {
+  on(node, "184", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).PostingID}));
+  text(node, "231", (posting).StageLabel);
+  text(node, "232", (posting).DisplayTitle);
+  text(node, "233", (posting).MetaLabel);
   ifBlock(node, "263",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.appendChild(document.createComment("g:text:234:open"));
-    e6.appendChild(document.createTextNode(String(((lead).Score))));
+    e6.appendChild(document.createTextNode(String(((posting).Score))));
     e6.appendChild(document.createComment("g:text:234:close"));
   frag.appendChild(e6);
   return frag; },
@@ -9409,11 +9409,11 @@ renderList26(model.Detail.Links);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "234", ((lead).Score));
+    (region) => {   text(region, "234", ((posting).Score));
  },
     (region) => {  });
-}, (lead, __i28) => String(lead.LeadID));
-renderList28(model.CompanyDetail.Leads);
+}, (posting, __i28) => String(posting.PostingID));
+renderList28(model.CompanyDetail.Postings);
   ifBlock(region, "253",
     model.CompanyDetail.HasWebsite,
     () => { const frag = document.createDocumentFragment();
@@ -9443,7 +9443,7 @@ renderList28(model.CompanyDetail.Leads);
     () => { const frag = document.createDocumentFragment();
     const e453 = document.createElement("div");
     e453.setAttribute("class", "banner banner-warn");
-    e453.appendChild(document.createTextNode("A lead is in Applied, Interviewing, or Offer. Mark the company applied if you submitted an application."));
+    e453.appendChild(document.createTextNode("A posting is in Applied, Interviewing, or Offer. Mark the company applied if you submitted an application."));
     const e454 = document.createElement("div");
     e454.setAttribute("class", "row-actions");
     const e455 = document.createElement("button");
@@ -9552,7 +9552,7 @@ renderList27(model.CompanyDetail.Aliases);
     const e505 = document.createElement("p");
     e505.setAttribute("class", "meta");
     e505.appendChild(document.createComment("g:text:238:open"));
-    e505.appendChild(document.createTextNode(String(model.RecruiterDetail.LeadLabel)));
+    e505.appendChild(document.createTextNode(String(model.RecruiterDetail.PostingLabel)));
     e505.appendChild(document.createComment("g:text:238:close"));
   frag.appendChild(e505);
     const e506 = document.createElement("p");
@@ -9569,7 +9569,7 @@ renderList27(model.CompanyDetail.Aliases);
     e510.setAttribute("type", "button");
     e510.setAttribute("class", "btn primary");
     e510.setAttribute("data-gothic-on", "187");
-    e510.appendChild(document.createTextNode("New lead from this recruiter"));
+    e510.appendChild(document.createTextNode("New posting from this recruiter"));
     e509.appendChild(e510);
   frag.appendChild(e509);
     const e511 = document.createElement("div");
@@ -9670,7 +9670,7 @@ renderList27(model.CompanyDetail.Aliases);
     const e544 = document.createElement("div");
     e544.setAttribute("class", "section");
     const e545 = document.createElement("h3");
-    e545.appendChild(document.createTextNode("Leads from this recruiter"));
+    e545.appendChild(document.createTextNode("Postings from this recruiter"));
     e544.appendChild(e545);
     e544.appendChild(document.createComment("g:if:273:open"));
     e544.appendChild(document.createComment("g:if:273:close"));
@@ -9710,9 +9710,9 @@ renderList27(model.CompanyDetail.Aliases);
     (region) => {   text(region, "237", model.RecruiterDetail.OpenLabel);
  },
     (region) => {  });
-  text(region, "238", model.RecruiterDetail.LeadLabel);
+  text(region, "238", model.RecruiterDetail.PostingLabel);
   text(region, "239", model.RecruiterDetail.SeenLabel);
-  on(region, "187", "click", (event) => dispatch({tag: "AddLeadToggled", RecruiterID: model.RecruiterDetail.ID}));
+  on(region, "187", "click", (event) => dispatch({tag: "AddPostingToggled", RecruiterID: model.RecruiterDetail.ID}));
   attr(region, "97", model.RecruiterName);
   on(region, "188", "input", (event) => dispatch({tag: "RecruiterFieldChanged", Field: "name", Text: event.target.value}));
   attr(region, "98", model.RecruiterAgency);
@@ -9775,7 +9775,7 @@ renderList27(model.CompanyDetail.Aliases);
     const e540 = document.createElement("div");
     e540.setAttribute("class", "confirm");
     const e541 = document.createElement("span");
-    e541.appendChild(document.createTextNode("Delete this recruiter? Their leads stay in the board and lose the recruiter link."));
+    e541.appendChild(document.createTextNode("Delete this recruiter? Their postings stay in the board and lose the recruiter link."));
     e540.appendChild(e541);
     const e542 = document.createElement("button");
     e542.setAttribute("type", "button");
@@ -9798,41 +9798,41 @@ renderList27(model.CompanyDetail.Aliases);
  },
     (region) => {  });
   ifBlock(region, "273",
-    len(model.RecruiterDetail.Leads) == 0,
+    len(model.RecruiterDetail.Postings) == 0,
     () => { const frag = document.createDocumentFragment();
     const e546 = document.createElement("p");
     e546.setAttribute("class", "empty");
-    e546.appendChild(document.createTextNode("No leads linked yet."));
+    e546.appendChild(document.createTextNode("No postings linked yet."));
   frag.appendChild(e546);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  const renderList29 = list(region, "29", (lead, __i29) => {
+  const renderList29 = list(region, "29", (posting, __i29) => {
   const e0 = document.createElement("button");
-  e0.setAttribute("data-gothic-key", String(lead.Key));
+  e0.setAttribute("data-gothic-key", String(posting.Key));
   e0.setAttribute("type", "button");
-  e0.setAttribute("class", "company-lead");
+  e0.setAttribute("class", "company-posting");
   e0.setAttribute("data-gothic-on", "198");
   const e1 = document.createElement("span");
-  e1.setAttribute("class", "company-lead-stage");
+  e1.setAttribute("class", "company-posting-stage");
   e1.appendChild(document.createComment("g:text:242:open"));
-  e1.appendChild(document.createTextNode(String((lead).StageLabel)));
+  e1.appendChild(document.createTextNode(String((posting).StageLabel)));
   e1.appendChild(document.createComment("g:text:242:close"));
   e0.appendChild(e1);
   const e2 = document.createElement("span");
-  e2.setAttribute("class", "company-lead-main");
+  e2.setAttribute("class", "company-posting-main");
   const e3 = document.createElement("span");
-  e3.setAttribute("class", "company-lead-title");
+  e3.setAttribute("class", "company-posting-title");
   e3.appendChild(document.createComment("g:text:243:open"));
-  e3.appendChild(document.createTextNode(String((lead).DisplayTitle)));
+  e3.appendChild(document.createTextNode(String((posting).DisplayTitle)));
   e3.appendChild(document.createComment("g:text:243:close"));
   e2.appendChild(e3);
   const e4 = document.createElement("span");
   e4.setAttribute("class", "meta");
   e4.appendChild(document.createComment("g:text:244:open"));
-  e4.appendChild(document.createTextNode(String((lead).MetaLabel)));
+  e4.appendChild(document.createTextNode(String((posting).MetaLabel)));
   e4.appendChild(document.createComment("g:text:244:close"));
   e2.appendChild(e4);
   e0.appendChild(e2);
@@ -9841,16 +9841,16 @@ renderList27(model.CompanyDetail.Aliases);
   e5.appendChild(document.createComment("g:if:274:open"));
   e5.appendChild(document.createComment("g:if:274:close"));
   e0.appendChild(e5);
-  on(e0, "198", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(e0, "242", (lead).StageLabel);
-  text(e0, "243", (lead).DisplayTitle);
-  text(e0, "244", (lead).MetaLabel);
+  on(e0, "198", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).PostingID}));
+  text(e0, "242", (posting).StageLabel);
+  text(e0, "243", (posting).DisplayTitle);
+  text(e0, "244", (posting).MetaLabel);
   ifBlock(e0, "274",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.appendChild(document.createComment("g:text:245:open"));
-    e6.appendChild(document.createTextNode(String(((lead).Score))));
+    e6.appendChild(document.createTextNode(String(((posting).Score))));
     e6.appendChild(document.createComment("g:text:245:close"));
   frag.appendChild(e6);
   return frag; },
@@ -9859,21 +9859,21 @@ renderList27(model.CompanyDetail.Aliases);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "245", ((lead).Score));
+    (region) => {   text(region, "245", ((posting).Score));
  },
     (region) => {  });
   return e0;
-}, (node, lead, __i29) => {
-  on(node, "198", "click", (event) => dispatch({tag: "CardClicked", ID: (lead).LeadID}));
-  text(node, "242", (lead).StageLabel);
-  text(node, "243", (lead).DisplayTitle);
-  text(node, "244", (lead).MetaLabel);
+}, (node, posting, __i29) => {
+  on(node, "198", "click", (event) => dispatch({tag: "CardClicked", ID: (posting).PostingID}));
+  text(node, "242", (posting).StageLabel);
+  text(node, "243", (posting).DisplayTitle);
+  text(node, "244", (posting).MetaLabel);
   ifBlock(node, "274",
-    ((lead).HasScore),
+    ((posting).HasScore),
     () => { const frag = document.createDocumentFragment();
     const e6 = document.createElement("span");
     e6.appendChild(document.createComment("g:text:245:open"));
-    e6.appendChild(document.createTextNode(String(((lead).Score))));
+    e6.appendChild(document.createTextNode(String(((posting).Score))));
     e6.appendChild(document.createComment("g:text:245:close"));
   frag.appendChild(e6);
   return frag; },
@@ -9882,11 +9882,11 @@ renderList27(model.CompanyDetail.Aliases);
     e7.appendChild(document.createTextNode("?"));
   frag.appendChild(e7);
   return frag; },
-    (region) => {   text(region, "245", ((lead).Score));
+    (region) => {   text(region, "245", ((posting).Score));
  },
     (region) => {  });
-}, (lead, __i29) => String(lead.Key));
-renderList29(model.RecruiterDetail.Leads);
+}, (posting, __i29) => String(posting.Key));
+renderList29(model.RecruiterDetail.Postings);
   ifBlock(region, "268",
     model.RecruiterDetail.HasURL,
     () => { const frag = document.createDocumentFragment();
@@ -9965,10 +9965,10 @@ function update(m, msg) {
     m.CompanyLoading = false;
     m.RecruiterOpen = false;
     m.RecruiterLoading = false;
-    m.ShowAddLead = false;
+    m.ShowAddPosting = false;
     m.ShowAddCompany = false;
     m.ShowAddRecruiter = false;
-    m.AddLeadDirty = false;
+    m.AddPostingDirty = false;
     m.AddCompanyDirty = false;
     m.AddRecruiterDirty = false;
     switch (msg.Path) {
@@ -10044,7 +10044,7 @@ function update(m, msg) {
       return [m, { __gothicSequence: [loadSnapshot, async () => {
   let detail, err;
   try {
-    detail = await GetLead(id);
+    detail = await GetPosting(id);
   } catch (__gothicErr4) {
     err = __gothicErr4;
   }
@@ -10084,13 +10084,13 @@ function update(m, msg) {
     } else {
       m.Board = null;
       for (const [_, col] of entries(m.BoardAll)) {
-        const c = {ID: col.ID, Label: col.Label, Count: 0, Leads: null};
-        for (const [_, lead] of entries(col.Leads)) {
-          if (String(lead.SearchText).includes(String(boardQ))) {
-            (c.Leads = c.Leads || []).push(lead);
+        const c = {ID: col.ID, Label: col.Label, Count: 0, Postings: null};
+        for (const [_, posting] of entries(col.Postings)) {
+          if (String(posting.SearchText).includes(String(boardQ))) {
+            (c.Postings = c.Postings || []).push(posting);
           }
         }
-        c.Count = len(c.Leads);
+        c.Count = len(c.Postings);
         (m.Board = m.Board || []).push(c);
       }
     }
@@ -10099,9 +10099,9 @@ function update(m, msg) {
       m.Backlog = m.BacklogAll;
     } else {
       m.Backlog = null;
-      for (const [_, lead] of entries(m.BacklogAll)) {
-        if (String(lead.SearchText).includes(String(backlogQ))) {
-          (m.Backlog = m.Backlog || []).push(lead);
+      for (const [_, posting] of entries(m.BacklogAll)) {
+        if (String(posting.SearchText).includes(String(backlogQ))) {
+          (m.Backlog = m.Backlog || []).push(posting);
         }
       }
     }
@@ -10128,10 +10128,10 @@ function update(m, msg) {
       if (recruiterQ != "" && !String(recruiter.SearchText).includes(String(recruiterQ))) {
         continue;
       }
-      if (m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0) {
+      if (m.RecruiterFilter == "with_postings" && recruiter.PostingCount == 0) {
         continue;
       }
-      if (m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0) {
+      if (m.RecruiterFilter == "without_postings" && recruiter.PostingCount > 0) {
         continue;
       }
       if (m.RecruiterFilter == "open" && !recruiter.HasOpen) {
@@ -10155,13 +10155,13 @@ function update(m, msg) {
     } else {
       m.Board = null;
       for (const [_, col] of entries(m.BoardAll)) {
-        const c = {ID: col.ID, Label: col.Label, Count: 0, Leads: null};
-        for (const [_, lead] of entries(col.Leads)) {
-          if (String(lead.SearchText).includes(String(q))) {
-            (c.Leads = c.Leads || []).push(lead);
+        const c = {ID: col.ID, Label: col.Label, Count: 0, Postings: null};
+        for (const [_, posting] of entries(col.Postings)) {
+          if (String(posting.SearchText).includes(String(q))) {
+            (c.Postings = c.Postings || []).push(posting);
           }
         }
-        c.Count = len(c.Leads);
+        c.Count = len(c.Postings);
         (m.Board = m.Board || []).push(c);
       }
     }
@@ -10175,9 +10175,9 @@ function update(m, msg) {
       m.Backlog = m.BacklogAll;
     } else {
       m.Backlog = null;
-      for (const [_, lead] of entries(m.BacklogAll)) {
-        if (String(lead.SearchText).includes(String(q))) {
-          (m.Backlog = m.Backlog || []).push(lead);
+      for (const [_, posting] of entries(m.BacklogAll)) {
+        if (String(posting.SearchText).includes(String(q))) {
+          (m.Backlog = m.Backlog || []).push(posting);
         }
       }
     }
@@ -10236,10 +10236,10 @@ function update(m, msg) {
       if (recruiterQ != "" && !String(recruiter.SearchText).includes(String(recruiterQ))) {
         continue;
       }
-      if (m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0) {
+      if (m.RecruiterFilter == "with_postings" && recruiter.PostingCount == 0) {
         continue;
       }
-      if (m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0) {
+      if (m.RecruiterFilter == "without_postings" && recruiter.PostingCount > 0) {
         continue;
       }
       if (m.RecruiterFilter == "open" && !recruiter.HasOpen) {
@@ -10258,10 +10258,10 @@ function update(m, msg) {
       if (recruiterQ != "" && !String(recruiter.SearchText).includes(String(recruiterQ))) {
         continue;
       }
-      if (m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0) {
+      if (m.RecruiterFilter == "with_postings" && recruiter.PostingCount == 0) {
         continue;
       }
-      if (m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0) {
+      if (m.RecruiterFilter == "without_postings" && recruiter.PostingCount > 0) {
         continue;
       }
       if (m.RecruiterFilter == "open" && !recruiter.HasOpen) {
@@ -10446,7 +10446,7 @@ function update(m, msg) {
     m.RecruiterLoading = false;
     m.ConfirmDeleteRecruiterID = 0;
     m.RecruiterDetail = {};
-    m.Flash = "Recruiter deleted. Their leads are still in the board.";
+    m.Flash = "Recruiter deleted. Their postings are still in the board.";
     m.ErrorMessage = "";
     break;
   }
@@ -10575,148 +10575,148 @@ function update(m, msg) {
     m.AddRecruiterError = msg.Message;
     break;
   }
-  case "AddLeadToggled":
+  case "AddPostingToggled":
   {
-    const opening = !m.ShowAddLead;
-    m.ShowAddLead = opening;
-    m.AddLeadError = "";
-    m.AddLeadDirty = false;
+    const opening = !m.ShowAddPosting;
+    m.ShowAddPosting = opening;
+    m.AddPostingError = "";
+    m.AddPostingDirty = false;
     if (opening) {
-      m.AddLeadTitle = "";
-      m.AddLeadCompany = "";
-      m.AddLeadRole = "";
-      m.AddLeadLocation = "";
-      m.AddLeadWorkplace = "";
-      m.AddLeadSalary = "";
-      m.AddLeadURL = "";
-      m.AddLeadBody = "";
-      m.AddLeadStage = "lead";
-      m.AddLeadPriority = "backlog";
-      m.AddLeadRecruiterID = msg.RecruiterID;
+      m.AddPostingTitle = "";
+      m.AddPostingCompany = "";
+      m.AddPostingRole = "";
+      m.AddPostingLocation = "";
+      m.AddPostingWorkplace = "";
+      m.AddPostingSalary = "";
+      m.AddPostingURL = "";
+      m.AddPostingBody = "";
+      m.AddPostingStage = "new";
+      m.AddPostingPriority = "backlog";
+      m.AddPostingRecruiterID = msg.RecruiterID;
       m.RecruiterOpen = false;
       m.RecruiterLoading = false;
     }
     break;
   }
-  case "AddLeadBackdropClicked":
+  case "AddPostingBackdropClicked":
   {
-    if (!m.AddLeadDirty) {
-      m.ShowAddLead = false;
-      m.AddLeadError = "";
+    if (!m.AddPostingDirty) {
+      m.ShowAddPosting = false;
+      m.AddPostingError = "";
     }
     break;
   }
-  case "AddLeadCancelled":
+  case "AddPostingCancelled":
   {
-    m.ShowAddLead = false;
-    m.AddLeadDirty = false;
-    m.AddLeadError = "";
+    m.ShowAddPosting = false;
+    m.AddPostingDirty = false;
+    m.AddPostingError = "";
     break;
   }
-  case "AddLeadFieldChanged":
+  case "AddPostingFieldChanged":
   {
     switch (msg.Field) {
     case "title":
-      m.AddLeadTitle = msg.Text;
+      m.AddPostingTitle = msg.Text;
       break;
     case "company":
-      m.AddLeadCompany = msg.Text;
+      m.AddPostingCompany = msg.Text;
       break;
     case "role":
-      m.AddLeadRole = msg.Text;
+      m.AddPostingRole = msg.Text;
       break;
     case "location":
-      m.AddLeadLocation = msg.Text;
+      m.AddPostingLocation = msg.Text;
       break;
     case "workplace":
-      m.AddLeadWorkplace = msg.Text;
+      m.AddPostingWorkplace = msg.Text;
       break;
     case "salary":
-      m.AddLeadSalary = msg.Text;
+      m.AddPostingSalary = msg.Text;
       break;
     case "url":
-      m.AddLeadURL = msg.Text;
+      m.AddPostingURL = msg.Text;
       break;
     case "body":
-      m.AddLeadBody = msg.Text;
+      m.AddPostingBody = msg.Text;
       break;
     }
-    m.AddLeadDirty = true;
-    m.AddLeadError = "";
+    m.AddPostingDirty = true;
+    m.AddPostingError = "";
     break;
   }
-  case "AddLeadRecruiterChanged":
+  case "AddPostingRecruiterChanged":
   {
-    m.AddLeadRecruiterID = msg.ID;
-    m.AddLeadDirty = true;
+    m.AddPostingRecruiterID = msg.ID;
+    m.AddPostingDirty = true;
     break;
   }
-  case "AddLeadStageChanged":
+  case "AddPostingStageChanged":
   {
-    m.AddLeadStage = msg.Stage;
-    m.AddLeadDirty = true;
+    m.AddPostingStage = msg.Stage;
+    m.AddPostingDirty = true;
     break;
   }
-  case "AddLeadPriorityChanged":
+  case "AddPostingPriorityChanged":
   {
-    m.AddLeadPriority = msg.Priority;
-    m.AddLeadDirty = true;
+    m.AddPostingPriority = msg.Priority;
+    m.AddPostingDirty = true;
     break;
   }
-  case "AddLeadSubmitted":
+  case "AddPostingSubmitted":
   {
-    const title = m.AddLeadTitle;
-    const company = m.AddLeadCompany;
-    const role = m.AddLeadRole;
-    const location = m.AddLeadLocation;
-    const workplace = m.AddLeadWorkplace;
-    const salary = m.AddLeadSalary;
-    const url = m.AddLeadURL;
-    const body = m.AddLeadBody;
-    const recruiterID = m.AddLeadRecruiterID;
-    const stage = m.AddLeadStage;
-    const priority = m.AddLeadPriority;
-    m.AddLeadSaving = true;
-    m.AddLeadError = "";
+    const title = m.AddPostingTitle;
+    const company = m.AddPostingCompany;
+    const role = m.AddPostingRole;
+    const location = m.AddPostingLocation;
+    const workplace = m.AddPostingWorkplace;
+    const salary = m.AddPostingSalary;
+    const url = m.AddPostingURL;
+    const body = m.AddPostingBody;
+    const recruiterID = m.AddPostingRecruiterID;
+    const stage = m.AddPostingStage;
+    const priority = m.AddPostingPriority;
+    m.AddPostingSaving = true;
+    m.AddPostingError = "";
     return [m, { __gothicSequence: [async () => {
   let id, err;
   try {
-    id = await CreateLead(title, company, role, location, workplace, salary, url, body, recruiterID, stage, priority);
+    id = await CreatePosting(title, company, role, location, workplace, salary, url, body, recruiterID, stage, priority);
   } catch (__gothicErr11) {
     err = __gothicErr11;
   }
   if (err != null) {
-    return {tag: "AddLeadFailed", Message: err.message};
+    return {tag: "AddPostingFailed", Message: err.message};
   }
   let detail, detailErr;
   try {
-    detail = await GetLead(id);
+    detail = await GetPosting(id);
   } catch (__gothicErr12) {
     detailErr = __gothicErr12;
   }
   if (detailErr != null) {
-    return {tag: "AddLeadFailed", Message: detailErr.message};
+    return {tag: "AddPostingFailed", Message: detailErr.message};
   }
-  return {tag: "AddLeadDone", ID: id, Detail: detail};
+  return {tag: "AddPostingDone", ID: id, Detail: detail};
 }, loadSnapshot] }];
     break;
   }
-  case "AddLeadDone":
+  case "AddPostingDone":
   {
-    m.AddLeadSaving = false;
-    m.ShowAddLead = false;
-    m.AddLeadDirty = false;
-    m.AddLeadTitle = "";
-    m.AddLeadCompany = "";
-    m.AddLeadRole = "";
-    m.AddLeadLocation = "";
-    m.AddLeadWorkplace = "";
-    m.AddLeadSalary = "";
-    m.AddLeadURL = "";
-    m.AddLeadBody = "";
-    m.AddLeadRecruiterID = 0;
-    m.AddLeadStage = "lead";
-    m.AddLeadPriority = "backlog";
+    m.AddPostingSaving = false;
+    m.ShowAddPosting = false;
+    m.AddPostingDirty = false;
+    m.AddPostingTitle = "";
+    m.AddPostingCompany = "";
+    m.AddPostingRole = "";
+    m.AddPostingLocation = "";
+    m.AddPostingWorkplace = "";
+    m.AddPostingSalary = "";
+    m.AddPostingURL = "";
+    m.AddPostingBody = "";
+    m.AddPostingRecruiterID = 0;
+    m.AddPostingStage = "new";
+    m.AddPostingPriority = "backlog";
     m.CompanyOpen = false;
     m.CompanyLoading = false;
     m.RecruiterOpen = false;
@@ -10727,30 +10727,30 @@ function update(m, msg) {
     m.DetailLoading = false;
     m.Detail = msg.Detail;
     m.DetailRecruiterID = msg.Detail.RecruiterID;
-    m.ConfirmDeleteLeadID = 0;
-    m.Flash = "Lead added.";
+    m.ConfirmDeletePostingID = 0;
+    m.Flash = "Posting added.";
     m.ErrorMessage = "";
     break;
   }
-  case "AddLeadFailed":
+  case "AddPostingFailed":
   {
-    m.AddLeadSaving = false;
-    m.AddLeadError = msg.Message;
+    m.AddPostingSaving = false;
+    m.AddPostingError = msg.Message;
     break;
   }
-  case "LeadRecruiterChanged":
+  case "PostingRecruiterChanged":
   {
     m.DetailRecruiterID = msg.ID;
     break;
   }
-  case "LeadRecruiterSaved":
+  case "PostingRecruiterSaved":
   {
     const id = m.Detail.ID;
     const recruiterID = m.DetailRecruiterID;
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await SetLeadRecruiter(id, recruiterID);
+    err = await SetPostingRecruiter(id, recruiterID);
   } catch (__gothicErr13) {
     err = __gothicErr13;
   }
@@ -10759,7 +10759,7 @@ function update(m, msg) {
   }
   let detail, detailErr;
   try {
-    detail = await GetLead(id);
+    detail = await GetPosting(id);
   } catch (__gothicErr14) {
     detailErr = __gothicErr14;
   }
@@ -10845,7 +10845,7 @@ function update(m, msg) {
     m.CompanyLoading = false;
     m.RecruiterOpen = false;
     m.RecruiterLoading = false;
-    m.ShowAddLead = false;
+    m.ShowAddPosting = false;
     m.DetailOpen = true;
     m.DetailLoading = true;
     m.Detail.ID = id;
@@ -10853,7 +10853,7 @@ function update(m, msg) {
     return [m, async () => {
   let detail, err;
   try {
-    detail = await GetLead(id);
+    detail = await GetPosting(id);
   } catch (__gothicErr17) {
     err = __gothicErr17;
   }
@@ -10873,7 +10873,7 @@ function update(m, msg) {
     m.ApplySession = {};
     m.DetailOpen = false;
     m.DetailLoading = false;
-    m.ConfirmDeleteLeadID = 0;
+    m.ConfirmDeletePostingID = 0;
     if (wasApplying && id != "") {
       return [m, async () => {
   let err = null;
@@ -10915,7 +10915,7 @@ function update(m, msg) {
     m.ApplyLoading = true;
     m.ApplySaving = false;
     m.ApplyError = "";
-    m.ApplySession = {LeadID: id};
+    m.ApplySession = {PostingID: id};
     return [m, async () => {
   let view, err;
   try {
@@ -11036,11 +11036,11 @@ function update(m, msg) {
     m.ApplySession = msg.View;
     m.ApplyError = "";
     if (msg.View.State == "submitted" || msg.View.State == "cancelled") {
-      const id = msg.View.LeadID;
+      const id = msg.View.PostingID;
       return [m, { __gothicSequence: [loadSnapshot, async () => {
   let detail, err;
   try {
-    detail = await GetLead(id);
+    detail = await GetPosting(id);
   } catch (__gothicErr25) {
     err = __gothicErr25;
   }
@@ -11070,7 +11070,7 @@ function update(m, msg) {
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await MoveLead(id, stage);
+    err = await MovePosting(id, stage);
   } catch (__gothicErr26) {
     err = __gothicErr26;
   }
@@ -11080,7 +11080,7 @@ function update(m, msg) {
   if (open && detailID == id) {
     let detail, detailErr;
     try {
-      detail = await GetLead(id);
+      detail = await GetPosting(id);
     } catch (__gothicErr27) {
       detailErr = __gothicErr27;
     }
@@ -11089,7 +11089,7 @@ function update(m, msg) {
     }
     return {tag: "DetailLoaded", Detail: detail};
   }
-  return {tag: "ActionDone", Message: "Lead moved."};
+  return {tag: "ActionDone", Message: "Posting moved."};
 }, loadSnapshot] }];
     break;
   }
@@ -11113,7 +11113,7 @@ function update(m, msg) {
   if (open && detailID == id) {
     let detail, detailErr;
     try {
-      detail = await GetLead(id);
+      detail = await GetPosting(id);
     } catch (__gothicErr29) {
       detailErr = __gothicErr29;
     }
@@ -11146,7 +11146,7 @@ function update(m, msg) {
   if (open && detailID == id) {
     let detail, detailErr;
     try {
-      detail = await GetLead(id);
+      detail = await GetPosting(id);
     } catch (__gothicErr31) {
       detailErr = __gothicErr31;
     }
@@ -11159,17 +11159,17 @@ function update(m, msg) {
 }, loadSnapshot] }];
     break;
   }
-  case "LeadDragged":
+  case "PostingDragged":
   {
     m.DraggingID = msg.ID;
     break;
   }
-  case "LeadDragEnded":
+  case "PostingDragEnded":
   {
     m.DraggingID = 0;
     break;
   }
-  case "LeadDropped":
+  case "PostingDropped":
   {
     if (m.DraggingID == 0) {
       return [m, null];
@@ -11184,7 +11184,7 @@ function update(m, msg) {
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await MoveLead(id, stage);
+    err = await MovePosting(id, stage);
   } catch (__gothicErr32) {
     err = __gothicErr32;
   }
@@ -11194,7 +11194,7 @@ function update(m, msg) {
   if (open && detailID == id) {
     let detail, detailErr;
     try {
-      detail = await GetLead(id);
+      detail = await GetPosting(id);
     } catch (__gothicErr33) {
       detailErr = __gothicErr33;
     }
@@ -11203,11 +11203,11 @@ function update(m, msg) {
     }
     return {tag: "DetailLoaded", Detail: detail};
   }
-  return {tag: "ActionDone", Message: "Lead moved."};
+  return {tag: "ActionDone", Message: "Posting moved."};
 }, loadSnapshot] }];
     break;
   }
-  case "RateLeadClicked":
+  case "RatePostingClicked":
   {
     const id = msg.ID;
     m.Flash = "";
@@ -11215,14 +11215,14 @@ function update(m, msg) {
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await RateLead(id);
+    err = await RatePosting(id);
   } catch (__gothicErr34) {
     err = __gothicErr34;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
   }
-  return {tag: "ActionDone", Message: "Lead queued for rating."};
+  return {tag: "ActionDone", Message: "Posting queued for rating."};
 }, loadSnapshot] }];
     break;
   }
@@ -11234,7 +11234,7 @@ function update(m, msg) {
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await RecheckLeadATS(id);
+    err = await RecheckPostingATS(id);
   } catch (__gothicErr35) {
     err = __gothicErr35;
   }
@@ -11259,7 +11259,7 @@ function update(m, msg) {
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
   }
-  return {tag: "ActionDone", Message: await fmt.Sprintf("Queued %d leads for a link check.", n)};
+  return {tag: "ActionDone", Message: await fmt.Sprintf("Queued %d postings for a link check.", n)};
 }, loadSnapshot] }];
     break;
   }
@@ -11283,7 +11283,7 @@ function update(m, msg) {
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
   }
-  return {tag: "ActionDone", Message: "All leads queued for rating."};
+  return {tag: "ActionDone", Message: "All postings queued for rating."};
 }, loadSnapshot] }];
     break;
   }
@@ -11310,20 +11310,20 @@ function update(m, msg) {
 }, loadSnapshot] }];
     break;
   }
-  case "DeleteLeadClicked":
+  case "DeletePostingClicked":
   {
-    m.ConfirmDeleteLeadID = msg.ID;
+    m.ConfirmDeletePostingID = msg.ID;
     break;
   }
-  case "DeleteLeadCancelled":
+  case "DeletePostingCancelled":
   {
-    m.ConfirmDeleteLeadID = 0;
+    m.ConfirmDeletePostingID = 0;
     break;
   }
-  case "DeleteLeadConfirmed":
+  case "DeletePostingConfirmed":
   {
     const id = msg.ID;
-    m.ConfirmDeleteLeadID = 0;
+    m.ConfirmDeletePostingID = 0;
     m.DetailOpen = false;
     m.DetailLoading = false;
     m.Flash = "";
@@ -11331,14 +11331,14 @@ function update(m, msg) {
     return [m, { __gothicSequence: [async () => {
   let err = null;
   try {
-    err = await DeleteLead(id);
+    err = await DeletePosting(id);
   } catch (__gothicErr39) {
     err = __gothicErr39;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
   }
-  return {tag: "ActionDone", Message: "Lead deleted."};
+  return {tag: "ActionDone", Message: "Posting deleted."};
 }, loadSnapshot] }];
     break;
   }

@@ -5,7 +5,7 @@ import "time"
 
 // Board stages, in kanban order.
 const (
-	StageLead         = "lead"
+	StageNew          = "new"
 	StageShortlist    = "shortlist"
 	StageApplied      = "applied"
 	StageInterviewing = "interviewing"
@@ -13,7 +13,7 @@ const (
 	StageClosed       = "closed"
 )
 
-// Priorities control whether a lead is on the board or in the backlog.
+// Priorities control whether a posting is on the board or in the backlog.
 const (
 	PriorityActive  = "active"
 	PriorityBacklog = "backlog"
@@ -34,7 +34,7 @@ const (
 	ATSWorkday    = "workday"
 )
 
-// ATS check statuses. An empty status means the lead has not been checked.
+// ATS check statuses. An empty status means the posting has not been checked.
 const (
 	ATSUnchecked = ""
 	ATSChecking  = "checking"
@@ -44,7 +44,7 @@ const (
 	ATSNone      = "none"
 )
 
-// ATSPosting is the verified data for a job linked from a lead.
+// ATSPosting is the verified data for a job linked from a posting.
 type ATSPosting struct {
 	Provider    string
 	JobID       string
@@ -60,11 +60,11 @@ type ATSPosting struct {
 	DetailsJSON string
 }
 
-// ManualSource identifies the source that owns leads created by hand.
+// ManualSource identifies the source that owns postings created by hand.
 const (
 	ManualPlugin      = "manual"
 	ManualSourceLabel = "Manual"
-	ManualSourceURL   = "manual://leads"
+	ManualSourceURL   = "manual://postings"
 )
 
 // StageInfo describes one board column.
@@ -75,7 +75,7 @@ type StageInfo struct {
 
 // Stages is the kanban order.
 var Stages = []StageInfo{
-	{ID: StageLead, Label: "New"},
+	{ID: StageNew, Label: "New"},
 	{ID: StageShortlist, Label: "Shortlist"},
 	{ID: StageApplied, Label: "Applied"},
 	{ID: StageInterviewing, Label: "Interviewing"},
@@ -131,12 +131,12 @@ type Source struct {
 	LastSyncedAt time.Time
 	LastTitle    string
 	LastError    string
-	LeadCount    int
+	PostingCount int
 	CreatedAt    time.Time
 }
 
-// Lead is one stored job posting.
-type Lead struct {
+// Posting is one stored job posting.
+type Posting struct {
 	ID               int64
 	SourceID         int64
 	CompanyID        int64
@@ -192,8 +192,8 @@ type Lead struct {
 	UpdatedAt        time.Time
 }
 
-// LeadInput is a fresh lead from a plugin source.
-type LeadInput struct {
+// PostingInput is a fresh posting from a plugin source.
+type PostingInput struct {
 	ExternalID string
 	URL        string
 	Title      string
@@ -205,7 +205,7 @@ type LeadInput struct {
 	Links      []string
 }
 
-// Rating is the structured result of matching one lead against the resume.
+// Rating is the structured result of matching one posting against the resume.
 type Rating struct {
 	IsJobPosting bool      `json:"is_job_posting"`
 	Score        int       `json:"score"`
@@ -236,26 +236,26 @@ type Usage struct {
 	CostUSD          float64
 }
 
-// Company is one tracked company, aggregated across sources and leads.
+// Company is one tracked company, aggregated across sources and postings.
 type Company struct {
-	ID          int64
-	Name        string
-	Website     string
-	Notes       string
-	AppliedOn   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	LeadCount   int
-	SourceCount int
-	OpenCount   int
-	FirstSeen   time.Time
-	LastSeen    time.Time
-	Aliases     []string
+	ID           int64
+	Name         string
+	Website      string
+	Notes        string
+	AppliedOn    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	PostingCount int
+	SourceCount  int
+	OpenCount    int
+	FirstSeen    time.Time
+	LastSeen     time.Time
+	Aliases      []string
 }
 
-// CompanyLead is one lead in a company's history.
-type CompanyLead struct {
-	LeadID       int64
+// CompanyPosting is one posting in a company's history.
+type CompanyPosting struct {
+	PostingID    int64
 	Title        string
 	Company      string
 	Role         string
@@ -269,32 +269,32 @@ type CompanyLead struct {
 	URL          string
 }
 
-// CompanyDetail is a company with its full lead history.
+// CompanyDetail is a company with its full posting history.
 type CompanyDetail struct {
 	Company
-	Leads []CompanyLead
+	Postings []CompanyPosting
 }
 
-// Recruiter is one person or agency that supplies leads.
+// Recruiter is one person or agency that supplies postings.
 type Recruiter struct {
-	ID        int64
-	Name      string
-	Agency    string
-	Email     string
-	Phone     string
-	URL       string
-	Notes     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	LeadCount int
-	OpenCount int
-	FirstSeen time.Time
-	LastSeen  time.Time
+	ID           int64
+	Name         string
+	Agency       string
+	Email        string
+	Phone        string
+	URL          string
+	Notes        string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	PostingCount int
+	OpenCount    int
+	FirstSeen    time.Time
+	LastSeen     time.Time
 }
 
-// RecruiterLead is one lead supplied by a recruiter.
-type RecruiterLead struct {
-	LeadID       int64
+// RecruiterPosting is one posting supplied by a recruiter.
+type RecruiterPosting struct {
+	PostingID    int64
 	Title        string
 	Company      string
 	Role         string
@@ -308,10 +308,10 @@ type RecruiterLead struct {
 	URL          string
 }
 
-// RecruiterDetail is a recruiter with its lead history.
+// RecruiterDetail is a recruiter with its posting history.
 type RecruiterDetail struct {
 	Recruiter
-	Leads []RecruiterLead
+	Postings []RecruiterPosting
 }
 
 // RecruiterInput is the recruiter create and edit payload.
@@ -330,8 +330,8 @@ type CreateRecruiterResult struct {
 	Created bool
 }
 
-// ManualLeadInput is a lead entered by hand.
-type ManualLeadInput struct {
+// ManualPostingInput is a posting entered by hand.
+type ManualPostingInput struct {
 	Title       string
 	Company     string
 	Role        string

@@ -41,11 +41,11 @@ type Info struct {
 
 // Client is a loaded plugin with its own host service.
 type Client struct {
-	meta  pluginapi.Meta
-	path  string
-	leads pluginapi.Leads
-	host  *Host
-	kill  func()
+	meta     pluginapi.Meta
+	path     string
+	postings pluginapi.Leads
+	host     *Host
+	kill     func()
 }
 
 func (c *Client) Info() Info {
@@ -69,13 +69,13 @@ func (c *Client) Sources() []pluginapi.Source {
 	return out
 }
 
-// Fetch asks the plugin for every page of leads for one source URL.
+// Fetch asks the plugin for every page of postings for one source URL.
 func (c *Client) Fetch(ctx context.Context, sourceURL string) (pluginapi.FetchResult, error) {
 	var out pluginapi.FetchResult
 	seen := map[string]bool{}
 	pageURL := ""
 	for page := 0; page < maxPages; page++ {
-		res, err := c.leads.Fetch(ctx, pluginapi.FetchRequest{
+		res, err := c.postings.Fetch(ctx, pluginapi.FetchRequest{
 			SourceURL: sourceURL,
 			PageURL:   pageURL,
 		}, c.host)
@@ -85,12 +85,12 @@ func (c *Client) Fetch(ctx context.Context, sourceURL string) (pluginapi.FetchRe
 		if page == 0 {
 			out.SourceTitle = res.SourceTitle
 		}
-		for _, lead := range res.Leads {
-			if lead.ExternalID == "" || seen[lead.ExternalID] {
+		for _, posting := range res.Leads {
+			if posting.ExternalID == "" || seen[posting.ExternalID] {
 				continue
 			}
-			seen[lead.ExternalID] = true
-			out.Leads = append(out.Leads, lead)
+			seen[posting.ExternalID] = true
+			out.Leads = append(out.Leads, posting)
 		}
 		if res.NextPageURL == "" {
 			return out, nil
@@ -188,12 +188,12 @@ func loadOne(path string, client *http.Client, cool *Cooldown, settings Settings
 		pc.Kill()
 		return nil, err
 	}
-	leads, ok := raw.(pluginapi.Leads)
+	postings, ok := raw.(pluginapi.Leads)
 	if !ok {
 		pc.Kill()
-		return nil, fmt.Errorf("plugin does not implement Leads")
+		return nil, fmt.Errorf("plugin does not implement Postings")
 	}
-	meta := leads.Meta()
+	meta := postings.Meta()
 	if meta.Name == "" {
 		pc.Kill()
 		return nil, fmt.Errorf("plugin has no name")
@@ -209,11 +209,11 @@ func loadOne(path string, client *http.Client, cool *Cooldown, settings Settings
 		})
 	}
 	return &Client{
-		meta:  meta,
-		path:  path,
-		leads: leads,
-		host:  host,
-		kill:  pc.Kill,
+		meta:     meta,
+		path:     path,
+		postings: postings,
+		host:     host,
+		kill:     pc.Kill,
 	}, nil
 }
 
