@@ -4,6 +4,10 @@
 
 - Use conventional commits (`feat:`, `fix:`, `chore:`, ...) and commit in small, frequent increments.
 - never leave uncommitted changes
+- This is personal software, not a product. Breaking changes are fine: always
+  write the complete migration and delete the old shape. No compatibility
+  shims, no deprecated columns, no legacy code paths, no tech debt carried
+  forward for the sake of avoiding breakage.
 
 ## Deployment
 
