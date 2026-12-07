@@ -3,6 +3,7 @@
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY pluginapi/go.mod pluginapi/go.sum ./pluginapi/
 RUN go mod download
 COPY . .
 ENV CGO_ENABLED=0
