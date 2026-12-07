@@ -285,9 +285,9 @@ func main() {
 	password := os.Getenv("GH_PASSWORD")
 	if username != "" || password != "" {
 		if username == "" || password == "" {
-			log.Fatal("GH_USERNAME and GH_PASSWORD must both be set to enable basic auth")
+			log.Fatal("GH_USERNAME and GH_PASSWORD must both be set to enable auth")
 		}
-		s.Use(basicAuth(username, password))
+		s.Use(newAuthGate(username, password, assetHref("/style.css", styleCSS)).middleware)
 	}
 	RegisterProcedures(s, procedures{app: application})
 	s.Asset("/style.css", styleCSS)

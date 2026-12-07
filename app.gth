@@ -1887,6 +1887,9 @@ view App(model Model) {
 						<span>Sync now</span>
 					}
 				</button>
+				<form method="post" action="/logout" class="logout-form">
+					<button type="submit" class="btn ghost">Sign out</button>
+				</form>
 			</div>
 		</header>
 

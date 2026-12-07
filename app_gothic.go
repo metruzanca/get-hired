@@ -2310,6 +2310,39 @@ func App(model Model) gothic.Component {
 		if err := write("</button>"); err != nil {
 			return err
 		}
+		if err := write("<form method=\"post\" action=\"/logout\""); err != nil {
+			return err
+		}
+		if err := write(" class=\"logout-form"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("<button type=\"submit\""); err != nil {
+			return err
+		}
+		if err := write(" class=\"btn ghost"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("Sign out"); err != nil {
+			return err
+		}
+		if err := write("</button>"); err != nil {
+			return err
+		}
+		if err := write("</form>"); err != nil {
+			return err
+		}
 		if err := write("</div>"); err != nil {
 			return err
 		}

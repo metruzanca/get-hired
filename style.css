@@ -209,6 +209,11 @@ p {
 	gap: 0.75rem;
 }
 
+.logout-form {
+	margin: 0;
+	display: flex;
+}
+
 .stat {
 	font-size: 0.82rem;
 	color: var(--muted);
@@ -1162,6 +1167,38 @@ label.check {
 
 .modal-head .meta {
 	margin: 0;
+}
+
+/* ---- login ---- */
+
+.login-shell {
+	min-height: 100vh;
+}
+
+.login-page {
+	display: flex;
+	justify-content: center;
+	padding-top: 3rem;
+}
+
+.login-card {
+	width: min(400px, 100%);
+}
+
+.login-card h1 {
+	margin-bottom: 0.25rem;
+}
+
+.login-card > .meta {
+	margin-bottom: 1rem;
+}
+
+.login-card label {
+	margin-bottom: 0.8rem;
+}
+
+.login-card .row-actions {
+	margin-top: 1rem;
 }
 
 /* ---- responsive ---- */
