@@ -93,6 +93,10 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	recruiters, err := a.Store.ListRecruiters(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	plugins := a.pluginRows()
 	redditSession, err := a.Store.PluginSetting(ctx, "reddit", "session")
 	if err != nil {
@@ -105,6 +109,7 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 		strings.TrimSpace(redditSession) != "",
 	)
 	snap.Companies, snap.CompanyStats = buildCompanies(companies)
+	snap.Recruiters, snap.RecruiterStats = buildRecruiters(recruiters)
 	if status, err := a.ResumePDFStatus(ctx); err != nil {
 		log.Printf("resume pdf status: %v", err)
 	} else {
@@ -476,6 +481,144 @@ func validateAppliedOn(raw string) (string, error) {
 		return "", fmt.Errorf("applied date must use YYYY-MM-DD")
 	}
 	return raw, nil
+}
+
+// ---- recruiters ----
+
+func (a *App) CreateRecruiter(ctx context.Context, in domain.RecruiterInput) (RecruiterCreated, error) {
+	in, err := normalizeRecruiterInput(in)
+	if err != nil {
+		return RecruiterCreated{}, err
+	}
+	res, err := a.Store.CreateRecruiter(ctx, in)
+	if err != nil {
+		return RecruiterCreated{}, err
+	}
+	return RecruiterCreated{ID: res.ID, Created: res.Created}, nil
+}
+
+func (a *App) SaveRecruiter(ctx context.Context, id int64, in domain.RecruiterInput) error {
+	in, err := normalizeRecruiterInput(in)
+	if err != nil {
+		return err
+	}
+	return a.Store.SaveRecruiter(ctx, id, in)
+}
+
+func (a *App) DeleteRecruiter(ctx context.Context, id int64) error {
+	return a.Store.DeleteRecruiter(ctx, id)
+}
+
+func (a *App) GetRecruiter(ctx context.Context, id int64) (RecruiterDetail, error) {
+	detail, err := a.Store.GetRecruiter(ctx, id)
+	if err != nil {
+		return RecruiterDetail{}, err
+	}
+	return buildRecruiterDetail(detail), nil
+}
+
+func (a *App) SetLeadRecruiter(ctx context.Context, leadID, recruiterID int64) error {
+	return a.Store.SetLeadRecruiter(ctx, leadID, recruiterID)
+}
+
+func (a *App) CreateManualLead(ctx context.Context, in domain.ManualLeadInput) (int64, error) {
+	in, err := normalizeManualLeadInput(in)
+	if err != nil {
+		return 0, err
+	}
+	id, err := a.Store.CreateManualLead(ctx, in)
+	if err != nil {
+		return 0, err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	if a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return id, nil
+}
+
+func normalizeRecruiterInput(in domain.RecruiterInput) (domain.RecruiterInput, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Agency = strings.TrimSpace(in.Agency)
+	in.Email = strings.TrimSpace(in.Email)
+	in.Phone = strings.TrimSpace(in.Phone)
+	in.Notes = strings.TrimSpace(in.Notes)
+	if in.Name == "" {
+		return domain.RecruiterInput{}, fmt.Errorf("recruiter name is empty")
+	}
+	if len(in.Name) > 200 || len(in.Agency) > 200 {
+		return domain.RecruiterInput{}, fmt.Errorf("recruiter name or agency is too long")
+	}
+	if len(in.Email) > 320 || len(in.Phone) > 100 {
+		return domain.RecruiterInput{}, fmt.Errorf("recruiter contact details are too long")
+	}
+	if len(in.Notes) > 64<<10 {
+		return domain.RecruiterInput{}, fmt.Errorf("recruiter notes are larger than 64 KB")
+	}
+	url, err := normalizeWebsite(in.URL)
+	if err != nil {
+		return domain.RecruiterInput{}, err
+	}
+	in.URL = url
+	return in, nil
+}
+
+func normalizeManualLeadInput(in domain.ManualLeadInput) (domain.ManualLeadInput, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	in.Company = strings.TrimSpace(in.Company)
+	in.Role = strings.TrimSpace(in.Role)
+	in.Location = strings.TrimSpace(in.Location)
+	in.Salary = strings.TrimSpace(in.Salary)
+	in.Body = strings.TrimSpace(in.Body)
+	if in.Title == "" {
+		return domain.ManualLeadInput{}, fmt.Errorf("lead title is empty")
+	}
+	if len(in.Title) > 300 {
+		return domain.ManualLeadInput{}, fmt.Errorf("lead title is too long")
+	}
+	if len(in.Body) > 64<<10 {
+		return domain.ManualLeadInput{}, fmt.Errorf("lead notes are larger than 64 KB")
+	}
+	url, err := normalizeWebsite(in.URL)
+	if err != nil {
+		return domain.ManualLeadInput{}, fmt.Errorf("job URL: %w", err)
+	}
+	in.URL = url
+	workplace, err := normalizeWorkplaceInput(in.Workplace)
+	if err != nil {
+		return domain.ManualLeadInput{}, err
+	}
+	in.Workplace = workplace
+	if in.Stage == "" {
+		in.Stage = domain.StageLead
+	}
+	if !domain.ValidStage(in.Stage) {
+		return domain.ManualLeadInput{}, fmt.Errorf("unknown stage %q", in.Stage)
+	}
+	if in.Priority == "" {
+		in.Priority = domain.PriorityBacklog
+	}
+	if in.Priority != domain.PriorityActive && in.Priority != domain.PriorityBacklog {
+		return domain.ManualLeadInput{}, fmt.Errorf("unknown priority %q", in.Priority)
+	}
+	return in, nil
+}
+
+func normalizeWorkplaceInput(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "unknown":
+		return "", nil
+	case "remote":
+		return "remote", nil
+	case "hybrid":
+		return "hybrid", nil
+	case "onsite", "on-site", "on site":
+		return "onsite", nil
+	default:
+		return "", fmt.Errorf("workplace must be remote, hybrid, or onsite")
+	}
 }
 
 // ---- applications ----

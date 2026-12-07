@@ -16,6 +16,7 @@ import (
 
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/ats"
+	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
@@ -98,6 +99,59 @@ func (p procedures) RetryFailed(ctx context.Context) (int, error) {
 
 func (p procedures) DeleteLead(ctx context.Context, id int64) error {
 	return p.app.DeleteLead(ctx, id)
+}
+
+func (p procedures) CreateLead(
+	ctx context.Context,
+	title string,
+	company string,
+	role string,
+	location string,
+	workplace string,
+	salary string,
+	jobURL string,
+	body string,
+	recruiterID int64,
+	stage string,
+	priority string,
+) (int64, error) {
+	return p.app.CreateManualLead(ctx, domain.ManualLeadInput{
+		Title:       title,
+		Company:     company,
+		Role:        role,
+		Location:    location,
+		Workplace:   workplace,
+		Salary:      salary,
+		URL:         jobURL,
+		Body:        body,
+		RecruiterID: recruiterID,
+		Stage:       stage,
+		Priority:    priority,
+	})
+}
+
+func (p procedures) CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error) {
+	return p.app.CreateRecruiter(ctx, domain.RecruiterInput{
+		Name: name, Agency: agency, Email: email, Phone: phone, URL: url, Notes: notes,
+	})
+}
+
+func (p procedures) SaveRecruiter(ctx context.Context, id int64, name string, agency string, email string, phone string, url string, notes string) error {
+	return p.app.SaveRecruiter(ctx, id, domain.RecruiterInput{
+		Name: name, Agency: agency, Email: email, Phone: phone, URL: url, Notes: notes,
+	})
+}
+
+func (p procedures) DeleteRecruiter(ctx context.Context, id int64) error {
+	return p.app.DeleteRecruiter(ctx, id)
+}
+
+func (p procedures) GetRecruiter(ctx context.Context, id int64) (app.RecruiterDetail, error) {
+	return p.app.GetRecruiter(ctx, id)
+}
+
+func (p procedures) SetLeadRecruiter(ctx context.Context, leadID int64, recruiterID int64) error {
+	return p.app.SetLeadRecruiter(ctx, leadID, recruiterID)
 }
 
 func (p procedures) GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error) {

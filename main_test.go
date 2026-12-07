@@ -93,6 +93,18 @@ func TestPagesRender(t *testing.T) {
 			t.Errorf("settings page missing %q", want)
 		}
 	}
+	body = ts.Body(ts.Get("/recruiters"))
+	for _, want := range []string{"Recruiters", "Add recruiter", "No recruiters yet"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("recruiters page missing %q", want)
+		}
+	}
+	body = ts.Body(ts.Get("/sources"))
+	for _, want := range []string{"Manual", "hand entered", "New lead"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("sources page missing %q", want)
+		}
+	}
 }
 
 func TestSnapshotAndMoveProcedure(t *testing.T) {
@@ -172,6 +184,70 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 	if !snap.Settings.RedditSessionSet {
 		t.Fatal("expected the reddit session to be marked as stored")
+	}
+}
+
+func TestRecruiterAndManualLeadProcedures(t *testing.T) {
+	a, _ := testApplication(t)
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	live := gothicest.NewTestServer(t, s)
+
+	raw, err := live.Call("CreateRecruiter", "Jane Doe", "Acme Staffing", "jane@example.com", "", "https://linkedin.example/jane", "Met at a meetup.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recruiter app.RecruiterCreated
+	if err := json.Unmarshal(raw, &recruiter); err != nil {
+		t.Fatal(err)
+	}
+	if !recruiter.Created || recruiter.ID == 0 {
+		t.Fatalf("recruiter = %+v", recruiter)
+	}
+
+	raw, err = live.Call("CreateLead", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID, "applied", "active")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var leadID int64
+	if err := json.Unmarshal(raw, &leadID); err != nil {
+		t.Fatal(err)
+	}
+	if leadID == 0 {
+		t.Fatal("lead id is zero")
+	}
+
+	raw, err = live.Call("Snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap app.Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithLeads != 1 {
+		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
+	}
+	if snap.Board[2].Count != 1 {
+		t.Fatalf("applied column = %+v", snap.Board[2])
+	}
+	if !snap.Board[2].Leads[0].HasRecruiter {
+		t.Fatalf("card = %+v", snap.Board[2].Leads[0])
+	}
+
+	raw, err = live.Call("GetRecruiter", recruiter.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail app.RecruiterDetail
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Leads) != 1 || detail.Leads[0].LeadID != leadID {
+		t.Fatalf("recruiter detail = %+v", detail)
 	}
 }
 

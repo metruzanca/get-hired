@@ -15,16 +15,18 @@ import (
 
 // Snapshot is everything the app needs to render one page.
 type Snapshot struct {
-	Board        []Column
-	Backlog      []LeadCard
-	Stats        StatsView
-	Sources      []SourceRow
-	Plugins      []PluginRow
-	Companies    []CompanyRow
-	CompanyStats CompanyStatsView
-	Settings     SettingsView
-	PluginDir    string
-	PluginDirErr string
+	Board          []Column
+	Backlog        []LeadCard
+	Stats          StatsView
+	Sources        []SourceRow
+	Plugins        []PluginRow
+	Companies      []CompanyRow
+	CompanyStats   CompanyStatsView
+	Recruiters     []RecruiterRow
+	RecruiterStats RecruiterStatsView
+	Settings       SettingsView
+	PluginDir      string
+	PluginDirErr   string
 }
 
 type Column struct {
@@ -77,6 +79,8 @@ type LeadCard struct {
 	ATSStatusClass string
 	ATSApplyURL    string
 	ATSClosed      bool
+	HasRecruiter   bool
+	RecruiterName  string
 }
 
 type StatsView struct {
@@ -117,6 +121,7 @@ type SourceRow struct {
 	HasError        bool
 	LeadCount       int
 	PluginLoaded    bool
+	Manual          bool
 	SyncLabel       string
 }
 
@@ -233,6 +238,9 @@ type LeadDetail struct {
 	ATSError        string
 	ATSCheckedLabel string
 	ATSClosed       bool
+	RecruiterID     int64
+	RecruiterName   string
+	HasRecruiter    bool
 }
 
 // CompanyRow is one company in the Companies tab.
@@ -314,6 +322,85 @@ type CompanyDetail struct {
 
 // CompanyCreated reports whether a manual company was new.
 type CompanyCreated struct {
+	ID      int64
+	Created bool
+}
+
+// RecruiterRow is one recruiter in the Recruiters tab.
+type RecruiterRow struct {
+	Key            string
+	ID             int64
+	Name           string
+	Agency         string
+	Email          string
+	Phone          string
+	URL            string
+	HasURL         bool
+	NotesPreview   string
+	HasNotes       bool
+	LeadCount      int
+	OpenCount      int
+	HasOpen        bool
+	FirstSeenLabel string
+	LastSeenLabel  string
+	LeadLabel      string
+	SeenLabel      string
+	OpenLabel      string
+	SearchText     string
+}
+
+// RecruiterStatsView summarizes the recruiter list.
+type RecruiterStatsView struct {
+	Total        int
+	WithLeads    int
+	WithoutLeads int
+	Open         int
+	SummaryLabel string
+}
+
+// RecruiterLeadRow is one lead supplied by a recruiter.
+type RecruiterLeadRow struct {
+	LeadID       int64
+	Title        string
+	DisplayTitle string
+	Company      string
+	Role         string
+	Stage        string
+	StageLabel   string
+	Source       string
+	PostedLabel  string
+	Score        int
+	HasScore     bool
+	ScoreClass   string
+	RatingStatus string
+	RatingLabel  string
+	MetaLabel    string
+}
+
+// RecruiterDetail is the recruiter drawer payload.
+type RecruiterDetail struct {
+	ID             int64
+	Name           string
+	Agency         string
+	Email          string
+	Phone          string
+	URL            string
+	HasURL         bool
+	Notes          string
+	CreatedLabel   string
+	FirstSeenLabel string
+	LastSeenLabel  string
+	LeadCount      int
+	OpenCount      int
+	HasOpen        bool
+	LeadLabel      string
+	SeenLabel      string
+	OpenLabel      string
+	Leads          []RecruiterLeadRow
+}
+
+// RecruiterCreated reports whether a recruiter was new.
+type RecruiterCreated struct {
 	ID      int64
 	Created bool
 }
@@ -468,6 +555,8 @@ func buildCard(lead domain.Lead) LeadCard {
 		ATSStatusClass: atsStatusClass(lead.ATSStatus),
 		ATSApplyURL:    lead.ATSApplyURL,
 		ATSClosed:      lead.ATSStatus == domain.ATSClosed,
+		HasRecruiter:   strings.TrimSpace(lead.RecruiterName) != "",
+		RecruiterName:  lead.RecruiterName,
 	}
 	if lead.Score != nil {
 		card.Score = *lead.Score
@@ -477,7 +566,7 @@ func buildCard(lead domain.Lead) LeadCard {
 	card.SearchText = strings.ToLower(strings.Join(nonEmpty(
 		company, role, lead.Title, location, workplace,
 		salary, lead.Author, strings.Join(lead.TechStack, " "),
-		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider,
+		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider, lead.RecruiterName,
 	), " "))
 	return card
 }
@@ -540,6 +629,13 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 	}
 	out := make([]SourceRow, 0, len(sources))
 	for _, src := range sources {
+		manual := src.Plugin == domain.ManualPlugin
+		pluginLoaded := loaded[src.Plugin]
+		syncLabel := fmt.Sprintf("%s · last sync %s", leadsLabel(src.LeadCount), syncedLabel(src.LastSyncedAt))
+		if manual {
+			pluginLoaded = true
+			syncLabel = fmt.Sprintf("%s · manual entry", leadsLabel(src.LeadCount))
+		}
 		out = append(out, SourceRow{
 			Key:             fmt.Sprintf("%d-%d-%s-%t", src.ID, src.LastSyncedAt.UnixNano(), src.LastError, src.Enabled),
 			ID:              src.ID,
@@ -552,8 +648,9 @@ func buildSources(sources []domain.Source, plugins []PluginRow) []SourceRow {
 			LastError:       src.LastError,
 			HasError:        src.LastError != "",
 			LeadCount:       src.LeadCount,
-			PluginLoaded:    loaded[src.Plugin],
-			SyncLabel:       fmt.Sprintf("%s · last sync %s", leadsLabel(src.LeadCount), syncedLabel(src.LastSyncedAt)),
+			PluginLoaded:    pluginLoaded,
+			Manual:          manual,
+			SyncLabel:       syncLabel,
 		})
 	}
 	return out
@@ -647,6 +744,9 @@ func buildDetail(lead domain.Lead) LeadDetail {
 		ATSError:        lead.ATSError,
 		ATSCheckedLabel: syncedLabel(lead.ATSCheckedAt),
 		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
+		RecruiterID:     lead.RecruiterID,
+		RecruiterName:   lead.RecruiterName,
+		HasRecruiter:    strings.TrimSpace(lead.RecruiterName) != "",
 	}
 	if lead.CostUSD > 0 {
 		d.CostLabel = fmt.Sprintf("$%.4f", lead.CostUSD)
@@ -1011,8 +1111,111 @@ func buildCompanyDetail(detail domain.CompanyDetail) CompanyDetail {
 	return out
 }
 
+func buildRecruiters(recruiters []domain.Recruiter) ([]RecruiterRow, RecruiterStatsView) {
+	rows := make([]RecruiterRow, 0, len(recruiters))
+	var stats RecruiterStatsView
+	for _, recruiter := range recruiters {
+		row := buildRecruiterRow(recruiter)
+		rows = append(rows, row)
+		stats.Total++
+		if row.LeadCount > 0 {
+			stats.WithLeads++
+		} else {
+			stats.WithoutLeads++
+		}
+		if row.HasOpen {
+			stats.Open++
+		}
+	}
+	stats.SummaryLabel = fmt.Sprintf("%d recruiters · %d with leads · %d with open leads",
+		stats.Total, stats.WithLeads, stats.Open)
+	return rows, stats
+}
+
+func buildRecruiterRow(recruiter domain.Recruiter) RecruiterRow {
+	row := RecruiterRow{
+		Key:            fmt.Sprintf("%d-%d-%d-%d", recruiter.ID, recruiter.UpdatedAt.UnixNano(), recruiter.LeadCount, recruiter.OpenCount),
+		ID:             recruiter.ID,
+		Name:           recruiter.Name,
+		Agency:         recruiter.Agency,
+		Email:          recruiter.Email,
+		Phone:          recruiter.Phone,
+		URL:            recruiter.URL,
+		HasURL:         recruiter.URL != "",
+		NotesPreview:   notesPreview(recruiter.Notes),
+		HasNotes:       strings.TrimSpace(recruiter.Notes) != "",
+		LeadCount:      recruiter.LeadCount,
+		OpenCount:      recruiter.OpenCount,
+		HasOpen:        recruiter.OpenCount > 0,
+		FirstSeenLabel: companySeenLabel(recruiter.FirstSeen),
+		LastSeenLabel:  companySeenLabel(recruiter.LastSeen),
+		LeadLabel:      recruiterLeadLabel(recruiter.LeadCount, recruiter.OpenCount),
+		SeenLabel:      companySeenText(recruiter.FirstSeen, recruiter.LastSeen),
+		OpenLabel:      openLeadsLabel(recruiter.OpenCount),
+	}
+	row.SearchText = strings.ToLower(strings.Join(nonEmpty(
+		recruiter.Name, recruiter.Agency, recruiter.Email, recruiter.Phone,
+		recruiter.URL, recruiter.Notes,
+	), " "))
+	return row
+}
+
+func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
+	row := buildRecruiterRow(detail.Recruiter)
+	out := RecruiterDetail{
+		ID:             row.ID,
+		Name:           row.Name,
+		Agency:         row.Agency,
+		Email:          row.Email,
+		Phone:          row.Phone,
+		URL:            row.URL,
+		HasURL:         row.HasURL,
+		Notes:          detail.Notes,
+		CreatedLabel:   companySeenLabel(detail.CreatedAt),
+		FirstSeenLabel: row.FirstSeenLabel,
+		LastSeenLabel:  row.LastSeenLabel,
+		LeadCount:      row.LeadCount,
+		OpenCount:      row.OpenCount,
+		HasOpen:        row.HasOpen,
+		LeadLabel:      row.LeadLabel,
+		SeenLabel:      row.SeenLabel,
+		OpenLabel:      row.OpenLabel,
+	}
+	for _, lead := range detail.Leads {
+		card := RecruiterLeadRow{
+			LeadID:       lead.LeadID,
+			Title:        lead.Title,
+			DisplayTitle: firstNonEmpty(lead.Role, lead.Title),
+			Company:      lead.Company,
+			Role:         lead.Role,
+			Stage:        lead.Stage,
+			StageLabel:   domain.StageLabel(lead.Stage),
+			Source:       shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
+			PostedLabel:  ageLabel(lead.PostedAt),
+			RatingStatus: lead.RatingStatus,
+		}
+		if lead.Score != nil {
+			card.Score = *lead.Score
+			card.HasScore = true
+			card.ScoreClass = scoreClass(*lead.Score)
+		}
+		card.RatingLabel = ratingStatusLabel(lead.RatingStatus)
+		card.MetaLabel = strings.Join(nonEmpty(card.Source, card.PostedLabel, card.RatingLabel), " · ")
+		out.Leads = append(out.Leads, card)
+	}
+	return out
+}
+
+func recruiterLeadLabel(leads, open int) string {
+	return fmt.Sprintf("%s · %d open", leadsLabel(leads), open)
+}
+
 func companyLeadRatingLabel(lead domain.CompanyLead) string {
-	switch lead.RatingStatus {
+	return ratingStatusLabel(lead.RatingStatus)
+}
+
+func ratingStatusLabel(status string) string {
+	switch status {
 	case domain.RatingPending:
 		return "Queued"
 	case domain.RatingRunning:

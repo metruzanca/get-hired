@@ -188,13 +188,19 @@ func TestEnsureSourcesSeedsDeclaredSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sources) != 1 {
-		t.Fatalf("sources = %#v", sources)
+	var source domain.Source
+	for _, candidate := range sources {
+		if candidate.Plugin == "hn" {
+			source = candidate
+		}
 	}
-	if sources[0].Label != "Who is hiring?" || sources[0].URL != "https://example.com/hiring" {
-		t.Fatalf("source = %+v", sources[0])
+	if source.ID == 0 {
+		t.Fatalf("hn source missing: %#v", sources)
 	}
-	if err := st.SetSourceEnabled(ctx, sources[0].ID, false); err != nil {
+	if source.Label != "Who is hiring?" || source.URL != "https://example.com/hiring" {
+		t.Fatalf("source = %+v", source)
+	}
+	if err := st.SetSourceEnabled(ctx, source.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	info.Sources[0].Title = "Hiring"
@@ -205,11 +211,14 @@ func TestEnsureSourcesSeedsDeclaredSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sources) != 1 {
-		t.Fatalf("sources after reseed = %#v", sources)
+	source = domain.Source{}
+	for _, candidate := range sources {
+		if candidate.Plugin == "hn" {
+			source = candidate
+		}
 	}
-	if sources[0].Label != "Hiring" || sources[0].Enabled {
-		t.Fatalf("source after reseed = %+v", sources[0])
+	if source.ID == 0 || source.Label != "Hiring" || source.Enabled {
+		t.Fatalf("source after reseed = %+v", sources)
 	}
 }
 
@@ -392,6 +401,113 @@ func TestATSCheckEnrichesLead(t *testing.T) {
 	}
 	if snap.Backlog[0].Company != "Acme Inc" {
 		t.Fatalf("card = %+v", snap.Backlog[0])
+	}
+}
+
+func TestManualLeadAndRecruiter(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	recruiter, err := a.CreateRecruiter(ctx, domain.RecruiterInput{
+		Name: "Alex Recruiter", Agency: "Talent Co", Email: "alex@example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recruiter.Created {
+		t.Fatal("recruiter was not created")
+	}
+	leadID, err := a.CreateManualLead(ctx, domain.ManualLeadInput{
+		Title:       "Staff Engineer",
+		Company:     "Acme",
+		Role:        "Staff Engineer",
+		Location:    "Remote",
+		Workplace:   "remote",
+		URL:         "https://jobs.ashbyhq.com/acme/abc",
+		Body:        "Build the platform.",
+		RecruiterID: recruiter.ID,
+		Stage:       domain.StageApplied,
+		Priority:    domain.PriorityActive,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := a.GetLead(ctx, leadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !detail.HasRecruiter || detail.RecruiterID != recruiter.ID || detail.RecruiterName != "Alex Recruiter" {
+		t.Fatalf("detail recruiter = %+v", detail)
+	}
+	if detail.SourceLabel != domain.ManualSourceLabel || detail.WorkplaceLabel != "Remote" {
+		t.Fatalf("detail = %+v", detail)
+	}
+	snap, err := a.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithLeads != 1 || snap.RecruiterStats.Open != 1 {
+		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
+	}
+	if len(snap.Recruiters) != 1 || snap.Recruiters[0].LeadCount != 1 {
+		t.Fatalf("recruiters = %+v", snap.Recruiters)
+	}
+	if snap.Board[2].Count != 1 {
+		t.Fatalf("applied column = %+v", snap.Board[2])
+	}
+	card := snap.Board[2].Leads[0]
+	if !card.HasRecruiter || card.RecruiterName != "Alex Recruiter" {
+		t.Fatalf("card = %+v", card)
+	}
+	foundManual := false
+	for _, source := range snap.Sources {
+		if source.Plugin == domain.ManualPlugin {
+			foundManual = true
+			if !source.Manual || !source.PluginLoaded || source.Enabled {
+				t.Fatalf("manual source = %+v", source)
+			}
+		}
+	}
+	if !foundManual {
+		t.Fatal("manual source missing from snapshot")
+	}
+
+	recruiterDetail, err := a.GetRecruiter(ctx, recruiter.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recruiterDetail.Leads) != 1 || recruiterDetail.Leads[0].LeadID != leadID {
+		t.Fatalf("recruiter detail = %+v", recruiterDetail)
+	}
+
+	if err := a.SetLeadRecruiter(ctx, leadID, 0); err != nil {
+		t.Fatal(err)
+	}
+	detail, err = a.GetLead(ctx, leadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.HasRecruiter {
+		t.Fatalf("recruiter was not cleared: %+v", detail)
+	}
+	if err := a.DeleteRecruiter(ctx, recruiter.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestManualLeadValidation(t *testing.T) {
+	a, _ := testApp(t)
+	ctx := context.Background()
+	cases := []domain.ManualLeadInput{
+		{Title: ""},
+		{Title: "Role", URL: "not-a-url"},
+		{Title: "Role", Workplace: "moon"},
+		{Title: "Role", Stage: "nope"},
+		{Title: "Role", Priority: "nope"},
+	}
+	for _, in := range cases {
+		if _, err := a.CreateManualLead(ctx, in); err == nil {
+			t.Errorf("expected an error for %+v", in)
+		}
 	}
 }
 
