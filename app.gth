@@ -1928,7 +1928,12 @@ view App(model Model) {
 						<div class="filter-chips">
 							<button type="button" class:active={ model.AddLeadRecruiterID == 0 } onclick={ AddLeadRecruiterChanged{ID: 0} }>No recruiter</button>
 							for _, recruiter := range model.RecruitersAll {
-								<button type="button" class:active={ model.AddLeadRecruiterID == recruiter.ID } onclick={ AddLeadRecruiterChanged{ID: recruiter.ID} }>{ recruiter.Name }</button>
+								<button type="button" class:active={ model.AddLeadRecruiterID == recruiter.ID } onclick={ AddLeadRecruiterChanged{ID: recruiter.ID} }>
+									{ recruiter.Name }
+									if recruiter.Agency != "" {
+										<span> · { recruiter.Agency }</span>
+									}
+								</button>
 							}
 						</div>
 					</label>
@@ -2609,14 +2614,19 @@ view App(model Model) {
 					<div class="section">
 						<h3>Recruiter</h3>
 						if model.Detail.HasRecruiter {
-							<p>{ model.Detail.RecruiterName }</p>
+							<p>{ model.Detail.RecruiterLabel }</p>
 						} else {
 							<p class="meta">No recruiter assigned.</p>
 						}
 						<div class="filter-chips">
 							<button type="button" class:active={ model.DetailRecruiterID == 0 } onclick={ LeadRecruiterChanged{ID: 0} }>None</button>
 							for _, recruiter := range model.RecruitersAll {
-								<button type="button" class:active={ model.DetailRecruiterID == recruiter.ID } onclick={ LeadRecruiterChanged{ID: recruiter.ID} }>{ recruiter.Name }</button>
+								<button type="button" class:active={ model.DetailRecruiterID == recruiter.ID } onclick={ LeadRecruiterChanged{ID: recruiter.ID} }>
+									{ recruiter.Name }
+									if recruiter.Agency != "" {
+										<span> · { recruiter.Agency }</span>
+									}
+								</button>
 							}
 						</div>
 						if len(model.RecruitersAll) == 0 {

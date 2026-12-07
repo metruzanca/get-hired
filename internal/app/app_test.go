@@ -459,6 +459,9 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	if !card.HasRecruiter || card.RecruiterName != "Alex Recruiter" {
 		t.Fatalf("card = %+v", card)
 	}
+	if card.RecruiterLabel != "Alex Recruiter · Talent Co" {
+		t.Fatalf("recruiter label = %q", card.RecruiterLabel)
+	}
 	if !strings.Contains(card.SearchText, "alex recruiter") {
 		t.Fatalf("search text = %q", card.SearchText)
 	}

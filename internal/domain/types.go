@@ -142,6 +142,7 @@ type Lead struct {
 	CompanyID        int64
 	RecruiterID      int64
 	RecruiterName    string
+	RecruiterAgency  string
 	SourcePlugin     string
 	SourceLabel      string
 	ExternalID       string

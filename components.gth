@@ -45,7 +45,7 @@ view LeadCardView(props LeadCardProps) {
 					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
 				}
 				if props.Lead.HasRecruiter {
-					<span class="chip">Recruiter: { props.Lead.RecruiterName }</span>
+					<span class="chip">Recruiter: { props.Lead.RecruiterLabel }</span>
 				}
 			</div>
 		}
@@ -132,7 +132,7 @@ view BacklogRow(props BacklogRowProps) {
 					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
 				}
 				if props.Lead.HasRecruiter {
-					<span class="chip">Recruiter: { props.Lead.RecruiterName }</span>
+					<span class="chip">Recruiter: { props.Lead.RecruiterLabel }</span>
 				}
 			</div>
 			<p class="meta">{ props.Lead.MetaLabel }</p>

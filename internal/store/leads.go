@@ -12,7 +12,8 @@ import (
 )
 
 const leadColumns = `
-	l.id, l.source_id, l.company_id, l.recruiter_id, COALESCE(r.name, ''),
+	l.id, l.source_id, l.company_id, l.recruiter_id,
+	COALESCE(r.name, ''), COALESCE(r.agency, ''),
 	s.plugin, s.label, l.external_id, l.url, l.title,
 	l.company, l.role, l.location, l.workplace, l.salary, l.body, l.author,
 	l.posted_at, l.links, l.stage, l.priority, l.priority_locked,
@@ -187,7 +188,7 @@ func scanLead(row scanner) (domain.Lead, error) {
 	var locked int
 	var score, isJob, companyID, recruiterID sql.NullInt64
 	err := row.Scan(
-		&l.ID, &l.SourceID, &companyID, &recruiterID, &l.RecruiterName,
+		&l.ID, &l.SourceID, &companyID, &recruiterID, &l.RecruiterName, &l.RecruiterAgency,
 		&l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
 		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
 		&posted, &links, &l.Stage, &l.Priority, &locked,

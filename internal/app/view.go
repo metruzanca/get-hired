@@ -37,50 +37,52 @@ type Column struct {
 }
 
 type LeadCard struct {
-	Key            string
-	ID             int64
-	Title          string
-	Company        string
-	Role           string
-	Location       string
-	Workplace      string
-	WorkplaceLabel string
-	Salary         string
-	Source         string
-	Author         string
-	PostedLabel    string
-	Score          int
-	HasScore       bool
-	ScoreClass     string
-	Verdict        string
-	RatingStatus   string
-	RatingLabel    string
-	Stage          string
-	StageLabel     string
-	Priority       string
-	Tech           []string
-	HasTech        bool
-	SearchText     string
-	IsJobPosting   bool
-	NotAJob        bool
-	HasError       bool
-	ErrorText      string
-	MetaLabel      string
-	URL            string
-	PrevStage      string
-	NextStage      string
-	CanPrev        bool
-	CanNext        bool
-	ATSHas         bool
-	ATSProvider    string
-	ATSLabel       string
-	ATSStatus      string
-	ATSStatusLabel string
-	ATSStatusClass string
-	ATSApplyURL    string
-	ATSClosed      bool
-	HasRecruiter   bool
-	RecruiterName  string
+	Key             string
+	ID              int64
+	Title           string
+	Company         string
+	Role            string
+	Location        string
+	Workplace       string
+	WorkplaceLabel  string
+	Salary          string
+	Source          string
+	Author          string
+	PostedLabel     string
+	Score           int
+	HasScore        bool
+	ScoreClass      string
+	Verdict         string
+	RatingStatus    string
+	RatingLabel     string
+	Stage           string
+	StageLabel      string
+	Priority        string
+	Tech            []string
+	HasTech         bool
+	SearchText      string
+	IsJobPosting    bool
+	NotAJob         bool
+	HasError        bool
+	ErrorText       string
+	MetaLabel       string
+	URL             string
+	PrevStage       string
+	NextStage       string
+	CanPrev         bool
+	CanNext         bool
+	ATSHas          bool
+	ATSProvider     string
+	ATSLabel        string
+	ATSStatus       string
+	ATSStatusLabel  string
+	ATSStatusClass  string
+	ATSApplyURL     string
+	ATSClosed       bool
+	HasRecruiter    bool
+	RecruiterName   string
+	RecruiterAgency string
+	RecruiterLabel  string
 }
 
 type StatsView struct {
@@ -240,6 +242,8 @@ type LeadDetail struct {
 	ATSClosed       bool
 	RecruiterID     int64
 	RecruiterName   string
+	RecruiterAgency string
+	RecruiterLabel  string
 	HasRecruiter    bool
 }
 
@@ -519,45 +523,47 @@ func buildCard(lead domain.Lead) LeadCard {
 	workplace := firstNonEmpty(lead.ATSWorkplace, lead.Workplace)
 	salary := firstNonEmpty(lead.ATSSalary, lead.Salary)
 	card := LeadCard{
-		Key:            fmt.Sprintf("%d-%d-%d-%s-%s", lead.ID, lead.UpdatedAt.UnixNano(), scoreValue(lead.Score), lead.Stage, lead.Priority),
-		ID:             lead.ID,
-		Title:          lead.Title,
-		Company:        company,
-		Role:           role,
-		Location:       location,
-		Workplace:      workplace,
-		WorkplaceLabel: workplaceLabel(workplace),
-		Salary:         salary,
-		Source:         shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
-		Author:         lead.Author,
-		PostedLabel:    ageLabel(lead.PostedAt),
-		RatingStatus:   lead.RatingStatus,
-		RatingLabel:    ratingLabel(lead),
-		Stage:          lead.Stage,
-		StageLabel:     domain.StageLabel(lead.Stage),
-		Priority:       lead.Priority,
-		Tech:           lead.TechStack,
-		HasTech:        len(lead.TechStack) > 0,
-		IsJobPosting:   lead.IsJobPosting != nil && *lead.IsJobPosting,
-		NotAJob:        lead.IsJobPosting != nil && !*lead.IsJobPosting,
-		HasError:       lead.RatingError != "",
-		ErrorText:      lead.RatingError,
-		MetaLabel:      strings.Join(nonEmpty(ratingLabel(lead), ageLabel(lead.PostedAt), firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), lead.Author), " · "),
-		URL:            lead.URL,
-		PrevStage:      prev,
-		NextStage:      next,
-		CanPrev:        canPrev,
-		CanNext:        canNext,
-		ATSHas:         lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
-		ATSProvider:    lead.ATSProvider,
-		ATSLabel:       atsLabel(lead.ATSProvider),
-		ATSStatus:      lead.ATSStatus,
-		ATSStatusLabel: atsStatusLabel(lead.ATSStatus),
-		ATSStatusClass: atsStatusClass(lead.ATSStatus),
-		ATSApplyURL:    lead.ATSApplyURL,
-		ATSClosed:      lead.ATSStatus == domain.ATSClosed,
-		HasRecruiter:   strings.TrimSpace(lead.RecruiterName) != "",
-		RecruiterName:  lead.RecruiterName,
+		Key:             fmt.Sprintf("%d-%d-%d-%s-%s", lead.ID, lead.UpdatedAt.UnixNano(), scoreValue(lead.Score), lead.Stage, lead.Priority),
+		ID:              lead.ID,
+		Title:           lead.Title,
+		Company:         company,
+		Role:            role,
+		Location:        location,
+		Workplace:       workplace,
+		WorkplaceLabel:  workplaceLabel(workplace),
+		Salary:          salary,
+		Source:          shortSource(firstNonEmpty(lead.SourceLabel, lead.SourcePlugin)),
+		Author:          lead.Author,
+		PostedLabel:     ageLabel(lead.PostedAt),
+		RatingStatus:    lead.RatingStatus,
+		RatingLabel:     ratingLabel(lead),
+		Stage:           lead.Stage,
+		StageLabel:      domain.StageLabel(lead.Stage),
+		Priority:        lead.Priority,
+		Tech:            lead.TechStack,
+		HasTech:         len(lead.TechStack) > 0,
+		IsJobPosting:    lead.IsJobPosting != nil && *lead.IsJobPosting,
+		NotAJob:         lead.IsJobPosting != nil && !*lead.IsJobPosting,
+		HasError:        lead.RatingError != "",
+		ErrorText:       lead.RatingError,
+		MetaLabel:       strings.Join(nonEmpty(ratingLabel(lead), ageLabel(lead.PostedAt), firstNonEmpty(lead.SourceLabel, lead.SourcePlugin), lead.Author), " · "),
+		URL:             lead.URL,
+		PrevStage:       prev,
+		NextStage:       next,
+		CanPrev:         canPrev,
+		CanNext:         canNext,
+		ATSHas:          lead.ATSProvider != "" && lead.ATSStatus != domain.ATSNone,
+		ATSProvider:     lead.ATSProvider,
+		ATSLabel:        atsLabel(lead.ATSProvider),
+		ATSStatus:       lead.ATSStatus,
+		ATSStatusLabel:  atsStatusLabel(lead.ATSStatus),
+		ATSStatusClass:  atsStatusClass(lead.ATSStatus),
+		ATSApplyURL:     lead.ATSApplyURL,
+		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
+		HasRecruiter:    strings.TrimSpace(lead.RecruiterName) != "",
+		RecruiterName:   lead.RecruiterName,
+		RecruiterAgency: lead.RecruiterAgency,
+		RecruiterLabel:  recruiterLabel(lead.RecruiterName, lead.RecruiterAgency),
 	}
 	if lead.Score != nil {
 		card.Score = *lead.Score
@@ -567,7 +573,8 @@ func buildCard(lead domain.Lead) LeadCard {
 	card.SearchText = strings.ToLower(strings.Join(nonEmpty(
 		company, role, lead.Title, location, workplace,
 		salary, lead.Author, strings.Join(lead.TechStack, " "),
-		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider, lead.RecruiterName,
+		lead.SourceLabel, lead.SourcePlugin, lead.ATSProvider,
+		lead.RecruiterName, lead.RecruiterAgency,
 	), " "))
 	return card
 }
@@ -747,6 +754,8 @@ func buildDetail(lead domain.Lead) LeadDetail {
 		ATSClosed:       lead.ATSStatus == domain.ATSClosed,
 		RecruiterID:     lead.RecruiterID,
 		RecruiterName:   lead.RecruiterName,
+		RecruiterAgency: lead.RecruiterAgency,
+		RecruiterLabel:  recruiterLabel(lead.RecruiterName, lead.RecruiterAgency),
 		HasRecruiter:    strings.TrimSpace(lead.RecruiterName) != "",
 	}
 	if lead.CostUSD > 0 {
@@ -1210,6 +1219,10 @@ func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 
 func recruiterLeadLabel(leads, open int) string {
 	return fmt.Sprintf("%s · %d open", leadsLabel(leads), open)
+}
+
+func recruiterLabel(name, agency string) string {
+	return strings.Join(nonEmpty(name, agency), " · ")
 }
 
 func companyLeadRatingLabel(lead domain.CompanyLead) string {
