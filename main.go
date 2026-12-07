@@ -46,6 +46,10 @@ func (p procedures) SyncSource(ctx context.Context, id int64) (app.SyncResult, e
 	return p.app.SyncSource(ctx, id)
 }
 
+func (p procedures) Route(ctx context.Context, path string) (app.RouteView, error) {
+	return p.app.Route(ctx, path)
+}
+
 func (p procedures) GetPosting(ctx context.Context, id int64) (app.PostingDetail, error) {
 	return p.app.GetPosting(ctx, id)
 }

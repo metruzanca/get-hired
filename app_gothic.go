@@ -8,11 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/metruzanca/get-hired/internal/app"
-	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/gothic"
 	"html"
 	"io"
-	"strconv"
 	"strings"
 )
 
@@ -229,6 +227,7 @@ type SyncDone struct{ Summary app.SyncSummary }
 type SyncOneDone struct{ Result app.SyncResult }
 type SyncFailed struct{ Message string }
 
+type RouteLoaded struct{ View app.RouteView }
 type PostingClicked struct{ ID int64 }
 type ApplicationClicked struct{ ID int64 }
 type PostingLoaded struct{ Detail app.PostingDetail }
@@ -410,6 +409,7 @@ type PostingRecruiterSaved struct{}
 type Procedures interface {
 	gothic.RPCService
 	Snapshot(ctx context.Context) (app.Snapshot, error)
+	Route(ctx context.Context, path string) (app.RouteView, error)
 	SyncAll(ctx context.Context) (app.SyncSummary, error)
 	SyncSource(ctx context.Context, id int64) (app.SyncResult, error)
 	MoveApplication(ctx context.Context, id int64, stage string) error
@@ -454,13 +454,23 @@ type Procedures interface {
 func NewModel(a *app.App, path string) Model {
 	ctx := context.Background()
 	m := Model{
-		Tab:             tabForPath(path),
 		CompanyFilter:   "all",
 		RecruiterFilter: "all",
 		PostingsFilter:  "jobs",
 		MeetingKind:     "call",
 		MeetingStatus:   "scheduled",
 	}
+	route, err := a.Route(ctx, path)
+	if err != nil {
+		m.ErrorMessage = err.Error()
+		return m
+	}
+	m.Tab = route.Tab
+	m.PostingDetail = route.Posting
+	m.PostingDetailErr = route.PostingErr
+	m.DetailRecruiterID = route.Posting.RecruiterID
+	m.Application = route.Application
+	m.ApplicationErr = route.ApplicationErr
 	snap, err := a.Snapshot(ctx)
 	if err != nil {
 		m.ErrorMessage = err.Error()
@@ -487,118 +497,7 @@ func NewModel(a *app.App, path string) Model {
 	m.SettingsAutoAdd = snap.Settings.AutoAdd
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
 	m.SettingsPreferences = snap.Settings.Preferences
-	switch m.Tab {
-	case "posting":
-		initialPostingID := pathID(path)
-		if initialPostingID != 0 {
-			detail, err := a.GetPosting(ctx, initialPostingID)
-			if err != nil {
-				m.PostingDetailErr = err.Error()
-			} else {
-				m.PostingDetail = detail
-			}
-		}
-	case "application":
-		initialApplicationID := pathID(path)
-		if initialApplicationID != 0 {
-			detail, err := a.GetApplication(ctx, initialApplicationID)
-			if err != nil {
-				m.ApplicationErr = err.Error()
-			} else {
-				m.Application = detail
-			}
-		}
-	}
 	return m
-}
-
-func tabForPath(path string) string {
-	switch {
-	case path == "/postings":
-		return "postings"
-	case strings.HasPrefix(path, "/postings/"):
-		return "posting"
-	case strings.HasPrefix(path, "/applications/"):
-		return "application"
-	case path == "/sources":
-		return "sources"
-	case path == "/companies":
-		return "companies"
-	case path == "/recruiters":
-		return "recruiters"
-	case path == "/settings":
-		return "settings"
-	default:
-		return "board"
-	}
-}
-
-// applicationHref and postingHref build the detail routes.
-func applicationHref(id int64) string { return "/applications/" + strconv.FormatInt(id, 10) }
-
-func postingHref(id int64) string { return "/postings/" + strconv.FormatInt(id, 10) }
-
-// prevApplicationStage and nextApplicationStage walk the funnel.
-func prevApplicationStage(stage string) string {
-	prev, _ := domain.PrevStage(stage)
-	return prev
-}
-
-func nextApplicationStage(stage string) string {
-	next, _ := domain.NextStage(stage)
-	return next
-}
-
-// pathID reads the trailing id from a detail route, or 0.
-func pathID(path string) int64 {
-	trimmed := strings.TrimRight(path, "/")
-	idx := strings.LastIndex(trimmed, "/")
-	if idx < 0 || idx == len(trimmed)-1 {
-		return 0
-	}
-	id, err := strconv.ParseInt(trimmed[idx+1:], 10, 64)
-	if err != nil || id <= 0 {
-		return 0
-	}
-	return id
-}
-
-// filterPostings applies the postings library search and filter.
-func (m Model) filterPostings() []app.PostingCard {
-	q := strings.ToLower(strings.TrimSpace(m.PostingsQuery))
-	var out []app.PostingCard
-	for _, posting := range m.PostingsAll {
-		if q != "" && !strings.Contains(posting.SearchText, q) {
-			continue
-		}
-		switch m.PostingsFilter {
-		case "hidden":
-			if !posting.Hidden {
-				continue
-			}
-		case "all":
-			// Every posting, hidden or not.
-		default:
-			if posting.Hidden || posting.NotAJob {
-				continue
-			}
-		}
-		out = append(out, posting)
-	}
-	return out
-}
-
-// fillMeeting loads one meeting into the edit form.
-func (m *Model) fillMeeting(meeting app.MeetingView) {
-	m.MeetingEditingID = meeting.ID
-	m.MeetingKind = meeting.Kind
-	m.MeetingStarts = meeting.StartsValue
-	m.MeetingDuration = strconv.Itoa(meeting.Duration)
-	m.MeetingAttendees = meeting.Attendees
-	m.MeetingLocation = meeting.Location
-	m.MeetingLink = meeting.Link
-	m.MeetingNotes = meeting.Notes
-	m.MeetingStatus = meeting.Status
 }
 
 func loadSnapshot() gothic.Msg {
@@ -631,54 +530,33 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddPostingDirty = false
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
-		m.Tab = tabForPath(msg.Path)
+		path := msg.Path
+		loadRoute := func() gothic.Msg {
+			view, err := Route(path)
+			if err != nil {
+				return ActionFailed{Message: err.Error()}
+			}
+			return RouteLoaded{View: view}
+		}
 		if wasApplying && applyID != "" {
-			return m, func() gothic.Msg {
-				if err := CancelApplication(applyID); err != nil {
-					return ActionFailed{Message: err.Error()}
-				}
-				return ActionDone{Message: ""}
-			}
-		}
-		switch m.Tab {
-		case "posting":
-			nextPostingID := pathID(msg.Path)
-			if nextPostingID == 0 {
-				m.PostingDetail = app.PostingDetail{}
-				m.PostingDetailErr = ""
-			} else if nextPostingID != m.PostingDetail.ID {
-				m.PostingDetail = app.PostingDetail{}
-				m.PostingDetailErr = ""
-				return m, func() gothic.Msg {
-					detail, err := GetPosting(nextPostingID)
-					if err != nil {
-						return PostingFailed{ID: nextPostingID, Message: err.Error()}
+			return m, gothic.Sequence(
+				func() gothic.Msg {
+					if err := CancelApplication(applyID); err != nil {
+						return ActionFailed{Message: err.Error()}
 					}
-					return PostingLoaded{Detail: detail}
-				}
-			}
-		case "application":
-			nextApplicationID := pathID(msg.Path)
-			if nextApplicationID == 0 {
-				m.Application = app.ApplicationDetail{}
-				m.ApplicationErr = ""
-			} else if nextApplicationID != m.Application.ID {
-				m.Application = app.ApplicationDetail{}
-				m.ApplicationErr = ""
-				return m, func() gothic.Msg {
-					detail, err := GetApplication(nextApplicationID)
-					if err != nil {
-						return ApplicationFailed{ID: nextApplicationID, Message: err.Error()}
-					}
-					return ApplicationLoaded{Detail: detail}
-				}
-			}
-		default:
-			m.PostingDetail = app.PostingDetail{}
-			m.PostingDetailErr = ""
-			m.Application = app.ApplicationDetail{}
-			m.ApplicationErr = ""
+					return ActionDone{Message: ""}
+				},
+				loadRoute,
+			)
 		}
+		return m, loadRoute
+	case RouteLoaded:
+		m.Tab = msg.View.Tab
+		m.PostingDetail = msg.View.Posting
+		m.PostingDetailErr = msg.View.PostingErr
+		m.DetailRecruiterID = msg.View.Posting.RecruiterID
+		m.Application = msg.View.Application
+		m.ApplicationErr = msg.View.ApplicationErr
 	case RefreshRequested:
 		if m.CompanyOpen && !m.CompanyLoading {
 			id := m.CompanyDetail.ID
@@ -769,7 +647,23 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				m.Board = append(m.Board, c)
 			}
 		}
-		m.Postings = m.filterPostings()
+		q := strings.ToLower(strings.TrimSpace(m.PostingsQuery))
+		m.Postings = nil
+		for _, posting := range m.PostingsAll {
+			if q != "" && !strings.Contains(posting.SearchText, q) {
+				continue
+			}
+			if m.PostingsFilter == "hidden" {
+				if !posting.Hidden {
+					continue
+				}
+			} else if m.PostingsFilter != "all" {
+				if posting.Hidden || posting.NotAJob {
+					continue
+				}
+			}
+			m.Postings = append(m.Postings, posting)
+		}
 		companyQ := strings.ToLower(strings.TrimSpace(m.CompanyQuery))
 		m.Companies = nil
 		for _, company := range m.CompaniesAll {
@@ -826,10 +720,42 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		}
 	case PostingsSearchChanged:
 		m.PostingsQuery = msg.Text
-		m.Postings = m.filterPostings()
+		q := strings.ToLower(strings.TrimSpace(m.PostingsQuery))
+		m.Postings = nil
+		for _, posting := range m.PostingsAll {
+			if q != "" && !strings.Contains(posting.SearchText, q) {
+				continue
+			}
+			if m.PostingsFilter == "hidden" {
+				if !posting.Hidden {
+					continue
+				}
+			} else if m.PostingsFilter != "all" {
+				if posting.Hidden || posting.NotAJob {
+					continue
+				}
+			}
+			m.Postings = append(m.Postings, posting)
+		}
 	case PostingsFilterChanged:
 		m.PostingsFilter = msg.Filter
-		m.Postings = m.filterPostings()
+		q := strings.ToLower(strings.TrimSpace(m.PostingsQuery))
+		m.Postings = nil
+		for _, posting := range m.PostingsAll {
+			if q != "" && !strings.Contains(posting.SearchText, q) {
+				continue
+			}
+			if m.PostingsFilter == "hidden" {
+				if !posting.Hidden {
+					continue
+				}
+			} else if m.PostingsFilter != "all" {
+				if posting.Hidden || posting.NotAJob {
+					continue
+				}
+			}
+			m.Postings = append(m.Postings, posting)
+		}
 	case CompanySearchChanged:
 		m.CompanyQuery = msg.Text
 		companyQ := strings.ToLower(strings.TrimSpace(msg.Text))
@@ -1441,12 +1367,26 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.MeetingEditingID = msg.ID
 		for _, meeting := range m.Application.UpcomingMeetings {
 			if meeting.ID == msg.ID {
-				m.fillMeeting(meeting)
+				m.MeetingKind = meeting.Kind
+				m.MeetingStarts = meeting.StartsValue
+				m.MeetingDuration = meeting.DurationValue
+				m.MeetingAttendees = meeting.Attendees
+				m.MeetingLocation = meeting.Location
+				m.MeetingLink = meeting.Link
+				m.MeetingNotes = meeting.Notes
+				m.MeetingStatus = meeting.Status
 			}
 		}
 		for _, meeting := range m.Application.PastMeetings {
 			if meeting.ID == msg.ID {
-				m.fillMeeting(meeting)
+				m.MeetingKind = meeting.Kind
+				m.MeetingStarts = meeting.StartsValue
+				m.MeetingDuration = meeting.DurationValue
+				m.MeetingAttendees = meeting.Attendees
+				m.MeetingLocation = meeting.Location
+				m.MeetingLink = meeting.Link
+				m.MeetingNotes = meeting.Notes
+				m.MeetingStatus = meeting.Status
 			}
 		}
 	case MeetingFormCancelled:
@@ -4214,7 +4154,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(applicationHref((card).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((card).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -5157,7 +5097,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(applicationHref((card).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((card).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -6100,7 +6040,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(applicationHref((card).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((card).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -7043,7 +6983,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(applicationHref((card).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((card).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -7986,7 +7926,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(applicationHref((card).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((card).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -9029,7 +8969,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(postingHref((posting).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((posting).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -9560,7 +9500,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(postingHref((posting).ID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((posting).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -9845,7 +9785,7 @@ func App(model Model) gothic.Component {
 							if err := write(" href=\""); err != nil {
 								return err
 							}
-							if err := write(html.EscapeString(fmt.Sprint(applicationHref(model.PostingDetail.ApplicationID)))); err != nil {
+							if err := write(html.EscapeString(fmt.Sprint(model.PostingDetail.ApplicationHref))); err != nil {
 								return err
 							}
 							if err := write("\""); err != nil {
@@ -11466,7 +11406,7 @@ func App(model Model) gothic.Component {
 							if err := write(" href=\""); err != nil {
 								return err
 							}
-							if err := write(html.EscapeString(fmt.Sprint(postingHref(model.Application.PostingID)))); err != nil {
+							if err := write(html.EscapeString(fmt.Sprint(model.Application.PostingHref))); err != nil {
 								return err
 							}
 							if err := write("\""); err != nil {
@@ -21260,7 +21200,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(postingHref((posting).PostingID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((posting).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -22359,7 +22299,7 @@ func App(model Model) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint(postingHref((posting).PostingID)))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint((posting).Href))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -22578,6 +22518,13 @@ func init() {
 func RegisterProcedures(s *gothic.Server, impl Procedures) {
 	s.RegisterProcedure("Snapshot", func(ctx context.Context, body []byte) (any, error) {
 		return impl.Snapshot(ctx)
+	})
+	s.RegisterProcedure("Route", func(ctx context.Context, body []byte) (any, error) {
+		var arg0 string
+		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
+			return nil, err
+		}
+		return impl.Route(ctx, arg0)
 	})
 	s.RegisterProcedure("SyncAll", func(ctx context.Context, body []byte) (any, error) {
 		return impl.SyncAll(ctx)
@@ -22929,6 +22876,11 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 // Snapshot is the client-side stub for the Snapshot procedure.
 func Snapshot() (app.Snapshot, error) {
 	panic("gothic: Snapshot is a client-only procedure")
+}
+
+// Route is the client-side stub for the Route procedure.
+func Route(path string) (app.RouteView, error) {
+	panic("gothic: Route is a client-only procedure")
 }
 
 // SyncAll is the client-side stub for the SyncAll procedure.

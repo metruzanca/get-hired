@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -117,7 +118,7 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 	if postingID == 0 {
 		t.Fatal("manual posting was not created")
 	}
-	if _, err := page.Goto(ts.URL + postingHref(postingID)); err != nil {
+	if _, err := page.Goto(ts.URL + fmt.Sprintf("/postings/%d", postingID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := ui.WaitForSelector(`button:has-text("Save recruiter")`, 30000); err != nil {

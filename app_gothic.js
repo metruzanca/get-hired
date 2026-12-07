@@ -3,6 +3,7 @@
 import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow } from "../runtime.js";
 
 const Snapshot = (...args) => rpc("Snapshot", ...args);
+const Route = (...args) => rpc("Route", ...args);
 const SyncAll = (...args) => rpc("SyncAll", ...args);
 const SyncSource = (...args) => rpc("SyncSource", ...args);
 const MoveApplication = (...args) => rpc("MoveApplication", ...args);
@@ -840,7 +841,7 @@ renderList0(model.RecruitersAll);
     (region) => {   text(region, "23", (card).Posting.Company);
  },
     (region) => {  });
-  attr(e0, "18", applicationHref((card).ID));
+  attr(e0, "18", (card).Href);
   on(e0, "30", "click", routeClick);
   ifBlock(e0, "21",
     (card).Posting.Role != "",
@@ -1056,7 +1057,7 @@ renderList2((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "31", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "31", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "34",
@@ -1072,7 +1073,7 @@ renderList2((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "32", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "32", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
   return e0;
@@ -1113,7 +1114,7 @@ renderList2((card).Posting.Tech);
     (region) => {   text(region, "23", (card).Posting.Company);
  },
     (region) => {  });
-  attr(node, "18", applicationHref((card).ID));
+  attr(node, "18", (card).Href);
   on(node, "30", "click", routeClick);
   ifBlock(node, "21",
     (card).Posting.Role != "",
@@ -1329,7 +1330,7 @@ renderList2((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "31", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "31", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "34",
@@ -1345,7 +1346,7 @@ renderList2((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "32", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "32", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
 }, (card, __i1) => String(card.Key));
@@ -1463,7 +1464,7 @@ renderList1((model.Board[0]).Applications);
     (region) => {   text(region, "41", (card).Posting.Company);
  },
     (region) => {  });
-  attr(e0, "21", applicationHref((card).ID));
+  attr(e0, "21", (card).Href);
   on(e0, "36", "click", routeClick);
   ifBlock(e0, "38",
     (card).Posting.Role != "",
@@ -1679,7 +1680,7 @@ renderList4((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "51",
@@ -1695,7 +1696,7 @@ renderList4((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
   return e0;
@@ -1736,7 +1737,7 @@ renderList4((card).Posting.Tech);
     (region) => {   text(region, "41", (card).Posting.Company);
  },
     (region) => {  });
-  attr(node, "21", applicationHref((card).ID));
+  attr(node, "21", (card).Href);
   on(node, "36", "click", routeClick);
   ifBlock(node, "38",
     (card).Posting.Role != "",
@@ -1952,7 +1953,7 @@ renderList4((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "37", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "51",
@@ -1968,7 +1969,7 @@ renderList4((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "38", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
 }, (card, __i3) => String(card.Key));
@@ -2086,7 +2087,7 @@ renderList3((model.Board[1]).Applications);
     (region) => {   text(region, "59", (card).Posting.Company);
  },
     (region) => {  });
-  attr(e0, "24", applicationHref((card).ID));
+  attr(e0, "24", (card).Href);
   on(e0, "42", "click", routeClick);
   ifBlock(e0, "55",
     (card).Posting.Role != "",
@@ -2302,7 +2303,7 @@ renderList6((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "68",
@@ -2318,7 +2319,7 @@ renderList6((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
   return e0;
@@ -2359,7 +2360,7 @@ renderList6((card).Posting.Tech);
     (region) => {   text(region, "59", (card).Posting.Company);
  },
     (region) => {  });
-  attr(node, "24", applicationHref((card).ID));
+  attr(node, "24", (card).Href);
   on(node, "42", "click", routeClick);
   ifBlock(node, "55",
     (card).Posting.Role != "",
@@ -2575,7 +2576,7 @@ renderList6((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "43", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "68",
@@ -2591,7 +2592,7 @@ renderList6((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "44", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
 }, (card, __i5) => String(card.Key));
@@ -2709,7 +2710,7 @@ renderList5((model.Board[2]).Applications);
     (region) => {   text(region, "77", (card).Posting.Company);
  },
     (region) => {  });
-  attr(e0, "27", applicationHref((card).ID));
+  attr(e0, "27", (card).Href);
   on(e0, "48", "click", routeClick);
   ifBlock(e0, "72",
     (card).Posting.Role != "",
@@ -2925,7 +2926,7 @@ renderList8((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "49", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "49", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "85",
@@ -2941,7 +2942,7 @@ renderList8((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "50", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "50", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
   return e0;
@@ -2982,7 +2983,7 @@ renderList8((card).Posting.Tech);
     (region) => {   text(region, "77", (card).Posting.Company);
  },
     (region) => {  });
-  attr(node, "27", applicationHref((card).ID));
+  attr(node, "27", (card).Href);
   on(node, "48", "click", routeClick);
   ifBlock(node, "72",
     (card).Posting.Role != "",
@@ -3198,7 +3199,7 @@ renderList8((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "49", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "49", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "85",
@@ -3214,7 +3215,7 @@ renderList8((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "50", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "50", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
 }, (card, __i7) => String(card.Key));
@@ -3332,7 +3333,7 @@ renderList7((model.Board[3]).Applications);
     (region) => {   text(region, "95", (card).Posting.Company);
  },
     (region) => {  });
-  attr(e0, "30", applicationHref((card).ID));
+  attr(e0, "30", (card).Href);
   on(e0, "54", "click", routeClick);
   ifBlock(e0, "89",
     (card).Posting.Role != "",
@@ -3548,7 +3549,7 @@ renderList10((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "55", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "55", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(e0, "102",
@@ -3564,7 +3565,7 @@ renderList10((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "56", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "56", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
   return e0;
@@ -3605,7 +3606,7 @@ renderList10((card).Posting.Tech);
     (region) => {   text(region, "95", (card).Posting.Company);
  },
     (region) => {  });
-  attr(node, "30", applicationHref((card).ID));
+  attr(node, "30", (card).Href);
   on(node, "54", "click", routeClick);
   ifBlock(node, "89",
     (card).Posting.Role != "",
@@ -3821,7 +3822,7 @@ renderList10((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "55", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: prevApplicationStage((card).Stage)}));
+    (region) => {   on(region, "55", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).PrevStage}));
  },
     (region) => {  });
   ifBlock(node, "102",
@@ -3837,7 +3838,7 @@ renderList10((card).Posting.Tech);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   on(region, "56", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: nextApplicationStage((card).Stage)}));
+    (region) => {   on(region, "56", "click", (event) => dispatch({tag: "MoveClicked", ID: (card).ID, Stage: (card).NextStage}));
  },
     (region) => {  });
 }, (card, __i9) => String(card.Key));
@@ -4019,7 +4020,7 @@ renderList9((model.Board[4]).Applications);
     (region) => {   text(region, "110", ((posting).Score));
  },
     (region) => {  });
-  attr(e0, "32", postingHref((posting).ID));
+  attr(e0, "32", (posting).Href);
   on(e0, "62", "click", routeClick);
   ifBlock(e0, "106",
     (posting).Company != "",
@@ -4183,7 +4184,7 @@ renderList9((model.Board[4]).Applications);
   return frag; },
     (region) => {  },
     (region) => {  });
-  attr(e0, "33", postingHref((posting).ID));
+  attr(e0, "33", (posting).Href);
   on(e0, "65", "click", routeClick);
   return e0;
 }, (node, posting, __i11) => {
@@ -4204,7 +4205,7 @@ renderList9((model.Board[4]).Applications);
     (region) => {   text(region, "110", ((posting).Score));
  },
     (region) => {  });
-  attr(node, "32", postingHref((posting).ID));
+  attr(node, "32", (posting).Href);
   on(node, "62", "click", routeClick);
   ifBlock(node, "106",
     (posting).Company != "",
@@ -4368,7 +4369,7 @@ renderList9((model.Board[4]).Applications);
   return frag; },
     (region) => {  },
     (region) => {  });
-  attr(node, "33", postingHref((posting).ID));
+  attr(node, "33", (posting).Href);
   on(node, "65", "click", routeClick);
 }, (posting, __i11) => String(posting.Key));
 renderList11(model.Postings);
@@ -4594,7 +4595,7 @@ renderList11(model.Postings);
     e124.appendChild(document.createTextNode("Start application"));
   frag.appendChild(e124);
   return frag; },
-    (region) => {   attr(region, "34", applicationHref(model.PostingDetail.ApplicationID));
+    (region) => {   attr(region, "34", model.PostingDetail.ApplicationHref);
   on(region, "68", "click", routeClick);
   text(region, "126", model.PostingDetail.ApplicationStageLabel);
  },
@@ -5244,7 +5245,7 @@ renderList14(model.PostingDetail.RedFlags);
     (region) => {   text(region, "152", (model.Application.Score));
  },
     (region) => {  });
-  attr(region, "37", postingHref(model.Application.PostingID));
+  attr(region, "37", model.Application.PostingHref);
   on(region, "81", "click", routeClick);
   text(region, "153", model.Application.StageLabel);
   ifBlock(region, "146",
@@ -9685,7 +9686,7 @@ renderList28(model.ApplySession.Fields);
   e5.appendChild(document.createComment("g:if:269:open"));
   e5.appendChild(document.createComment("g:if:269:close"));
   e0.appendChild(e5);
-  attr(e0, "117", postingHref((posting).PostingID));
+  attr(e0, "117", (posting).Href);
   on(e0, "188", "click", routeClick);
   text(e0, "255", (posting).ApplicationStageLabel);
   text(e0, "256", (posting).DisplayTitle);
@@ -9709,7 +9710,7 @@ renderList28(model.ApplySession.Fields);
     (region) => {  });
   return e0;
 }, (node, posting, __i31) => {
-  attr(node, "117", postingHref((posting).PostingID));
+  attr(node, "117", (posting).Href);
   on(node, "188", "click", routeClick);
   text(node, "255", (posting).ApplicationStageLabel);
   text(node, "256", (posting).DisplayTitle);
@@ -10136,7 +10137,7 @@ renderList30(model.CompanyDetail.Aliases);
   e5.appendChild(document.createComment("g:if:280:open"));
   e5.appendChild(document.createComment("g:if:280:close"));
   e0.appendChild(e5);
-  attr(e0, "126", postingHref((posting).PostingID));
+  attr(e0, "126", (posting).Href);
   on(e0, "202", "click", routeClick);
   text(e0, "266", (posting).ApplicationStageLabel);
   text(e0, "267", (posting).DisplayTitle);
@@ -10160,7 +10161,7 @@ renderList30(model.CompanyDetail.Aliases);
     (region) => {  });
   return e0;
 }, (node, posting, __i32) => {
-  attr(node, "126", postingHref((posting).PostingID));
+  attr(node, "126", (posting).Href);
   on(node, "202", "click", routeClick);
   text(node, "266", (posting).ApplicationStageLabel);
   text(node, "267", (posting).DisplayTitle);
@@ -10266,43 +10267,44 @@ function update(m, msg) {
     m.AddPostingDirty = false;
     m.AddCompanyDirty = false;
     m.AddRecruiterDirty = false;
-    m.Tab = tabForPath(msg.Path);
-    if (wasApplying && applyID != "") {
-      return [m, async () => {
-  let err = null;
+    const path = msg.Path;
+    const loadRoute = async () => {
+  let view, err;
   try {
-    err = await CancelApplication(applyID);
+    view = await Route(path);
   } catch (__gothicErr1) {
     err = __gothicErr1;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
   }
+  return {tag: "RouteLoaded", View: view};
+};
+    if (wasApplying && applyID != "") {
+      return [m, { __gothicSequence: [async () => {
+  let err = null;
+  try {
+    err = await CancelApplication(applyID);
+  } catch (__gothicErr2) {
+    err = __gothicErr2;
+  }
+  if (err != null) {
+    return {tag: "ActionFailed", Message: err.message};
+  }
   return {tag: "ActionDone", Message: ""};
-}];
+}, loadRoute] }];
     }
-    switch (m.Tab) {
-    case "posting":
-      const nextPostingID = pathID(msg.Path);
-      if (nextPostingID == 0) {
-        m.PostingDetail = {};
-        m.PostingDetailErr = "";
-      }
-      break;
-    case "application":
-      const nextApplicationID = pathID(msg.Path);
-      if (nextApplicationID == 0) {
-        m.Application = {};
-        m.ApplicationErr = "";
-      }
-      break;
-    default:
-      m.PostingDetail = {};
-      m.PostingDetailErr = "";
-      m.Application = {};
-      m.ApplicationErr = "";
-      break;
-    }
+    return [m, loadRoute];
+    break;
+  }
+  case "RouteLoaded":
+  {
+    m.Tab = msg.View.Tab;
+    m.PostingDetail = msg.View.Posting;
+    m.PostingDetailErr = msg.View.PostingErr;
+    m.DetailRecruiterID = msg.View.Posting.RecruiterID;
+    m.Application = msg.View.Application;
+    m.ApplicationErr = msg.View.ApplicationErr;
     break;
   }
   case "RefreshRequested":
@@ -10313,8 +10315,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr2) {
-    err = __gothicErr2;
+  } catch (__gothicErr3) {
+    err = __gothicErr3;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -10328,8 +10330,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetRecruiter(id);
-  } catch (__gothicErr3) {
-    err = __gothicErr3;
+  } catch (__gothicErr4) {
+    err = __gothicErr4;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -10343,8 +10345,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetApplication(id);
-  } catch (__gothicErr4) {
-    err = __gothicErr4;
+  } catch (__gothicErr5) {
+    err = __gothicErr5;
   }
   if (err != null) {
     return {tag: "ApplicationFailed", ID: id, Message: err.message};
@@ -10358,8 +10360,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetPosting(id);
-  } catch (__gothicErr5) {
-    err = __gothicErr5;
+  } catch (__gothicErr6) {
+    err = __gothicErr6;
   }
   if (err != null) {
     return {tag: "PostingFailed", ID: id, Message: err.message};
@@ -10407,7 +10409,19 @@ function update(m, msg) {
         (m.Board = m.Board || []).push(c);
       }
     }
-    m.Postings = m.filterPostings();
+    const q = String(String(m.PostingsQuery).trim()).toLowerCase();
+    m.Postings = null;
+    for (const [_, posting] of entries(m.PostingsAll)) {
+      if (q != "" && !String(posting.SearchText).includes(String(q))) {
+        continue;
+      }
+      if (m.PostingsFilter == "hidden") {
+        if (!posting.Hidden) {
+          continue;
+        }
+      }
+      (m.Postings = m.Postings || []).push(posting);
+    }
     const companyQ = String(String(m.CompanyQuery).trim()).toLowerCase();
     m.Companies = null;
     for (const [_, company] of entries(m.CompaniesAll)) {
@@ -10473,13 +10487,37 @@ function update(m, msg) {
   case "PostingsSearchChanged":
   {
     m.PostingsQuery = msg.Text;
-    m.Postings = m.filterPostings();
+    const q = String(String(m.PostingsQuery).trim()).toLowerCase();
+    m.Postings = null;
+    for (const [_, posting] of entries(m.PostingsAll)) {
+      if (q != "" && !String(posting.SearchText).includes(String(q))) {
+        continue;
+      }
+      if (m.PostingsFilter == "hidden") {
+        if (!posting.Hidden) {
+          continue;
+        }
+      }
+      (m.Postings = m.Postings || []).push(posting);
+    }
     break;
   }
   case "PostingsFilterChanged":
   {
     m.PostingsFilter = msg.Filter;
-    m.Postings = m.filterPostings();
+    const q = String(String(m.PostingsQuery).trim()).toLowerCase();
+    m.Postings = null;
+    for (const [_, posting] of entries(m.PostingsAll)) {
+      if (q != "" && !String(posting.SearchText).includes(String(q))) {
+        continue;
+      }
+      if (m.PostingsFilter == "hidden") {
+        if (!posting.Hidden) {
+          continue;
+        }
+      }
+      (m.Postings = m.Postings || []).push(posting);
+    }
     break;
   }
   case "CompanySearchChanged":
@@ -10583,8 +10621,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetRecruiter(id);
-  } catch (__gothicErr6) {
-    err = __gothicErr6;
+  } catch (__gothicErr7) {
+    err = __gothicErr7;
   }
   if (err != null) {
     return {tag: "RecruiterFailed", ID: id, Message: err.message};
@@ -10668,8 +10706,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SaveRecruiter(id, name, agency, email, phone, url, notes);
-  } catch (__gothicErr7) {
-    err = __gothicErr7;
+  } catch (__gothicErr8) {
+    err = __gothicErr8;
   }
   if (err != null) {
     return {tag: "RecruiterSaveFailed", Message: err.message};
@@ -10677,8 +10715,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetRecruiter(id);
-  } catch (__gothicErr8) {
-    detailErr = __gothicErr8;
+  } catch (__gothicErr9) {
+    detailErr = __gothicErr9;
   }
   if (detailErr != null) {
     return {tag: "RecruiterSaveFailed", Message: detailErr.message};
@@ -10726,8 +10764,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await DeleteRecruiter(id);
-  } catch (__gothicErr9) {
-    err = __gothicErr9;
+  } catch (__gothicErr10) {
+    err = __gothicErr10;
   }
   if (err != null) {
     return {tag: "RecruiterSaveFailed", Message: err.message};
@@ -10811,8 +10849,8 @@ function update(m, msg) {
   let result, err;
   try {
     result = await CreateRecruiter(name, agency, email, phone, url, notes);
-  } catch (__gothicErr10) {
-    err = __gothicErr10;
+  } catch (__gothicErr11) {
+    err = __gothicErr11;
   }
   if (err != null) {
     return {tag: "AddRecruiterFailed", Message: err.message};
@@ -10820,8 +10858,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetRecruiter(result.ID);
-  } catch (__gothicErr11) {
-    detailErr = __gothicErr11;
+  } catch (__gothicErr12) {
+    detailErr = __gothicErr12;
   }
   if (detailErr != null) {
     return {tag: "AddRecruiterFailed", Message: detailErr.message};
@@ -10961,8 +10999,8 @@ function update(m, msg) {
   let id, err;
   try {
     id = await CreatePosting(title, company, role, location, workplace, salary, url, body, recruiterID);
-  } catch (__gothicErr12) {
-    err = __gothicErr12;
+  } catch (__gothicErr13) {
+    err = __gothicErr13;
   }
   if (err != null) {
     return {tag: "AddPostingFailed", Message: err.message};
@@ -10970,8 +11008,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetPosting(id);
-  } catch (__gothicErr13) {
-    detailErr = __gothicErr13;
+  } catch (__gothicErr14) {
+    detailErr = __gothicErr14;
   }
   if (detailErr != null) {
     return {tag: "AddPostingFailed", Message: detailErr.message};
@@ -11025,8 +11063,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetPostingRecruiter(id, recruiterID);
-  } catch (__gothicErr14) {
-    err = __gothicErr14;
+  } catch (__gothicErr15) {
+    err = __gothicErr15;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11034,8 +11072,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetPosting(id);
-  } catch (__gothicErr15) {
-    detailErr = __gothicErr15;
+  } catch (__gothicErr16) {
+    detailErr = __gothicErr16;
   }
   if (detailErr != null) {
     return {tag: "ActionFailed", Message: detailErr.message};
@@ -11054,8 +11092,8 @@ function update(m, msg) {
   let summary, err;
   try {
     summary = await SyncAll();
-  } catch (__gothicErr16) {
-    err = __gothicErr16;
+  } catch (__gothicErr17) {
+    err = __gothicErr17;
   }
   if (err != null) {
     return {tag: "SyncFailed", Message: err.message};
@@ -11075,8 +11113,8 @@ function update(m, msg) {
   let res, err;
   try {
     res = await SyncSource(id);
-  } catch (__gothicErr17) {
-    err = __gothicErr17;
+  } catch (__gothicErr18) {
+    err = __gothicErr18;
   }
   if (err != null) {
     return {tag: "SyncFailed", Message: err.message};
@@ -11165,8 +11203,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetPostingHidden(id, hidden);
-  } catch (__gothicErr18) {
-    err = __gothicErr18;
+  } catch (__gothicErr19) {
+    err = __gothicErr19;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11189,8 +11227,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetApplicationOutcome(id, outcome);
-  } catch (__gothicErr19) {
-    err = __gothicErr19;
+  } catch (__gothicErr20) {
+    err = __gothicErr20;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11208,8 +11246,8 @@ function update(m, msg) {
     let appDetail, appErr;
     try {
       appDetail = await GetApplication(m.Application.ID);
-    } catch (__gothicErr20) {
-      appErr = __gothicErr20;
+    } catch (__gothicErr21) {
+      appErr = __gothicErr21;
     }
     if (appErr != null) {
       return {tag: "ActionFailed", Message: appErr.message};
@@ -11220,8 +11258,8 @@ function update(m, msg) {
     let postingDetail, postingErr;
     try {
       postingDetail = await GetPosting(m.PostingDetail.ID);
-    } catch (__gothicErr21) {
-      postingErr = __gothicErr21;
+    } catch (__gothicErr22) {
+      postingErr = __gothicErr22;
     }
     if (postingErr != null) {
       return {tag: "ActionFailed", Message: postingErr.message};
@@ -11248,8 +11286,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await AddNote(id, body);
-  } catch (__gothicErr22) {
-    err = __gothicErr22;
+  } catch (__gothicErr23) {
+    err = __gothicErr23;
   }
   if (err != null) {
     return {tag: "NoteFailed", Message: err.message};
@@ -11293,8 +11331,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await UpdateNote(id, noteID, body);
-  } catch (__gothicErr23) {
-    err = __gothicErr23;
+  } catch (__gothicErr24) {
+    err = __gothicErr24;
   }
   if (err != null) {
     return {tag: "NoteFailed", Message: err.message};
@@ -11313,8 +11351,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await DeleteNote(id, noteID);
-  } catch (__gothicErr24) {
-    err = __gothicErr24;
+  } catch (__gothicErr25) {
+    err = __gothicErr25;
   }
   if (err != null) {
     return {tag: "NoteFailed", Message: err.message};
@@ -11362,12 +11400,26 @@ function update(m, msg) {
     m.MeetingEditingID = msg.ID;
     for (const [_, meeting] of entries(m.Application.UpcomingMeetings)) {
       if (meeting.ID == msg.ID) {
-        m.fillMeeting(meeting);
+        m.MeetingKind = meeting.Kind;
+        m.MeetingStarts = meeting.StartsValue;
+        m.MeetingDuration = meeting.DurationValue;
+        m.MeetingAttendees = meeting.Attendees;
+        m.MeetingLocation = meeting.Location;
+        m.MeetingLink = meeting.Link;
+        m.MeetingNotes = meeting.Notes;
+        m.MeetingStatus = meeting.Status;
       }
     }
     for (const [_, meeting] of entries(m.Application.PastMeetings)) {
       if (meeting.ID == msg.ID) {
-        m.fillMeeting(meeting);
+        m.MeetingKind = meeting.Kind;
+        m.MeetingStarts = meeting.StartsValue;
+        m.MeetingDuration = meeting.DurationValue;
+        m.MeetingAttendees = meeting.Attendees;
+        m.MeetingLocation = meeting.Location;
+        m.MeetingLink = meeting.Link;
+        m.MeetingNotes = meeting.Notes;
+        m.MeetingStatus = meeting.Status;
       }
     }
     break;
@@ -11429,8 +11481,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await UpdateMeeting(id, meetingID, kind, starts, duration, attendees, location, link, notes, status);
-  } catch (__gothicErr25) {
-    err = __gothicErr25;
+  } catch (__gothicErr26) {
+    err = __gothicErr26;
   }
   if (err != null) {
     return {tag: "MeetingFailed", Message: err.message};
@@ -11442,8 +11494,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await AddMeeting(id, kind, starts, duration, attendees, location, link, notes);
-  } catch (__gothicErr26) {
-    err = __gothicErr26;
+  } catch (__gothicErr27) {
+    err = __gothicErr27;
   }
   if (err != null) {
     return {tag: "MeetingFailed", Message: err.message};
@@ -11462,8 +11514,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await DeleteMeeting(id, meetingID);
-  } catch (__gothicErr27) {
-    err = __gothicErr27;
+  } catch (__gothicErr28) {
+    err = __gothicErr28;
   }
   if (err != null) {
     return {tag: "MeetingFailed", Message: err.message};
@@ -11500,8 +11552,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await StartApplication(id);
-  } catch (__gothicErr28) {
-    err = __gothicErr28;
+  } catch (__gothicErr29) {
+    err = __gothicErr29;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -11527,8 +11579,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await AnswerApplication(id, fields);
-  } catch (__gothicErr29) {
-    err = __gothicErr29;
+  } catch (__gothicErr30) {
+    err = __gothicErr30;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -11547,8 +11599,8 @@ function update(m, msg) {
   let answered, answerErr;
   try {
     answered = await AnswerApplication(id, fields);
-  } catch (__gothicErr30) {
-    answerErr = __gothicErr30;
+  } catch (__gothicErr31) {
+    answerErr = __gothicErr31;
   }
   if (answerErr != null) {
     return {tag: "ApplyFailed", Message: answerErr.message};
@@ -11559,8 +11611,8 @@ function update(m, msg) {
   let submitted, submitErr;
   try {
     submitted = await SubmitApplication(id);
-  } catch (__gothicErr31) {
-    submitErr = __gothicErr31;
+  } catch (__gothicErr32) {
+    submitErr = __gothicErr32;
   }
   if (submitErr != null) {
     return {tag: "ApplyFailed", Message: submitErr.message};
@@ -11578,8 +11630,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await ConfirmApplication(id);
-  } catch (__gothicErr32) {
-    err = __gothicErr32;
+  } catch (__gothicErr33) {
+    err = __gothicErr33;
   }
   if (err != null) {
     return {tag: "ApplyFailed", Message: err.message};
@@ -11598,8 +11650,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await CancelApplication(id);
-  } catch (__gothicErr33) {
-    err = __gothicErr33;
+  } catch (__gothicErr34) {
+    err = __gothicErr34;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11621,8 +11673,8 @@ function update(m, msg) {
     let appDetail, appErr;
     try {
       appDetail = await GetApplication(m.Application.ID);
-    } catch (__gothicErr34) {
-      appErr = __gothicErr34;
+    } catch (__gothicErr35) {
+      appErr = __gothicErr35;
     }
     if (appErr != null) {
       return {tag: "ActionFailed", Message: appErr.message};
@@ -11633,8 +11685,8 @@ function update(m, msg) {
     let postingDetail, postingErr;
     try {
       postingDetail = await GetPosting(m.PostingDetail.ID);
-    } catch (__gothicErr35) {
-      postingErr = __gothicErr35;
+    } catch (__gothicErr36) {
+      postingErr = __gothicErr36;
     }
     if (postingErr != null) {
       return {tag: "ActionFailed", Message: postingErr.message};
@@ -11657,8 +11709,8 @@ function update(m, msg) {
     let appDetail, appErr;
     try {
       appDetail = await GetApplication(m.Application.ID);
-    } catch (__gothicErr36) {
-      appErr = __gothicErr36;
+    } catch (__gothicErr37) {
+      appErr = __gothicErr37;
     }
     if (appErr != null) {
       return {tag: "ActionFailed", Message: appErr.message};
@@ -11669,8 +11721,8 @@ function update(m, msg) {
     let postingDetail, postingErr;
     try {
       postingDetail = await GetPosting(m.PostingDetail.ID);
-    } catch (__gothicErr37) {
-      postingErr = __gothicErr37;
+    } catch (__gothicErr38) {
+      postingErr = __gothicErr38;
     }
     if (postingErr != null) {
       return {tag: "ActionFailed", Message: postingErr.message};
@@ -11698,8 +11750,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await MoveApplication(id, stage);
-  } catch (__gothicErr38) {
-    err = __gothicErr38;
+  } catch (__gothicErr39) {
+    err = __gothicErr39;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11710,8 +11762,8 @@ function update(m, msg) {
     let appDetail, appErr;
     try {
       appDetail = await GetApplication(m.Application.ID);
-    } catch (__gothicErr39) {
-      appErr = __gothicErr39;
+    } catch (__gothicErr40) {
+      appErr = __gothicErr40;
     }
     if (appErr != null) {
       return {tag: "ActionFailed", Message: appErr.message};
@@ -11722,8 +11774,8 @@ function update(m, msg) {
     let postingDetail, postingErr;
     try {
       postingDetail = await GetPosting(m.PostingDetail.ID);
-    } catch (__gothicErr40) {
-      postingErr = __gothicErr40;
+    } catch (__gothicErr41) {
+      postingErr = __gothicErr41;
     }
     if (postingErr != null) {
       return {tag: "ActionFailed", Message: postingErr.message};
@@ -11758,8 +11810,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await MoveApplication(id, stage);
-  } catch (__gothicErr41) {
-    err = __gothicErr41;
+  } catch (__gothicErr42) {
+    err = __gothicErr42;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11770,8 +11822,8 @@ function update(m, msg) {
     let appDetail, appErr;
     try {
       appDetail = await GetApplication(m.Application.ID);
-    } catch (__gothicErr42) {
-      appErr = __gothicErr42;
+    } catch (__gothicErr43) {
+      appErr = __gothicErr43;
     }
     if (appErr != null) {
       return {tag: "ActionFailed", Message: appErr.message};
@@ -11782,8 +11834,8 @@ function update(m, msg) {
     let postingDetail, postingErr;
     try {
       postingDetail = await GetPosting(m.PostingDetail.ID);
-    } catch (__gothicErr43) {
-      postingErr = __gothicErr43;
+    } catch (__gothicErr44) {
+      postingErr = __gothicErr44;
     }
     if (postingErr != null) {
       return {tag: "ActionFailed", Message: postingErr.message};
@@ -11803,8 +11855,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await RatePosting(id);
-  } catch (__gothicErr44) {
-    err = __gothicErr44;
+  } catch (__gothicErr45) {
+    err = __gothicErr45;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11822,8 +11874,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await RecheckPostingATS(id);
-  } catch (__gothicErr45) {
-    err = __gothicErr45;
+  } catch (__gothicErr46) {
+    err = __gothicErr46;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11840,8 +11892,8 @@ function update(m, msg) {
   let n, err;
   try {
     n = await RecheckAllATS();
-  } catch (__gothicErr46) {
-    err = __gothicErr46;
+  } catch (__gothicErr47) {
+    err = __gothicErr47;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11864,8 +11916,8 @@ function update(m, msg) {
   let _, err;
   try {
     _ = await RateAll();
-  } catch (__gothicErr47) {
-    err = __gothicErr47;
+  } catch (__gothicErr48) {
+    err = __gothicErr48;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11887,8 +11939,8 @@ function update(m, msg) {
   let _, err;
   try {
     _ = await RetryFailed();
-  } catch (__gothicErr48) {
-    err = __gothicErr48;
+  } catch (__gothicErr49) {
+    err = __gothicErr49;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11918,8 +11970,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await DeletePosting(id);
-  } catch (__gothicErr49) {
-    err = __gothicErr49;
+  } catch (__gothicErr50) {
+    err = __gothicErr50;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -11943,8 +11995,8 @@ function update(m, msg) {
   let detail, err;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr50) {
-    err = __gothicErr50;
+  } catch (__gothicErr51) {
+    err = __gothicErr51;
   }
   if (err != null) {
     return {tag: "CompanyFailed", ID: id, Message: err.message};
@@ -12009,8 +12061,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SaveCompany(id, website, notes);
-  } catch (__gothicErr51) {
-    err = __gothicErr51;
+  } catch (__gothicErr52) {
+    err = __gothicErr52;
   }
   if (err != null) {
     return {tag: "CompanySaveFailed", Message: err.message};
@@ -12018,8 +12070,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(id);
-  } catch (__gothicErr52) {
-    detailErr = __gothicErr52;
+  } catch (__gothicErr53) {
+    detailErr = __gothicErr53;
   }
   if (detailErr != null) {
     return {tag: "CompanySaveFailed", Message: detailErr.message};
@@ -12065,8 +12117,8 @@ function update(m, msg) {
   let newID, err;
   try {
     newID = await RenameCompany(id, name);
-  } catch (__gothicErr53) {
-    err = __gothicErr53;
+  } catch (__gothicErr54) {
+    err = __gothicErr54;
   }
   if (err != null) {
     return {tag: "CompanyRenameFailed", Message: err.message};
@@ -12074,8 +12126,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(newID);
-  } catch (__gothicErr54) {
-    detailErr = __gothicErr54;
+  } catch (__gothicErr55) {
+    detailErr = __gothicErr55;
   }
   if (detailErr != null) {
     return {tag: "CompanyRenameFailed", Message: detailErr.message};
@@ -12157,8 +12209,8 @@ function update(m, msg) {
   let result, err;
   try {
     result = await CreateCompany(name, website, notes);
-  } catch (__gothicErr55) {
-    err = __gothicErr55;
+  } catch (__gothicErr56) {
+    err = __gothicErr56;
   }
   if (err != null) {
     return {tag: "AddCompanyFailed", Message: err.message};
@@ -12166,8 +12218,8 @@ function update(m, msg) {
   let detail, detailErr;
   try {
     detail = await GetCompany(result.ID);
-  } catch (__gothicErr56) {
-    detailErr = __gothicErr56;
+  } catch (__gothicErr57) {
+    detailErr = __gothicErr57;
   }
   if (detailErr != null) {
     return {tag: "AddCompanyFailed", Message: detailErr.message};
@@ -12298,8 +12350,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SaveSettings(key, clearKey, model, threshold, autoAdd, resumeJSON, preferences, redditSession, clearRedditSession);
-  } catch (__gothicErr57) {
-    err = __gothicErr57;
+  } catch (__gothicErr58) {
+    err = __gothicErr58;
   }
   if (err != null) {
     return {tag: "SettingsFailed", Message: err.message};
@@ -12343,8 +12395,8 @@ function update(m, msg) {
   let res, err;
   try {
     res = await TestOpenRouter(key, model);
-  } catch (__gothicErr58) {
-    err = __gothicErr58;
+  } catch (__gothicErr59) {
+    err = __gothicErr59;
   }
   if (err != null) {
     return {tag: "SettingsTestFailed", Message: err.message};
@@ -12373,8 +12425,8 @@ function update(m, msg) {
   let view, err;
   try {
     view = await GenerateResumePDF();
-  } catch (__gothicErr59) {
-    err = __gothicErr59;
+  } catch (__gothicErr60) {
+    err = __gothicErr60;
   }
   if (err != null) {
     return {tag: "ResumePDFFailed", Message: err.message};
@@ -12410,8 +12462,8 @@ function update(m, msg) {
   let err = null;
   try {
     err = await SetSourceEnabled(id, enabled);
-  } catch (__gothicErr60) {
-    err = __gothicErr60;
+  } catch (__gothicErr61) {
+    err = __gothicErr61;
   }
   if (err != null) {
     return {tag: "ActionFailed", Message: err.message};
@@ -12428,8 +12480,8 @@ async function loadSnapshot() {
   let data, err;
   try {
     data = await Snapshot();
-  } catch (__gothicErr61) {
-    err = __gothicErr61;
+  } catch (__gothicErr62) {
+    err = __gothicErr62;
   }
   if (err != null) {
     return {tag: "SnapshotFailed", Message: err.message};

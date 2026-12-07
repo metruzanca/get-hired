@@ -65,6 +65,7 @@ type PostingCard struct {
 	ErrorText       string
 	MetaLabel       string
 	URL             string
+	Href            string
 	Hidden          bool
 	ATSHas          bool
 	ATSProvider     string
@@ -85,6 +86,9 @@ type ApplicationCard struct {
 	Key          string
 	ID           int64
 	PostingID    int64
+	Href         string
+	PrevStage    string
+	NextStage    string
 	Stage        string
 	StageLabel   string
 	Outcome      string
@@ -220,6 +224,7 @@ type PostingDetail struct {
 	Hidden                bool
 	HasApplication        bool
 	ApplicationID         int64
+	ApplicationHref       string
 	ApplicationStage      string
 	ApplicationStageLabel string
 	Score                 int
@@ -303,6 +308,7 @@ type CompanyPostingRow struct {
 	PostingID             int64
 	ApplicationID         int64
 	HasApplication        bool
+	Href                  string
 	Title                 string
 	DisplayTitle          string
 	Company               string
@@ -388,6 +394,7 @@ type RecruiterPostingRow struct {
 	PostingID             int64
 	ApplicationID         int64
 	HasApplication        bool
+	Href                  string
 	Title                 string
 	DisplayTitle          string
 	Company               string
@@ -539,9 +546,14 @@ func buildCards(postings []domain.Posting) []PostingCard {
 }
 
 func buildApplicationCard(app domain.Application) ApplicationCard {
+	prev, _ := domain.PrevStage(app.Stage)
+	next, _ := domain.NextStage(app.Stage)
 	card := ApplicationCard{
 		ID:           app.ID,
 		PostingID:    app.PostingID,
+		Href:         fmt.Sprintf("/applications/%d", app.ID),
+		PrevStage:    prev,
+		NextStage:    next,
 		Stage:        app.Stage,
 		StageLabel:   domain.StageLabel(app.Stage),
 		Outcome:      app.Outcome,
@@ -591,6 +603,7 @@ func buildCard(posting domain.Posting) PostingCard {
 		ErrorText:       posting.RatingError,
 		MetaLabel:       strings.Join(nonEmpty(ratingLabel(posting), ageLabel(posting.PostedAt), firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), posting.Author), " · "),
 		URL:             posting.URL,
+		Href:            fmt.Sprintf("/postings/%d", posting.ID),
 		Hidden:          posting.Hidden,
 		ATSHas:          posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
 		ATSProvider:     posting.ATSProvider,
@@ -1383,6 +1396,17 @@ type TimelineEntry struct {
 	MeetingStatus string
 }
 
+// RouteView is the page state for one route.
+type RouteView struct {
+	Tab            string
+	PostingID      int64
+	Posting        PostingDetail
+	PostingErr     string
+	ApplicationID  int64
+	Application    ApplicationDetail
+	ApplicationErr string
+}
+
 // MeetingView is one meeting on the application page.
 type MeetingView struct {
 	ID            int64
@@ -1392,6 +1416,7 @@ type MeetingView struct {
 	StartsLabel   string
 	StartsValue   string
 	Duration      int
+	DurationValue string
 	DurationLabel string
 	Attendees     string
 	Location      string
@@ -1424,6 +1449,7 @@ type SubmissionView struct {
 type ApplicationDetail struct {
 	ID               int64
 	PostingID        int64
+	PostingHref      string
 	Title            string
 	DisplayTitle     string
 	Company          string
@@ -1461,6 +1487,7 @@ func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
 	out := ApplicationDetail{
 		ID:             detail.ID,
 		PostingID:      detail.PostingID,
+		PostingHref:    fmt.Sprintf("/postings/%d", detail.PostingID),
 		Title:          posting.Title,
 		DisplayTitle:   firstNonEmpty(posting.ATSTitle, posting.Role, posting.Title),
 		Company:        firstNonEmpty(posting.ATSCompany, posting.Company),

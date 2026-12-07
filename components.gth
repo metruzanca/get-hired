@@ -19,7 +19,7 @@ view ApplicationCardView(props ApplicationCardProps) {
 		if props.Card.Posting.Company != "" {
 			<p class="company">{ props.Card.Posting.Company }</p>
 		}
-		<a class="card-title" href={ applicationHref(props.Card.ID) } route>
+		<a class="card-title" href={ props.Card.Href } route>
 			if props.Card.Posting.Role != "" {
 				{ props.Card.Posting.Role }
 			} else {
@@ -71,10 +71,10 @@ view ApplicationCardView(props ApplicationCardProps) {
 			</div>
 			<div class="card-actions">
 				if props.Card.Stage != "to_apply" {
-					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Card.ID, Stage: prevApplicationStage(props.Card.Stage)} }>‹</button>
+					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Card.ID, Stage: props.Card.PrevStage} }>‹</button>
 				}
 				if props.Card.Stage != "closed" {
-					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Card.ID, Stage: nextApplicationStage(props.Card.Stage)} }>›</button>
+					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Card.ID, Stage: props.Card.NextStage} }>›</button>
 				}
 			</div>
 		</div>
@@ -100,7 +100,7 @@ view PostingRow(props PostingRowProps) {
 	<article class="backlog-row">
 		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
 		<div class="backlog-main">
-			<a class="backlog-title" href={ postingHref(props.Posting.ID) } route>
+			<a class="backlog-title" href={ props.Posting.Href } route>
 				if props.Posting.Company != "" {
 					<span class="company">{ props.Posting.Company }</span>
 				}
@@ -144,7 +144,7 @@ view PostingRow(props PostingRowProps) {
 					<span>Hide</span>
 				}
 			</button>
-			<a class="btn" href={ postingHref(props.Posting.ID) } route>Open</a>
+			<a class="btn" href={ props.Posting.Href } route>Open</a>
 		</div>
 	</article>
 }
@@ -177,7 +177,7 @@ view CompanyRowView(props CompanyRowProps) {
 }
 
 view CompanyPostingRowView(props CompanyPostingRowProps) {
-	<a class="company-posting" href={ postingHref(props.Posting.PostingID) } route>
+	<a class="company-posting" href={ props.Posting.Href } route>
 		<span class="company-posting-stage">{ props.Posting.ApplicationStageLabel }</span>
 		<span class="company-posting-main">
 			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>
@@ -221,7 +221,7 @@ view RecruiterRowView(props RecruiterRowProps) {
 }
 
 view RecruiterPostingRowView(props RecruiterPostingRowProps) {
-	<a class="company-posting" href={ postingHref(props.Posting.PostingID) } route>
+	<a class="company-posting" href={ props.Posting.Href } route>
 		<span class="company-posting-stage">{ props.Posting.ApplicationStageLabel }</span>
 		<span class="company-posting-main">
 			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>

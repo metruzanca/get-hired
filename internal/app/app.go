@@ -389,10 +389,73 @@ func (a *App) GetPosting(ctx context.Context, id int64) (PostingDetail, error) {
 	} else if ok {
 		detail.HasApplication = true
 		detail.ApplicationID = app.ID
+		detail.ApplicationHref = fmt.Sprintf("/applications/%d", app.ID)
 		detail.ApplicationStage = app.Stage
 		detail.ApplicationStageLabel = domain.StageLabel(app.Stage)
 	}
 	return detail, nil
+}
+
+// Route returns the page state for one path. The client calls it on navigation.
+func (a *App) Route(ctx context.Context, path string) (RouteView, error) {
+	out := RouteView{Tab: routeTab(path)}
+	switch out.Tab {
+	case "posting":
+		out.PostingID = routeID(path)
+		if out.PostingID != 0 {
+			detail, err := a.GetPosting(ctx, out.PostingID)
+			if err != nil {
+				out.PostingErr = err.Error()
+			} else {
+				out.Posting = detail
+			}
+		}
+	case "application":
+		out.ApplicationID = routeID(path)
+		if out.ApplicationID != 0 {
+			detail, err := a.GetApplication(ctx, out.ApplicationID)
+			if err != nil {
+				out.ApplicationErr = err.Error()
+			} else {
+				out.Application = detail
+			}
+		}
+	}
+	return out, nil
+}
+
+func routeTab(path string) string {
+	switch {
+	case path == "/postings":
+		return "postings"
+	case strings.HasPrefix(path, "/postings/"):
+		return "posting"
+	case strings.HasPrefix(path, "/applications/"):
+		return "application"
+	case path == "/sources":
+		return "sources"
+	case path == "/companies":
+		return "companies"
+	case path == "/recruiters":
+		return "recruiters"
+	case path == "/settings":
+		return "settings"
+	default:
+		return "board"
+	}
+}
+
+func routeID(path string) int64 {
+	trimmed := strings.TrimRight(path, "/")
+	idx := strings.LastIndex(trimmed, "/")
+	if idx < 0 || idx == len(trimmed)-1 {
+		return 0
+	}
+	id, err := strconv.ParseInt(trimmed[idx+1:], 10, 64)
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
 }
 
 func (a *App) GetApplication(ctx context.Context, id int64) (ApplicationDetail, error) {

@@ -115,6 +115,7 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	}
 	defer ui.Close()
 	page := ui.Page()
+	page.On("pageerror", func(err error) { fmt.Println("PAGEERROR", err.Error()) })
 	if _, err := page.Goto(ts.URL + "/postings"); err != nil {
 		t.Fatal(err)
 	}
