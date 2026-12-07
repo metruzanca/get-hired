@@ -104,6 +104,7 @@ type StatsView struct {
 	Offer          int
 	Closed         int
 	Open           int
+	OpenLabel      string
 	Submissions    int
 	FunnelLabel    string
 	SummaryLabel   string
@@ -652,6 +653,12 @@ func buildStats(stats domain.Stats) StatsView {
 	tokens := stats.PromptTokens + stats.CompletionTokens
 	if tokens > 0 {
 		v.TokensLabel = humanTokens(tokens)
+	}
+	switch stats.OpenApplications {
+	case 1:
+		v.OpenLabel = "1 open application"
+	default:
+		v.OpenLabel = fmt.Sprintf("%d open applications", stats.OpenApplications)
 	}
 	v.FunnelLabel = fmt.Sprintf("%d to apply · %d applied · %d interviewing · %d offers · %d closed",
 		stats.ToApply, stats.Applied, stats.Interviewing, stats.Offer, stats.Closed)

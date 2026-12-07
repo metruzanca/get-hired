@@ -2513,13 +2513,10 @@ func App(model Model) gothic.Component {
 		if err := write("<!--g:text:3:open-->"); err != nil {
 			return err
 		}
-		if err := write(html.EscapeString(fmt.Sprint(model.Stats.Open))); err != nil {
+		if err := write(html.EscapeString(fmt.Sprint(model.Stats.OpenLabel))); err != nil {
 			return err
 		}
 		if err := write("<!--g:text:3:close-->"); err != nil {
-			return err
-		}
-		if err := write("open"); err != nil {
 			return err
 		}
 		if err := write("</span>"); err != nil {

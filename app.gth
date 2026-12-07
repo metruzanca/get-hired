@@ -2147,7 +2147,7 @@ view App(model Model) {
 				<a href="/settings" route class:active={ model.Tab == "settings" }>Settings</a>
 			</nav>
 			<div class="topbar-actions">
-				<span class="stat">{ model.Stats.Open } open</span>
+				<span class="stat">{ model.Stats.OpenLabel }</span>
 				<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>
 					if model.Syncing {
 						<span>Syncing...</span>

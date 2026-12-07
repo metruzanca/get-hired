@@ -10212,7 +10212,7 @@ renderList32(model.RecruiterDetail.Postings);
   text(root, "0", model.Stats.Postings);
   text(root, "1", model.CompanyStats.Total);
   text(root, "2", model.RecruiterStats.Total);
-  text(root, "3", model.Stats.Open);
+  text(root, "3", model.Stats.OpenLabel);
 }
 
 function dispatch(msg) {
