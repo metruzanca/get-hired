@@ -4,3 +4,11 @@
 
 - Use conventional commits (`feat:`, `fix:`, `chore:`, ...) and commit in small, frequent increments.
 - never leave uncommitted changes
+
+## Deployment
+
+- Production runs on Railway from the `metruzanca/get-hired` GitHub repo. Push to `main` and Railway auto-deploys.
+- Production SQLite data lives on the Railway volume mounted at `/data` (`/data/get-hired.db`). Do not delete or reset that volume.
+- The local `data/get-hired.db` is the production database that was copied to the Railway volume. Keep it as the seed and do not delete or reset it.
+- Never run destructive migrations or reset commands against production data.
+- Health endpoint is `/healthz`. Check deploys with `railway logs` or the Railway dashboard.

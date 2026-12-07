@@ -52,16 +52,7 @@ matches in front of you while everything else waits in a searchable backlog.
 - Node.js 18 or newer for the resume PDF renderer. `make resume-tools`
   installs the pinned `resume-cli` package. The browser automation downloads
   its own Playwright driver on first use, but it drives your system Chrome.
-- The latest gothic checkout next to this repository:
-
-  ```
-  ~/dev/gothic
-  ~/dev/get-hired
-  ```
-
-  `go.mod` uses `replace github.com/metruzanca/gothic => ../gothic`. If your
-  checkout is elsewhere, update that line. The generated `.gth` artifacts are
-  committed, but `make generate` needs the checkout to regenerate them.
+- Docker if you want to build the production image locally.
 
 ## Quick start
 
@@ -83,6 +74,21 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 
 On startup, every loaded plugin's declared sources are added to the database.
 New leads start in the backlog and are rated in the background.
+
+## Deployment
+
+Production runs on Railway from the `metruzanca/get-hired` GitHub repository.
+Push to `main` and Railway builds the `Dockerfile` and deploys it. The image
+bundles the app, both plugins, Chromium, and the pinned resume renderer.
+
+The production database and browser state live on a Railway volume mounted at
+`/data`:
+
+- `/data/get-hired.db`
+- `/data/browser`
+- `/data/resume.pdf`
+
+Do not delete the volume. Railway health checks use `/healthz`.
 
 ## How a sync works
 
