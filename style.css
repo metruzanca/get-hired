@@ -490,6 +490,7 @@ label.check {
 
 .board-page {
 	padding-bottom: 0;
+	max-width: min(2400px, 100%);
 }
 
 .board {
@@ -502,8 +503,9 @@ label.check {
 }
 
 .column {
-	flex: 0 0 292px;
-	width: 292px;
+	flex: 1 1 292px;
+	width: auto;
+	min-width: 292px;
 	background: color-mix(in srgb, var(--surface-2) 70%, transparent);
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -618,8 +620,11 @@ label.check {
 }
 
 .chip {
-	display: inline-flex;
-	align-items: center;
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: middle;
 	font-size: 0.7rem;
 	font-weight: 500;
 	color: var(--text-soft);
@@ -1139,8 +1144,9 @@ label.check {
 	}
 
 	.column {
-		flex-basis: 84vw;
+		flex: 0 0 84vw;
 		width: 84vw;
+		min-width: 0;
 	}
 
 	.backlog-row {
