@@ -228,3 +228,24 @@ view RecruiterLeadRowView(props RecruiterLeadRowProps) {
 		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
 	</button>
 }
+
+// Modal is the shared shell for add forms. Pass a backdrop message that the App
+// handles only when the form is clean, so outside clicks and Escape never throw
+// away typed input. OnClose is an explicit close and may always dismiss.
+view Modal(props ModalProps) {
+	<div class="modal-layer">
+		<div class="modal-backdrop" onclick={ props.OnBackdrop }></div>
+		<div class="modal" role="dialog" aria-modal="true" aria-label={ props.Title } tabindex="-1" focus={ true } onescape={ props.OnBackdrop }>
+			<div class="modal-head">
+				<div>
+					<h2>{ props.Title }</h2>
+					if props.Description != "" {
+						<p class="meta">{ props.Description }</p>
+					}
+				</div>
+				<button type="button" class="btn ghost" onclick={ props.OnClose }>Close</button>
+			</div>
+			{ props.Children }
+		</div>
+	</div>
+}

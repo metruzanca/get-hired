@@ -1114,6 +1114,56 @@ label.check {
 	white-space: nowrap;
 }
 
+/* ---- modal ---- */
+
+.modal-layer {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: grid;
+	place-items: center;
+	padding: 1.25rem;
+}
+
+.modal-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.modal {
+	position: relative;
+	z-index: 1;
+	width: min(720px, 100%);
+	max-height: calc(100vh - 2.5rem);
+	overflow-y: auto;
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+	padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.modal:focus {
+	outline: none;
+}
+
+.modal-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.9rem;
+}
+
+.modal-head h2 {
+	margin: 0 0 0.2rem;
+}
+
+.modal-head .meta {
+	margin: 0;
+}
+
 /* ---- responsive ---- */
 
 @media (max-width: 820px) {
@@ -1159,6 +1209,15 @@ label.check {
 
 	.drawer {
 		width: 100vw;
+	}
+
+	.modal-layer {
+		padding: 0.75rem;
+	}
+
+	.modal {
+		padding: 1rem;
+		max-height: calc(100vh - 1.5rem);
 	}
 }
 

@@ -48,6 +48,14 @@ type RecruiterLeadRowProps struct {
 	Lead app.RecruiterLeadRow
 }
 
+type ModalProps struct {
+	gothic.Children
+	Title       string
+	Description string
+	OnClose     gothic.Msg
+	OnBackdrop  gothic.Msg
+}
+
 type Model struct {
 	Tab   string
 	ErrorMessage string
@@ -109,6 +117,7 @@ type Model struct {
 	AddCompanyAppliedOn string
 	AddCompanyError     string
 	AddCompanySaving    bool
+	AddCompanyDirty     bool
 
 	RecruiterOpen       bool
 	RecruiterLoading    bool
@@ -133,6 +142,7 @@ type Model struct {
 	AddRecruiterNotes   string
 	AddRecruiterError   string
 	AddRecruiterSaving  bool
+	AddRecruiterDirty   bool
 
 	ShowAddLead         bool
 	AddLeadTitle        string
@@ -148,6 +158,7 @@ type Model struct {
 	AddLeadPriority     string
 	AddLeadError        string
 	AddLeadSaving       bool
+	AddLeadDirty        bool
 
 	DetailRecruiterID   int64
 
@@ -284,6 +295,7 @@ type CompanyRenameClicked struct{}
 type CompanyRenamed struct{ Detail app.CompanyDetail }
 type CompanyRenameFailed struct{ Message string }
 type AddCompanyToggled struct{}
+type AddCompanyBackdropClicked struct{}
 type AddCompanyNameChanged struct{ Text string }
 type AddCompanyWebsiteChanged struct{ Text string }
 type AddCompanyNotesChanged struct{ Text string }
@@ -316,6 +328,7 @@ type RecruiterDeleteConfirmed struct{ ID int64 }
 type RecruiterDeleteCancelled struct{}
 type RecruiterDeleted struct{}
 type AddRecruiterToggled struct{}
+type AddRecruiterBackdropClicked struct{}
 type AddRecruiterFieldChanged struct {
 	Field string
 	Text  string
@@ -328,6 +341,7 @@ type AddRecruiterDone struct {
 type AddRecruiterFailed struct{ Message string }
 
 type AddLeadToggled struct{ RecruiterID int64 }
+type AddLeadBackdropClicked struct{}
 type AddLeadCancelled struct{}
 type AddLeadFieldChanged struct {
 	Field string
@@ -476,7 +490,11 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
 		m.ShowAddLead = false
+		m.ShowAddCompany = false
 		m.ShowAddRecruiter = false
+		m.AddLeadDirty = false
+		m.AddCompanyDirty = false
+		m.AddRecruiterDirty = false
 		switch msg.Path {
 		case "/backlog":
 			m.Tab = "backlog"
@@ -852,15 +870,22 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Flash = "Recruiter deleted. Their leads are still in the board."
 		m.ErrorMessage = ""
 	case AddRecruiterToggled:
-		m.ShowAddRecruiter = !m.ShowAddRecruiter
+		opening := !m.ShowAddRecruiter
+		m.ShowAddRecruiter = opening
 		m.AddRecruiterError = ""
-		if m.ShowAddRecruiter {
+		m.AddRecruiterDirty = false
+		if opening {
 			m.AddRecruiterName = ""
 			m.AddRecruiterAgency = ""
 			m.AddRecruiterEmail = ""
 			m.AddRecruiterPhone = ""
 			m.AddRecruiterURL = ""
 			m.AddRecruiterNotes = ""
+		}
+	case AddRecruiterBackdropClicked:
+		if !m.AddRecruiterDirty {
+			m.ShowAddRecruiter = false
+			m.AddRecruiterError = ""
 		}
 	case AddRecruiterFieldChanged:
 		switch msg.Field {
@@ -877,6 +902,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		case "notes":
 			m.AddRecruiterNotes = msg.Text
 		}
+		m.AddRecruiterDirty = true
 		m.AddRecruiterError = ""
 	case AddRecruiterSubmitted:
 		name := m.AddRecruiterName
@@ -904,6 +930,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddRecruiterDone:
 		m.AddRecruiterSaving = false
 		m.ShowAddRecruiter = false
+		m.AddRecruiterDirty = false
 		m.AddRecruiterName = ""
 		m.AddRecruiterAgency = ""
 		m.AddRecruiterEmail = ""
@@ -940,6 +967,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		opening := !m.ShowAddLead
 		m.ShowAddLead = opening
 		m.AddLeadError = ""
+		m.AddLeadDirty = false
 		if opening {
 			m.AddLeadTitle = ""
 			m.AddLeadCompany = ""
@@ -955,8 +983,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.RecruiterOpen = false
 			m.RecruiterLoading = false
 		}
+	case AddLeadBackdropClicked:
+		if !m.AddLeadDirty {
+			m.ShowAddLead = false
+			m.AddLeadError = ""
+		}
 	case AddLeadCancelled:
 		m.ShowAddLead = false
+		m.AddLeadDirty = false
 		m.AddLeadError = ""
 	case AddLeadFieldChanged:
 		switch msg.Field {
@@ -977,13 +1011,17 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		case "body":
 			m.AddLeadBody = msg.Text
 		}
+		m.AddLeadDirty = true
 		m.AddLeadError = ""
 	case AddLeadRecruiterChanged:
 		m.AddLeadRecruiterID = msg.ID
+		m.AddLeadDirty = true
 	case AddLeadStageChanged:
 		m.AddLeadStage = msg.Stage
+		m.AddLeadDirty = true
 	case AddLeadPriorityChanged:
 		m.AddLeadPriority = msg.Priority
+		m.AddLeadDirty = true
 	case AddLeadSubmitted:
 		title := m.AddLeadTitle
 		company := m.AddLeadCompany
@@ -1015,6 +1053,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddLeadDone:
 		m.AddLeadSaving = false
 		m.ShowAddLead = false
+		m.AddLeadDirty = false
 		m.AddLeadTitle = ""
 		m.AddLeadCompany = ""
 		m.AddLeadRole = ""
@@ -1599,19 +1638,36 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyRenaming = false
 		m.CompanyRenameError = msg.Message
 	case AddCompanyToggled:
-		m.ShowAddCompany = !m.ShowAddCompany
+		opening := !m.ShowAddCompany
+		m.ShowAddCompany = opening
 		m.AddCompanyError = ""
+		m.AddCompanyDirty = false
+		if opening {
+			m.AddCompanyName = ""
+			m.AddCompanyWebsite = ""
+			m.AddCompanyNotes = ""
+			m.AddCompanyAppliedOn = ""
+		}
+	case AddCompanyBackdropClicked:
+		if !m.AddCompanyDirty {
+			m.ShowAddCompany = false
+			m.AddCompanyError = ""
+		}
 	case AddCompanyNameChanged:
 		m.AddCompanyName = msg.Text
+		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
 	case AddCompanyWebsiteChanged:
 		m.AddCompanyWebsite = msg.Text
+		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
 	case AddCompanyNotesChanged:
 		m.AddCompanyNotes = msg.Text
+		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
 	case AddCompanyAppliedOnChanged:
 		m.AddCompanyAppliedOn = msg.Text
+		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
 	case AddCompanySubmitted:
 		name := m.AddCompanyName
@@ -1637,6 +1693,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddCompanyDone:
 		m.AddCompanySaving = false
 		m.ShowAddCompany = false
+		m.AddCompanyDirty = false
 		m.AddCompanyName = ""
 		m.AddCompanyWebsite = ""
 		m.AddCompanyNotes = ""
@@ -1861,100 +1918,96 @@ view App(model Model) {
 		}
 
 		if model.ShowAddLead {
-			<section class="page">
-				<div class="panel">
-					<h2>New lead</h2>
-					<p class="meta">Add a lead you found yourself. Manual leads keep the stage and board you choose here.</p>
-					<div class="form-row">
-						<label>
-							<span>Title</span>
-							<input type="text" value={ model.AddLeadTitle } oninput={ AddLeadFieldChanged{Field: "title", Text: event.target.value} } placeholder="Staff Backend Engineer" />
-						</label>
-						<label>
-							<span>Company</span>
-							<input type="text" value={ model.AddLeadCompany } oninput={ AddLeadFieldChanged{Field: "company", Text: event.target.value} } placeholder="Acme" />
-						</label>
-						<label>
-							<span>Role</span>
-							<input type="text" value={ model.AddLeadRole } oninput={ AddLeadFieldChanged{Field: "role", Text: event.target.value} } placeholder="Backend Engineer" />
-						</label>
-					</div>
-					<div class="form-row">
-						<label>
-							<span>Location</span>
-							<input type="text" value={ model.AddLeadLocation } oninput={ AddLeadFieldChanged{Field: "location", Text: event.target.value} } placeholder="Remote - US" />
-						</label>
-						<label>
-							<span>Workplace</span>
-							<select onchange={ AddLeadFieldChanged{Field: "workplace", Text: event.target.value} }>
-								<option value="" selected={ model.AddLeadWorkplace == "" }>Unknown</option>
-								<option value="remote" selected={ model.AddLeadWorkplace == "remote" }>Remote</option>
-								<option value="hybrid" selected={ model.AddLeadWorkplace == "hybrid" }>Hybrid</option>
-								<option value="onsite" selected={ model.AddLeadWorkplace == "onsite" }>Onsite</option>
-							</select>
-						</label>
-						<label>
-							<span>Salary</span>
-							<input type="text" value={ model.AddLeadSalary } oninput={ AddLeadFieldChanged{Field: "salary", Text: event.target.value} } placeholder="$150k - $180k" />
-						</label>
-					</div>
+			<Modal title="New lead" description="Add a lead you found yourself. Manual leads keep the stage and board you choose here." onclose={ AddLeadCancelled{} } onbackdrop={ AddLeadBackdropClicked{} }>
+				<div class="form-row">
 					<label>
-						<span>Job URL</span>
-						<input type="url" value={ model.AddLeadURL } oninput={ AddLeadFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://jobs.ashbyhq.com/acme/..." />
+						<span>Title</span>
+						<input type="text" value={ model.AddLeadTitle } oninput={ AddLeadFieldChanged{Field: "title", Text: event.target.value} } placeholder="Staff Backend Engineer" />
 					</label>
 					<label>
-						<span>Description or notes</span>
-						<textarea rows="5" value={ model.AddLeadBody } oninput={ AddLeadFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the posting or add why this lead is interesting."></textarea>
+						<span>Company</span>
+						<input type="text" value={ model.AddLeadCompany } oninput={ AddLeadFieldChanged{Field: "company", Text: event.target.value} } placeholder="Acme" />
 					</label>
-					<div class="form-row">
-						<label>
-							<span>Stage</span>
-							<div class="filter-chips">
-								for _, option := range model.StageOptions {
-									<button type="button" class:active={ model.AddLeadStage == option.ID } onclick={ AddLeadStageChanged{Stage: option.ID} }>{ option.Label }</button>
-								}
-							</div>
-						</label>
-						<label>
-							<span>Board</span>
-							<div class="filter-chips">
-								<button type="button" class:active={ model.AddLeadPriority == "backlog" } onclick={ AddLeadPriorityChanged{Priority: "backlog"} }>Backlog</button>
-								<button type="button" class:active={ model.AddLeadPriority == "active" } onclick={ AddLeadPriorityChanged{Priority: "active"} }>Board</button>
-							</div>
-						</label>
-					</div>
 					<label>
-						<span>Recruiter</span>
+						<span>Role</span>
+						<input type="text" value={ model.AddLeadRole } oninput={ AddLeadFieldChanged{Field: "role", Text: event.target.value} } placeholder="Backend Engineer" />
+					</label>
+				</div>
+				<div class="form-row">
+					<label>
+						<span>Location</span>
+						<input type="text" value={ model.AddLeadLocation } oninput={ AddLeadFieldChanged{Field: "location", Text: event.target.value} } placeholder="Remote - US" />
+					</label>
+					<label>
+						<span>Workplace</span>
+						<select onchange={ AddLeadFieldChanged{Field: "workplace", Text: event.target.value} }>
+							<option value="" selected={ model.AddLeadWorkplace == "" }>Unknown</option>
+							<option value="remote" selected={ model.AddLeadWorkplace == "remote" }>Remote</option>
+							<option value="hybrid" selected={ model.AddLeadWorkplace == "hybrid" }>Hybrid</option>
+							<option value="onsite" selected={ model.AddLeadWorkplace == "onsite" }>Onsite</option>
+						</select>
+					</label>
+					<label>
+						<span>Salary</span>
+						<input type="text" value={ model.AddLeadSalary } oninput={ AddLeadFieldChanged{Field: "salary", Text: event.target.value} } placeholder="$150k - $180k" />
+					</label>
+				</div>
+				<label>
+					<span>Job URL</span>
+					<input type="url" value={ model.AddLeadURL } oninput={ AddLeadFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://jobs.ashbyhq.com/acme/..." />
+				</label>
+				<label>
+					<span>Description or notes</span>
+					<textarea rows="5" value={ model.AddLeadBody } oninput={ AddLeadFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the posting or add why this lead is interesting."></textarea>
+				</label>
+				<div class="form-row">
+					<label>
+						<span>Stage</span>
 						<div class="filter-chips">
-							<button type="button" class:active={ model.AddLeadRecruiterID == 0 } onclick={ AddLeadRecruiterChanged{ID: 0} }>No recruiter</button>
-							for _, recruiter := range model.RecruitersAll {
-								<button type="button" class:active={ model.AddLeadRecruiterID == recruiter.ID } onclick={ AddLeadRecruiterChanged{ID: recruiter.ID} }>
-									{ recruiter.Name }
-									if recruiter.Agency != "" {
-										<span> · { recruiter.Agency }</span>
-									}
-								</button>
+							for _, option := range model.StageOptions {
+								<button type="button" class:active={ model.AddLeadStage == option.ID } onclick={ AddLeadStageChanged{Stage: option.ID} }>{ option.Label }</button>
 							}
 						</div>
 					</label>
-					if len(model.RecruitersAll) == 0 {
-						<p class="hint">Add a recruiter in the Recruiters tab to attribute this lead.</p>
-					}
-					if model.AddLeadError != "" {
-						<p class="error-text">{ model.AddLeadError }</p>
-					}
-					<div class="row-actions">
-						<button type="button" class="btn primary" onclick={ AddLeadSubmitted{} } disabled={ model.AddLeadSaving }>
-							if model.AddLeadSaving {
-								<span>Adding...</span>
-							} else {
-								<span>Add lead</span>
-							}
-						</button>
-						<button type="button" class="btn" onclick={ AddLeadCancelled{} }>Cancel</button>
-					</div>
+					<label>
+						<span>Board</span>
+						<div class="filter-chips">
+							<button type="button" class:active={ model.AddLeadPriority == "backlog" } onclick={ AddLeadPriorityChanged{Priority: "backlog"} }>Backlog</button>
+							<button type="button" class:active={ model.AddLeadPriority == "active" } onclick={ AddLeadPriorityChanged{Priority: "active"} }>Board</button>
+						</div>
+					</label>
 				</div>
-			</section>
+				<label>
+					<span>Recruiter</span>
+					<div class="filter-chips">
+						<button type="button" class:active={ model.AddLeadRecruiterID == 0 } onclick={ AddLeadRecruiterChanged{ID: 0} }>No recruiter</button>
+						for _, recruiter := range model.RecruitersAll {
+							<button type="button" class:active={ model.AddLeadRecruiterID == recruiter.ID } onclick={ AddLeadRecruiterChanged{ID: recruiter.ID} }>
+								{ recruiter.Name }
+								if recruiter.Agency != "" {
+									<span> · { recruiter.Agency }</span>
+								}
+							</button>
+						}
+					</div>
+				</label>
+				if len(model.RecruitersAll) == 0 {
+					<p class="hint">Add a recruiter in the Recruiters tab to attribute this lead.</p>
+				}
+				if model.AddLeadError != "" {
+					<p class="error-text">{ model.AddLeadError }</p>
+				}
+				<div class="row-actions">
+					<button type="button" class="btn primary" onclick={ AddLeadSubmitted{} } disabled={ model.AddLeadSaving }>
+						if model.AddLeadSaving {
+							<span>Adding...</span>
+						} else {
+							<span>Add lead</span>
+						}
+					</button>
+					<button type="button" class="btn" onclick={ AddLeadCancelled{} }>Cancel</button>
+				</div>
+			</Modal>
 		}
 
 		if model.Tab == "board" {
@@ -2023,9 +2076,7 @@ view App(model Model) {
 				</div>
 
 				if model.ShowAddCompany {
-					<div class="panel">
-						<h2>Add a company</h2>
-						<p class="meta">Use this for applications that started before the app, or for a company with no ingested lead yet.</p>
+					<Modal title="Add a company" description="Use this for applications that started before the app, or for a company with no ingested lead yet." onclose={ AddCompanyToggled{} } onbackdrop={ AddCompanyBackdropClicked{} }>
 						<div class="form-row">
 							<label>
 								<span>Name</span>
@@ -2057,7 +2108,7 @@ view App(model Model) {
 							</button>
 							<button type="button" class="btn" onclick={ AddCompanyToggled{} }>Cancel</button>
 						</div>
-					</div>
+					</Modal>
 				}
 
 				<div class="company-tools">
@@ -2097,9 +2148,7 @@ view App(model Model) {
 				</div>
 
 				if model.ShowAddRecruiter {
-					<div class="panel">
-						<h2>Add a recruiter</h2>
-						<p class="meta">Track the person or agency that supplied a lead. Leads can be linked to them without changing their company.</p>
+					<Modal title="Add a recruiter" description="Track the person or agency that supplied a lead. Leads can be linked to them without changing their company." onclose={ AddRecruiterToggled{} } onbackdrop={ AddRecruiterBackdropClicked{} }>
 						<div class="form-row">
 							<label>
 								<span>Name</span>
@@ -2141,7 +2190,7 @@ view App(model Model) {
 							</button>
 							<button type="button" class="btn" onclick={ AddRecruiterToggled{} }>Cancel</button>
 						</div>
-					</div>
+					</Modal>
 				}
 
 				<div class="company-tools">
