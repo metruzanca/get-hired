@@ -1,0 +1,13 @@
+.git
+.gitignore
+data
+docs
+get-hired
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+plugins/get-hired-plugin-*
+tools/resume/node_modules

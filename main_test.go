@@ -77,6 +77,10 @@ func TestPagesRender(t *testing.T) {
 	}))
 	ts := gothicest.NewTestServer(t, s)
 
+	if res := ts.Get("/healthz"); res.StatusCode != http.StatusOK {
+		t.Fatalf("healthz = %d, want 200", res.StatusCode)
+	}
+
 	body := ts.Body(ts.Get("/"))
 	for _, want := range []string{"get hired", "Leads", "Backlog", "Sync now"} {
 		if !strings.Contains(body, want) {

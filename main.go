@@ -280,7 +280,7 @@ func main() {
 		addr = "0.0.0.0:" + port
 	}
 
-	s := gothic.NewServer(gothic.WithAddr(addr))
+	s := gothic.NewServer(gothic.WithAddr(addr), gothic.WithHealth(gothic.HealthPath))
 	RegisterProcedures(s, procedures{app: application})
 	s.Asset("/style.css", styleCSS)
 	s.Asset("/favicon.svg", faviconSVG)
