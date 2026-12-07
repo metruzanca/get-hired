@@ -29,6 +29,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /out/get-hired /app/get-hired
 COPY --from=build /out/plugins /app/plugins
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 COPY tools/resume/package.json tools/resume/package-lock.json /app/tools/resume/
 COPY --from=resume /resume/node_modules /app/tools/resume/node_modules
 
@@ -43,4 +45,5 @@ ENV HOME=/tmp \
     RESUME_PUPPETEER_NO_SANDBOX=1
 
 EXPOSE 8080
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["/app/get-hired"]
