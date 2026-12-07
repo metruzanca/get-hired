@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -457,6 +458,9 @@ func TestManualLeadAndRecruiter(t *testing.T) {
 	card := snap.Board[2].Leads[0]
 	if !card.HasRecruiter || card.RecruiterName != "Alex Recruiter" {
 		t.Fatalf("card = %+v", card)
+	}
+	if !strings.Contains(card.SearchText, "alex recruiter") {
+		t.Fatalf("search text = %q", card.SearchText)
 	}
 	foundManual := false
 	for _, source := range snap.Sources {
