@@ -77,19 +77,20 @@ type View struct {
 }
 
 type session struct {
-	id           string
-	postingID    int64
-	appID        int64
-	provider     string
-	browser      *browser.Session
-	fields       []browser.Field
-	values       map[string]string
-	state        string
-	message      string
-	confirmation string
-	resumeName   string
-	resumePDF    []byte
-	createdAt    time.Time
+	id            string
+	postingID     int64
+	applicationID int64
+	appID         int64
+	provider      string
+	browser       *browser.Session
+	fields        []browser.Field
+	values        map[string]string
+	state         string
+	message       string
+	confirmation  string
+	resumeName    string
+	resumePDF     []byte
+	createdAt     time.Time
 }
 
 // Manager owns the interactive application sessions. Applications are
@@ -116,7 +117,7 @@ func New(st *store.Store, resumes ResumeSource, opts Options) *Manager {
 }
 
 // Start opens the application page and pre-fills what the resume provides.
-func (m *Manager) Start(ctx context.Context, posting domain.Posting) (View, error) {
+func (m *Manager) Start(ctx context.Context, posting domain.Posting, applicationID int64) (View, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	ref, ok := ats.Detect(posting.ATSApplyURL)
@@ -180,22 +181,23 @@ func (m *Manager) Start(ctx context.Context, posting domain.Posting) (View, erro
 	}
 
 	applyURL := applicationURL(ref, posting.ATSApplyURL)
-	appID, err := m.store.CreateApplication(ctx, posting.ID, ref.Provider, applyURL)
+	appID, err := m.store.CreateSubmission(ctx, applicationID, ref.Provider, applyURL)
 	if err != nil {
 		b.Close()
 		return View{}, err
 	}
 	s := &session{
-		id:         fmt.Sprintf("%d-%d", time.Now().UnixNano(), posting.ID),
-		postingID:  posting.ID,
-		appID:      appID,
-		provider:   ref.Provider,
-		browser:    b,
-		values:     map[string]string{},
-		state:      StateNeedsAnswers,
-		resumeName: resumeName,
-		resumePDF:  pdf,
-		createdAt:  time.Now(),
+		id:            fmt.Sprintf("%d-%d", time.Now().UnixNano(), posting.ID),
+		postingID:     posting.ID,
+		applicationID: applicationID,
+		appID:         appID,
+		provider:      ref.Provider,
+		browser:       b,
+		values:        map[string]string{},
+		state:         StateNeedsAnswers,
+		resumeName:    resumeName,
+		resumePDF:     pdf,
+		createdAt:     time.Now(),
 	}
 
 	if err := b.Goto(applyURL); err != nil {
@@ -333,7 +335,7 @@ func (m *Manager) Cancel(ctx context.Context, id string) error {
 	if s.browser != nil {
 		s.browser.Close()
 	}
-	return m.store.FailApplication(ctx, s.appID, "cancelled by user")
+	return m.store.FailSubmission(ctx, s.appID, "cancelled by user")
 }
 
 // Status returns the current view for a session.
@@ -369,16 +371,11 @@ func (m *Manager) finalize(ctx context.Context, s *session, confirmation string)
 	s.confirmation = confirmation
 	s.state = StateSubmitted
 	answers, _ := json.Marshal(s.values)
-	if err := m.store.CompleteApplication(ctx, s.appID, confirmation, string(answers)); err != nil {
+	if err := m.store.CompleteSubmission(ctx, s.appID, s.applicationID, confirmation, string(answers)); err != nil {
 		return View{}, err
 	}
-	if err := m.store.MovePosting(ctx, s.postingID, domain.StageApplied); err != nil {
-		log.Printf("apply: move posting %d to applied: %v", s.postingID, err)
-	}
-	if posting, err := m.store.GetPosting(ctx, s.postingID); err == nil && posting.CompanyID != 0 {
-		if company, err := m.store.GetCompany(ctx, posting.CompanyID); err == nil && company.AppliedOn == "" {
-			_ = m.store.SetCompanyApplied(ctx, posting.CompanyID, time.Now().Format("2006-01-02"))
-		}
+	if err := m.store.MoveApplication(ctx, s.applicationID, domain.StageApplied); err != nil {
+		log.Printf("apply: move application %d to applied: %v", s.applicationID, err)
 	}
 	if s.browser != nil {
 		s.browser.Close()

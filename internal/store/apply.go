@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/metruzanca/get-hired/internal/domain"
 )
 
 // File is one stored application artifact, such as the generated resume PDF.
@@ -121,26 +123,26 @@ func (s *Store) SaveApplicationAnswers(ctx context.Context, answers []Applicatio
 	return tx.Commit()
 }
 
-// ApplicationRecord is one application attempt for a posting.
-type ApplicationRecord struct {
-	ID           int64
-	PostingID    int64
-	Provider     string
-	Status       string
-	URL          string
-	Confirmation string
-	Error        string
-	AnswersJSON  string
-	StartedAt    time.Time
-	SubmittedAt  time.Time
+// SubmissionRecord is one application submission attempt for an application.
+type SubmissionRecord struct {
+	ID            int64
+	ApplicationID int64
+	Provider      string
+	Status        string
+	URL           string
+	Confirmation  string
+	Error         string
+	AnswersJSON   string
+	StartedAt     time.Time
+	SubmittedAt   time.Time
 }
 
-func (s *Store) CreateApplication(ctx context.Context, postingID int64, provider, url string) (int64, error) {
+func (s *Store) CreateSubmission(ctx context.Context, applicationID int64, provider, url string) (int64, error) {
 	now := dbTime(time.Now())
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO applications(posting_id, provider, status, url, started_at)
+		`INSERT INTO submissions(application_id, provider, status, url, started_at)
 		 VALUES(?, ?, 'started', ?, ?)`,
-		postingID, provider, url, now,
+		applicationID, provider, url, now,
 	)
 	if err != nil {
 		return 0, err
@@ -148,39 +150,54 @@ func (s *Store) CreateApplication(ctx context.Context, postingID int64, provider
 	return res.LastInsertId()
 }
 
-func (s *Store) CompleteApplication(ctx context.Context, id int64, confirmation, answersJSON string) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE applications SET status = 'submitted', confirmation = ?, answers_json = ?,
+func (s *Store) CompleteSubmission(ctx context.Context, id, applicationID int64, confirmation, answersJSON string) error {
+	now := dbTime(time.Now())
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE submissions SET status = 'submitted', confirmation = ?, answers_json = ?,
 		 submitted_at = ? WHERE id = ?`,
-		confirmation, answersJSON, dbTime(time.Now()), id,
-	)
-	return err
+		confirmation, answersJSON, now, id,
+	); err != nil {
+		return err
+	}
+	if err := insertEventTx(ctx, tx, applicationID, domain.EventSubmission, "", "", confirmation, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-func (s *Store) FailApplication(ctx context.Context, id int64, message string) error {
+func (s *Store) FailSubmission(ctx context.Context, id int64, message string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE applications SET status = 'failed', error = ? WHERE id = ?`,
+		`UPDATE submissions SET status = 'failed', error = ? WHERE id = ?`,
 		message, id,
 	)
 	return err
 }
 
-func (s *Store) LatestApplicationForPosting(ctx context.Context, postingID int64) (ApplicationRecord, bool, error) {
-	var a ApplicationRecord
-	var started, submitted string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, posting_id, provider, status, url, confirmation, error, answers_json,
-			started_at, submitted_at
-		 FROM applications WHERE posting_id = ? ORDER BY id DESC LIMIT 1`, postingID,
-	).Scan(&a.ID, &a.PostingID, &a.Provider, &a.Status, &a.URL, &a.Confirmation,
-		&a.Error, &a.AnswersJSON, &started, &submitted)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ApplicationRecord{}, false, nil
-	}
+func (s *Store) ListSubmissions(ctx context.Context, applicationID int64) ([]domain.Submission, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, application_id, provider, status, url, confirmation, error,
+		        answers_json, started_at, submitted_at
+		 FROM submissions WHERE application_id = ? ORDER BY id`, applicationID)
 	if err != nil {
-		return ApplicationRecord{}, false, err
+		return nil, err
 	}
-	a.StartedAt = parseTime(started)
-	a.SubmittedAt = parseTime(submitted)
-	return a, true, nil
+	defer rows.Close()
+	var out []domain.Submission
+	for rows.Next() {
+		var a domain.Submission
+		var started, submitted string
+		if err := rows.Scan(&a.ID, &a.ApplicationID, &a.Provider, &a.Status, &a.URL,
+			&a.Confirmation, &a.Error, &a.AnswersJSON, &started, &submitted); err != nil {
+			return nil, err
+		}
+		a.StartedAt = parseTime(started)
+		a.SubmittedAt = parseTime(submitted)
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }

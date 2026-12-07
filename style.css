@@ -1440,3 +1440,62 @@ label.check {
 		width: 100%;
 	}
 }
+
+.timeline {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.timeline-entry {
+	border-left: 2px solid var(--border);
+	padding: 0.1rem 0 0.25rem 0.9rem;
+}
+
+.timeline-entry h4 {
+	margin: 0.25rem 0;
+	font-size: 0.95rem;
+}
+
+.timeline-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+}
+
+.meeting {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 0.7rem 0.85rem;
+	margin: 0.6rem 0;
+	background: var(--surface-2);
+}
+
+.meeting-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.chip-ok,
+.meeting-done {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.meeting-cancelled {
+	border-color: var(--border);
+	color: var(--muted);
+	text-decoration: line-through;
+}

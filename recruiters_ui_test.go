@@ -10,7 +10,6 @@ import (
 
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/browser"
-	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
@@ -101,7 +100,7 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	backlog, err := st.ListBacklog(context.Background(), 100)
+	backlog, err := st.ListPostings(context.Background(), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,12 +113,15 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 		if posting.RecruiterName != "Jane Doe" || posting.RecruiterID == 0 {
 			t.Fatalf("posting recruiter = %+v", posting)
 		}
-		if posting.Stage != domain.StageNew || posting.Priority != domain.PriorityBacklog || !posting.PriorityLocked {
-			t.Fatalf("posting = %+v", posting)
-		}
 	}
 	if postingID == 0 {
 		t.Fatal("manual posting was not created")
+	}
+	if _, err := page.Goto(ts.URL + postingHref(postingID)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ui.WaitForSelector(`button:has-text("Save recruiter")`, 30000); err != nil {
+		t.Fatal(err)
 	}
 
 	if err := ui.Click(`button:has-text("None")`); err != nil {

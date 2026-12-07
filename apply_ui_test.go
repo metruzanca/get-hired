@@ -61,7 +61,7 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err := st.SaveSettings(ctx, store.Settings{
 		OpenRouterModel: "fake",
 		Threshold:       65,
-		AutoPromote:     true,
+		AutoAdd:         true,
 		ResumeJSON:      `{"basics":{"name":"Ada Lovelace","email":"ada@example.com"}}`,
 	}); err != nil {
 		t.Fatal(err)
@@ -115,19 +115,19 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	}
 	defer ui.Close()
 	page := ui.Page()
-	if _, err := page.Goto(ts.URL + "/backlog"); err != nil {
+	if _, err := page.Goto(ts.URL + "/postings"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector("button.backlog-title", 30000); err != nil {
+	if err := ui.WaitForSelector("a.backlog-title", 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click("button.backlog-title"); err != nil {
+	if err := ui.Click("a.backlog-title"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`button:has-text("Apply")`, 30000); err != nil {
+	if err := ui.WaitForSelector(`button:has-text("Start application")`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("Apply")`); err != nil {
+	if err := ui.Click(`button:has-text("Start application")`); err != nil {
 		t.Fatal(err)
 	}
 	if err := ui.WaitForSelector(`h2:has-text("Apply to")`, 30000); err != nil {
@@ -162,11 +162,11 @@ func TestApplyDrawerEndToEnd(t *testing.T) {
 	if err := ui.WaitForSelector(`text=Application submitted`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	posting, err := st.GetPosting(ctx, postingID)
-	if err != nil {
-		t.Fatal(err)
+	app, ok, err := st.OpenApplicationForPosting(ctx, postingID)
+	if err != nil || !ok {
+		t.Fatalf("application = %+v ok=%t err=%v", app, ok, err)
 	}
-	if posting.Stage != domain.StageApplied {
-		t.Fatalf("stage = %q", posting.Stage)
+	if app.Stage != domain.StageApplied {
+		t.Fatalf("stage = %q", app.Stage)
 	}
 }

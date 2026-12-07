@@ -51,7 +51,7 @@ func TestSyncDueSkipsFreshSources(t *testing.T) {
 	}
 }
 
-func TestSnapshotAndMove(t *testing.T) {
+func TestSnapshotAndApplication(t *testing.T) {
 	a, st := testApp(t)
 	ctx := context.Background()
 	src, err := st.AddSource(ctx, "test", "https://example.com/jobs", "Example")
@@ -72,36 +72,47 @@ func TestSnapshotAndMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Stats.Total != 1 || snap.Stats.Backlog != 1 || snap.Stats.Active != 0 {
+	if snap.Stats.Postings != 1 || snap.Stats.ToApply != 0 {
 		t.Fatalf("stats = %+v", snap.Stats)
 	}
-	if len(snap.Backlog) != 1 || snap.Backlog[0].Company != "Acme" {
-		t.Fatalf("backlog = %+v", snap.Backlog)
+	if len(snap.Postings) != 1 || snap.Postings[0].Company != "Acme" {
+		t.Fatalf("postings = %+v", snap.Postings)
 	}
-	if len(snap.Board) != 6 {
+	if len(snap.Board) != 5 {
 		t.Fatalf("columns = %d", len(snap.Board))
 	}
 
 	postingID := res.NewIDs[0]
-	if err := a.MovePosting(ctx, postingID, domain.StageShortlist); err != nil {
+	application, _, err := st.EnsureApplication(ctx, postingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.MoveApplication(ctx, application.ID, domain.StageApplied); err != nil {
 		t.Fatal(err)
 	}
 	snap, err = a.Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Stats.Active != 1 || snap.Stats.Backlog != 0 {
+	if snap.Stats.Applied != 1 || snap.Stats.ToApply != 0 {
 		t.Fatalf("stats after move = %+v", snap.Stats)
 	}
 	if snap.Board[1].Count != 1 {
-		t.Fatalf("shortlist count = %d", snap.Board[1].Count)
+		t.Fatalf("applied count = %d", snap.Board[1].Count)
 	}
 	detail, err := a.GetPosting(ctx, postingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Stage != domain.StageShortlist || detail.DisplayTitle != "Backend Engineer" {
+	if !detail.HasApplication || detail.ApplicationStage != domain.StageApplied || detail.DisplayTitle != "Backend Engineer" {
 		t.Fatalf("detail = %+v", detail)
+	}
+	appDetail, err := a.GetApplication(ctx, application.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if appDetail.StageLabel != "Applied" || len(appDetail.Timeline) != 2 {
+		t.Fatalf("application detail = %+v", appDetail)
 	}
 }
 
@@ -109,10 +120,10 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 	a, st := testApp(t)
 	ctx := context.Background()
 	err := a.SaveSettings(ctx, SettingsInput{
-		Model:       "test/model",
-		Threshold:   "70",
-		AutoPromote: true,
-		ResumeJSON:  `{"basics":{}}`,
+		Model:      "test/model",
+		Threshold:  "70",
+		AutoAdd:    true,
+		ResumeJSON: `{"basics":{}}`,
 	})
 	if err == nil {
 		t.Fatal("expected an invalid resume error")
@@ -121,7 +132,7 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 		APIKey:      "key",
 		Model:       "test/model",
 		Threshold:   "70",
-		AutoPromote: false,
+		AutoAdd:     false,
 		ResumeJSON:  `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`,
 		Preferences: "Remote",
 	}); err != nil {
@@ -131,7 +142,7 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Threshold != 70 || got.AutoPromote || got.OpenRouterKey != "key" || got.Preferences != "Remote" {
+	if got.Threshold != 70 || got.AutoAdd || got.OpenRouterKey != "key" || got.Preferences != "Remote" {
 		t.Fatalf("settings = %+v", got)
 	}
 }
@@ -249,14 +260,14 @@ func TestSyncAllReportsMissingPlugin(t *testing.T) {
 func TestCompanyCreateSaveAndApply(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
-	created, err := a.CreateCompany(ctx, "Acme, Inc.", "https://acme.example", "Met at a meetup.", "2026-01-15")
+	created, err := a.CreateCompany(ctx, "Acme, Inc.", "https://acme.example", "Met at a meetup.")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !created.Created {
 		t.Fatal("expected a new company")
 	}
-	again, err := a.CreateCompany(ctx, "Acme", "", "", "")
+	again, err := a.CreateCompany(ctx, "Acme", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,48 +279,31 @@ func TestCompanyCreateSaveAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Name != "Acme, Inc." || detail.AppliedOn != "2026-01-15" || !detail.Applied {
+	if detail.Name != "Acme, Inc." || detail.Applied {
 		t.Fatalf("detail = %+v", detail)
 	}
-	if err := a.SaveCompany(ctx, created.ID, "https://acme.example/jobs", "Updated note.", ""); err != nil {
+	if err := a.SaveCompany(ctx, created.ID, "https://acme.example/jobs", "Updated note."); err != nil {
 		t.Fatal(err)
 	}
 	detail, _ = a.GetCompany(ctx, created.ID)
 	if detail.Notes != "Updated note." || detail.Applied || detail.Website != "https://acme.example/jobs" {
 		t.Fatalf("detail after save = %+v", detail)
 	}
-	detail, err = a.MarkCompanyApplied(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !detail.Applied || detail.AppliedOn == "" {
-		t.Fatalf("applied detail = %+v", detail)
-	}
-	detail, err = a.ClearCompanyApplied(ctx, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if detail.Applied || detail.AppliedOn != "" {
-		t.Fatalf("cleared detail = %+v", detail)
-	}
 }
 
 func TestCompanyValidation(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
-	if _, err := a.CreateCompany(ctx, "Acme", "not-a-url", "", ""); err == nil {
+	if _, err := a.CreateCompany(ctx, "Acme", "not-a-url", ""); err == nil {
 		t.Fatal("expected a website error")
-	}
-	if _, err := a.CreateCompany(ctx, "Acme", "", "", "01/15/2026"); err == nil {
-		t.Fatal("expected a date error")
 	}
 }
 
 func TestCompanyRenameMerge(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
-	first, _ := a.CreateCompany(ctx, "Globex", "", "", "")
-	second, _ := a.CreateCompany(ctx, "Globex Labs", "", "", "")
+	first, _ := a.CreateCompany(ctx, "Globex", "", "")
+	second, _ := a.CreateCompany(ctx, "Globex Labs", "", "")
 	result, err := a.RenameCompany(ctx, second.ID, "Globex")
 	if err != nil {
 		t.Fatal(err)
@@ -397,16 +391,16 @@ func TestATSCheckEnrichesPosting(t *testing.T) {
 	if snap.Stats.ATSOpen != 1 {
 		t.Fatalf("stats = %+v", snap.Stats)
 	}
-	if len(snap.Backlog) != 1 || snap.Backlog[0].ATSLabel != "Ashby" {
-		t.Fatalf("backlog = %+v", snap.Backlog)
+	if len(snap.Postings) != 1 || snap.Postings[0].ATSLabel != "Ashby" {
+		t.Fatalf("postings = %+v", snap.Postings)
 	}
-	if snap.Backlog[0].Company != "Acme Inc" {
-		t.Fatalf("card = %+v", snap.Backlog[0])
+	if snap.Postings[0].Company != "Acme Inc" {
+		t.Fatalf("card = %+v", snap.Postings[0])
 	}
 }
 
 func TestManualPostingAndRecruiter(t *testing.T) {
-	a, _ := testApp(t)
+	a, st := testApp(t)
 	ctx := context.Background()
 	recruiter, err := a.CreateRecruiter(ctx, domain.RecruiterInput{
 		Name: "Alex Recruiter", Agency: "Talent Co", Email: "alex@example.com",
@@ -426,8 +420,6 @@ func TestManualPostingAndRecruiter(t *testing.T) {
 		URL:         "https://jobs.ashbyhq.com/acme/abc",
 		Body:        "Build the platform.",
 		RecruiterID: recruiter.ID,
-		Stage:       domain.StageApplied,
-		Priority:    domain.PriorityActive,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -446,16 +438,27 @@ func TestManualPostingAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithPostings != 1 || snap.RecruiterStats.Open != 1 {
+	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithPostings != 1 || snap.RecruiterStats.Open != 0 {
 		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
 	}
 	if len(snap.Recruiters) != 1 || snap.Recruiters[0].PostingCount != 1 {
 		t.Fatalf("recruiters = %+v", snap.Recruiters)
 	}
-	if snap.Board[2].Count != 1 {
-		t.Fatalf("applied column = %+v", snap.Board[2])
+	application, _, err := st.EnsureApplication(ctx, postingID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	card := snap.Board[2].Postings[0]
+	if err := a.MoveApplication(ctx, application.ID, domain.StageApplied); err != nil {
+		t.Fatal(err)
+	}
+	snap, err = a.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Board[1].Count != 1 {
+		t.Fatalf("applied column = %+v", snap.Board[1])
+	}
+	card := snap.Board[1].Applications[0].Posting
 	if !card.HasRecruiter || card.RecruiterName != "Alex Recruiter" {
 		t.Fatalf("card = %+v", card)
 	}
@@ -508,8 +511,6 @@ func TestManualPostingValidation(t *testing.T) {
 		{Title: ""},
 		{Title: "Role", URL: "not-a-url"},
 		{Title: "Role", Workplace: "moon"},
-		{Title: "Role", Stage: "nope"},
-		{Title: "Role", Priority: "nope"},
 	}
 	for _, in := range cases {
 		if _, err := a.CreateManualPosting(ctx, in); err == nil {
@@ -521,7 +522,7 @@ func TestManualPostingValidation(t *testing.T) {
 func TestSnapshotIncludesCompanies(t *testing.T) {
 	a, _ := testApp(t)
 	ctx := context.Background()
-	created, err := a.CreateCompany(ctx, "Acme", "", "A note.", "2026-01-15")
+	created, err := a.CreateCompany(ctx, "Acme", "", "A note.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -532,7 +533,7 @@ func TestSnapshotIncludesCompanies(t *testing.T) {
 	if len(snap.Companies) != 1 || snap.Companies[0].ID != created.ID {
 		t.Fatalf("companies = %+v", snap.Companies)
 	}
-	if snap.CompanyStats.Total != 1 || snap.CompanyStats.Applied != 1 {
+	if snap.CompanyStats.Total != 1 || snap.CompanyStats.Applied != 0 {
 		t.Fatalf("stats = %+v", snap.CompanyStats)
 	}
 	if snap.Companies[0].SearchText == "" {

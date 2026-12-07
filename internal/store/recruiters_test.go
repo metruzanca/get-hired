@@ -98,8 +98,6 @@ func TestManualPostingAndRecruiter(t *testing.T) {
 		URL:         "https://jobs.ashbyhq.com/acme/abc",
 		Body:        "Build the platform.",
 		RecruiterID: recruiter.ID,
-		Stage:       domain.StageApplied,
-		Priority:    domain.PriorityActive,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -110,9 +108,6 @@ func TestManualPostingAndRecruiter(t *testing.T) {
 	}
 	if posting.SourcePlugin != domain.ManualPlugin || posting.SourceLabel != domain.ManualSourceLabel {
 		t.Fatalf("source = %q/%q", posting.SourcePlugin, posting.SourceLabel)
-	}
-	if posting.Stage != domain.StageApplied || posting.Priority != domain.PriorityActive || !posting.PriorityLocked {
-		t.Fatalf("posting = %+v", posting)
 	}
 	if posting.RatingStatus != domain.RatingPending {
 		t.Fatalf("rating status = %q", posting.RatingStatus)
@@ -148,7 +143,7 @@ func TestManualPostingAndRecruiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.PostingCount != 1 || detail.OpenCount != 1 || len(detail.Postings) != 1 {
+	if detail.PostingCount != 1 || detail.OpenCount != 0 || len(detail.Postings) != 1 {
 		t.Fatalf("detail = %+v", detail)
 	}
 	if detail.Postings[0].PostingID != postingID || detail.Postings[0].SourceLabel != domain.ManualSourceLabel {
@@ -189,8 +184,6 @@ func TestCreateManualPostingValidation(t *testing.T) {
 	ctx := context.Background()
 	cases := []domain.ManualPostingInput{
 		{Title: " "},
-		{Title: "Role", Stage: "nope"},
-		{Title: "Role", Priority: "nope"},
 		{Title: "Role", RecruiterID: 99},
 	}
 	for _, in := range cases {
@@ -219,7 +212,7 @@ func TestManualPostingDefaultsPostedAt(t *testing.T) {
 	if posting.PostedAt.Before(before) {
 		t.Fatalf("posted at = %s", posting.PostedAt)
 	}
-	if posting.Stage != domain.StageNew || posting.Priority != domain.PriorityBacklog {
-		t.Fatalf("defaults = %q/%q", posting.Stage, posting.Priority)
+	if posting.RatingStatus != domain.RatingPending || posting.Hidden {
+		t.Fatalf("defaults = %+v", posting)
 	}
 }

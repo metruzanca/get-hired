@@ -157,29 +157,22 @@ func TestCreateCompanyExisting(t *testing.T) {
 	}
 }
 
-func TestSaveCompanyAndApplied(t *testing.T) {
+func TestSaveCompany(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()
 	created, err := st.CreateCompany(ctx, CompanyInput{Name: "Acme"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveCompany(ctx, created.ID, "https://acme.example", "Met at a meetup.", "2026-01-15"); err != nil {
+	if err := st.SaveCompany(ctx, created.ID, "https://acme.example", "Met at a meetup."); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := st.GetCompany(ctx, created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Notes != "Met at a meetup." || detail.AppliedOn != "2026-01-15" || detail.Website != "https://acme.example" {
+	if detail.Notes != "Met at a meetup." || detail.Website != "https://acme.example" {
 		t.Fatalf("detail = %+v", detail)
-	}
-	if err := st.SetCompanyApplied(ctx, created.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	detail, _ = st.GetCompany(ctx, created.ID)
-	if detail.AppliedOn != "" {
-		t.Fatalf("applied = %q", detail.AppliedOn)
 	}
 }
 
@@ -188,10 +181,10 @@ func TestMergeCompanies(t *testing.T) {
 	ctx := context.Background()
 	target, _ := st.EnsureCompany(ctx, "Acme")
 	source, _ := st.EnsureCompany(ctx, "Acme Labs")
-	if err := st.SaveCompany(ctx, target, "https://acme.example", "Target note.", "2026-03-01"); err != nil {
+	if err := st.SaveCompany(ctx, target, "https://acme.example", "Target note."); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveCompany(ctx, source, "", "Source note.", "2026-01-15"); err != nil {
+	if err := st.SaveCompany(ctx, source, "", "Source note."); err != nil {
 		t.Fatal(err)
 	}
 	src := testSource(t, st)
@@ -212,8 +205,8 @@ func TestMergeCompanies(t *testing.T) {
 	if detail.Website != "https://acme.example" {
 		t.Fatalf("website = %q", detail.Website)
 	}
-	if detail.AppliedOn != "2026-01-15" {
-		t.Fatalf("applied = %q, want earliest", detail.AppliedOn)
+	if detail.AppliedOn != "" {
+		t.Fatalf("applied = %q, want derived and empty", detail.AppliedOn)
 	}
 	if detail.Notes != "Target note.\n\nSource note." {
 		t.Fatalf("notes = %q", detail.Notes)
@@ -316,7 +309,7 @@ func TestMigrationV2BackfillsExistingPostings(t *testing.T) {
 	if err := st.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 6 {
+	if version != 7 {
 		t.Fatalf("user_version = %d", version)
 	}
 	companies, err := st.ListCompanies(context.Background())

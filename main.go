@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -45,16 +46,76 @@ func (p procedures) SyncSource(ctx context.Context, id int64) (app.SyncResult, e
 	return p.app.SyncSource(ctx, id)
 }
 
-func (p procedures) MovePosting(ctx context.Context, id int64, stage string) error {
-	return p.app.MovePosting(ctx, id, stage)
-}
-
-func (p procedures) SetPriority(ctx context.Context, id int64, priority string) error {
-	return p.app.SetPriority(ctx, id, priority, true)
-}
-
 func (p procedures) GetPosting(ctx context.Context, id int64) (app.PostingDetail, error) {
 	return p.app.GetPosting(ctx, id)
+}
+
+func (p procedures) MoveApplication(ctx context.Context, id int64, stage string) error {
+	return p.app.MoveApplication(ctx, id, stage)
+}
+
+func (p procedures) SetApplicationOutcome(ctx context.Context, id int64, outcome string) error {
+	return p.app.SetApplicationOutcome(ctx, id, outcome)
+}
+
+func (p procedures) SetPostingHidden(ctx context.Context, id int64, hidden bool) error {
+	return p.app.SetPostingHidden(ctx, id, hidden)
+}
+
+func (p procedures) GetApplication(ctx context.Context, id int64) (app.ApplicationDetail, error) {
+	return p.app.GetApplication(ctx, id)
+}
+
+func (p procedures) AddNote(ctx context.Context, applicationID int64, body string) (app.ApplicationDetail, error) {
+	return p.app.AddNote(ctx, applicationID, body)
+}
+
+func (p procedures) UpdateNote(ctx context.Context, applicationID int64, noteID int64, body string) (app.ApplicationDetail, error) {
+	return p.app.UpdateNote(ctx, applicationID, noteID, body)
+}
+
+func (p procedures) DeleteNote(ctx context.Context, applicationID int64, noteID int64) (app.ApplicationDetail, error) {
+	return p.app.DeleteNote(ctx, applicationID, noteID)
+}
+
+func (p procedures) AddMeeting(ctx context.Context, applicationID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string) (app.ApplicationDetail, error) {
+	in, err := meetingInput(kind, startsAt, duration, attendees, location, link, notes)
+	if err != nil {
+		return app.ApplicationDetail{}, err
+	}
+	return p.app.AddMeeting(ctx, applicationID, in)
+}
+
+func (p procedures) UpdateMeeting(ctx context.Context, applicationID int64, meetingID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string, status string) (app.ApplicationDetail, error) {
+	in, err := meetingInput(kind, startsAt, duration, attendees, location, link, notes)
+	if err != nil {
+		return app.ApplicationDetail{}, err
+	}
+	in.Status = status
+	return p.app.UpdateMeeting(ctx, applicationID, meetingID, in)
+}
+
+func (p procedures) DeleteMeeting(ctx context.Context, applicationID int64, meetingID int64) (app.ApplicationDetail, error) {
+	return p.app.DeleteMeeting(ctx, applicationID, meetingID)
+}
+
+func meetingInput(kind, startsAt, duration, attendees, location, link, notes string) (domain.MeetingInput, error) {
+	starts, err := time.ParseInLocation("2006-01-02T15:04", startsAt, time.Local)
+	if err != nil {
+		return domain.MeetingInput{}, fmt.Errorf("meeting needs a date and time")
+	}
+	minutes := 0
+	if raw := strings.TrimSpace(duration); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return domain.MeetingInput{}, fmt.Errorf("meeting duration must be minutes")
+		}
+		minutes = n
+	}
+	return domain.MeetingInput{
+		Kind: kind, StartsAt: starts, DurationMinutes: minutes,
+		Attendees: attendees, Location: location, Link: link, Notes: notes,
+	}, nil
 }
 
 func (p procedures) StartApplication(ctx context.Context, postingID int64) (app.ApplyView, error) {
@@ -112,8 +173,6 @@ func (p procedures) CreatePosting(
 	jobURL string,
 	body string,
 	recruiterID int64,
-	stage string,
-	priority string,
 ) (int64, error) {
 	return p.app.CreateManualPosting(ctx, domain.ManualPostingInput{
 		Title:       title,
@@ -125,8 +184,6 @@ func (p procedures) CreatePosting(
 		URL:         jobURL,
 		Body:        body,
 		RecruiterID: recruiterID,
-		Stage:       stage,
-		Priority:    priority,
 	})
 }
 
@@ -158,24 +215,16 @@ func (p procedures) GetCompany(ctx context.Context, id int64) (app.CompanyDetail
 	return p.app.GetCompany(ctx, id)
 }
 
-func (p procedures) CreateCompany(ctx context.Context, name string, website string, notes string, appliedOn string) (app.CompanyCreated, error) {
-	return p.app.CreateCompany(ctx, name, website, notes, appliedOn)
+func (p procedures) CreateCompany(ctx context.Context, name string, website string, notes string) (app.CompanyCreated, error) {
+	return p.app.CreateCompany(ctx, name, website, notes)
 }
 
-func (p procedures) SaveCompany(ctx context.Context, id int64, website string, notes string, appliedOn string) error {
-	return p.app.SaveCompany(ctx, id, website, notes, appliedOn)
+func (p procedures) SaveCompany(ctx context.Context, id int64, website string, notes string) error {
+	return p.app.SaveCompany(ctx, id, website, notes)
 }
 
 func (p procedures) RenameCompany(ctx context.Context, id int64, name string) (int64, error) {
 	return p.app.RenameCompany(ctx, id, name)
-}
-
-func (p procedures) MarkCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error) {
-	return p.app.MarkCompanyApplied(ctx, id)
-}
-
-func (p procedures) ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error) {
-	return p.app.ClearCompanyApplied(ctx, id)
 }
 
 func (p procedures) SaveSettings(
@@ -184,7 +233,7 @@ func (p procedures) SaveSettings(
 	clearKey bool,
 	model string,
 	threshold string,
-	autoPromote bool,
+	autoAdd bool,
 	resumeJSON string,
 	preferences string,
 	redditSession string,
@@ -195,7 +244,7 @@ func (p procedures) SaveSettings(
 		ClearKey:           clearKey,
 		Model:              model,
 		Threshold:          threshold,
-		AutoPromote:        autoPromote,
+		AutoAdd:            autoAdd,
 		ResumeJSON:         resumeJSON,
 		Preferences:        preferences,
 		RedditSession:      redditSession,

@@ -34,11 +34,12 @@ const recruiterSelect = `
 	SELECT r.id, r.name, r.agency, r.email, r.phone, r.url, r.notes,
 	       r.created_at, r.updated_at,
 	       COUNT(DISTINCT l.id),
-	       COALESCE(SUM(CASE WHEN l.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
+	       COALESCE(SUM(CASE WHEN a.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
 	       COALESCE(MIN(NULLIF(l.posted_at, '')), ''),
 	       COALESCE(MAX(NULLIF(l.posted_at, '')), '')
 	FROM recruiters r
-	LEFT JOIN postings l ON l.recruiter_id = r.id`
+	LEFT JOIN postings l ON l.recruiter_id = r.id
+	LEFT JOIN applications a ON a.posting_id = l.id`
 
 // CreateRecruiter adds a recruiter or returns the existing one with the same
 // name and agency.
@@ -177,9 +178,14 @@ func (s *Store) GetRecruiter(ctx context.Context, id int64) (domain.RecruiterDet
 
 func (s *Store) recruiterPostings(ctx context.Context, id int64) ([]domain.RecruiterPosting, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT l.id, l.title, l.company, l.role, l.stage, s.plugin, s.label,
-		        l.posted_at, l.score, l.rating_status, l.priority, l.url
+		`SELECT l.id, COALESCE(a.id, 0), l.title, l.company, l.role,
+		        COALESCE(a.stage, ''), COALESCE(a.outcome, ''),
+		        s.plugin, s.label, l.posted_at, l.score, l.rating_status, l.url
 		 FROM postings l JOIN sources s ON s.id = l.source_id
+		 LEFT JOIN applications a ON a.id = (
+		   SELECT id FROM applications WHERE posting_id = l.id
+		   ORDER BY CASE WHEN stage <> 'closed' THEN 0 ELSE 1 END, id DESC LIMIT 1
+		 )
 		 WHERE l.recruiter_id = ?
 		 ORDER BY l.posted_at DESC, l.id DESC`, id)
 	if err != nil {
@@ -192,9 +198,10 @@ func (s *Store) recruiterPostings(ctx context.Context, id int64) ([]domain.Recru
 		var posted string
 		var score sql.NullInt64
 		if err := rows.Scan(
-			&posting.PostingID, &posting.Title, &posting.Company, &posting.Role, &posting.Stage,
+			&posting.PostingID, &posting.ApplicationID, &posting.Title, &posting.Company, &posting.Role,
+			&posting.ApplicationStage, &posting.Outcome,
 			&posting.SourcePlugin, &posting.SourceLabel, &posted, &score,
-			&posting.RatingStatus, &posting.Priority, &posting.URL,
+			&posting.RatingStatus, &posting.URL,
 		); err != nil {
 			return nil, err
 		}
@@ -283,26 +290,11 @@ func (s *Store) ensureManualSource(ctx context.Context) (int64, error) {
 	return res.LastInsertId()
 }
 
-// CreateManualPosting inserts a hand-entered posting. The chosen stage and priority
-// are locked, so a later rating cannot move the posting.
+// CreateManualPosting inserts a hand-entered posting.
 func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPostingInput) (int64, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return 0, fmt.Errorf("posting title is empty")
-	}
-	stage := strings.TrimSpace(in.Stage)
-	if stage == "" {
-		stage = domain.StageNew
-	}
-	if !domain.ValidStage(stage) {
-		return 0, fmt.Errorf("unknown stage %q", stage)
-	}
-	priority := strings.TrimSpace(in.Priority)
-	if priority == "" {
-		priority = domain.PriorityBacklog
-	}
-	if priority != domain.PriorityActive && priority != domain.PriorityBacklog {
-		return 0, fmt.Errorf("unknown priority %q", priority)
 	}
 	if in.RecruiterID > 0 {
 		var exists int
@@ -347,14 +339,13 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 		`INSERT INTO postings(
 			source_id, external_id, url, title, company, company_id, role,
 			location, workplace, salary, body, author, posted_at, links,
-			stage, priority, priority_locked, rating_status, recruiter_id,
-			created_at, updated_at
-		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '[]', ?, ?, 1, ?, ?, ?, ?)`,
+			rating_status, recruiter_id, created_at, updated_at
+		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '[]', ?, ?, ?, ?)`,
 		sourceID, manualExternalID(), strings.TrimSpace(in.URL), title, company, companyValue,
 		strings.TrimSpace(in.Role), strings.TrimSpace(in.Location),
 		strings.TrimSpace(in.Workplace), strings.TrimSpace(in.Salary),
 		strings.TrimSpace(in.Body), dbTime(postedAt),
-		stage, priority, domain.RatingPending, recruiterValue,
+		domain.RatingPending, recruiterValue,
 		dbTime(now), dbTime(now),
 	)
 	if err != nil {

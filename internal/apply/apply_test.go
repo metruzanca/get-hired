@@ -41,7 +41,7 @@ func TestApplyDetectsLoginPage(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	if err := st.SaveSettings(ctx, store.Settings{
-		OpenRouterModel: "fake", Threshold: 65, AutoPromote: true,
+		OpenRouterModel: "fake", Threshold: 65, AutoAdd: true,
 		ResumeJSON: `{"basics":{"name":"Ada Lovelace","email":"ada@example.com"}}`,
 	}); err != nil {
 		t.Fatal(err)
@@ -68,9 +68,13 @@ func TestApplyDetectsLoginPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	application, _, err := st.EnsureApplication(ctx, posting.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	mgr := New(st, fakeResumes{}, Options{Headless: true, Timeout: 20 * time.Second})
 	defer mgr.CloseAll()
-	view, err := mgr.Start(ctx, posting)
+	view, err := mgr.Start(ctx, posting, application.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +125,7 @@ func TestApplyFlow(t *testing.T) {
 	cfg := store.Settings{
 		OpenRouterModel: "fake",
 		Threshold:       65,
-		AutoPromote:     true,
+		AutoAdd:         true,
 		ResumeJSON: `{"basics":{"name":"Ada Lovelace","email":"ada@example.com","phone":"555-0100",
 			"location":{"city":"London","countryCode":"GB"},
 			"profiles":[{"network":"LinkedIn","url":"https://linkedin.com/in/ada"}]}}`,
@@ -157,9 +161,13 @@ func TestApplyFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	application, _, err := st.EnsureApplication(ctx, posting.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	mgr := New(st, fakeResumes{}, Options{Headless: true, Timeout: 20 * time.Second})
 	defer mgr.CloseAll()
-	view, err := mgr.Start(ctx, posting)
+	view, err := mgr.Start(ctx, posting, application.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,18 +213,18 @@ func TestApplyFlow(t *testing.T) {
 	if !strings.Contains(strings.ToLower(view.Confirmation), "submitted") {
 		t.Fatalf("confirmation = %q", view.Confirmation)
 	}
-	posting, err = st.GetPosting(ctx, postingID)
+	got, err := st.GetApplication(ctx, application.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if posting.Stage != domain.StageApplied {
-		t.Fatalf("stage = %q", posting.Stage)
+	if got.Stage != domain.StageApplied {
+		t.Fatalf("stage = %q", got.Stage)
 	}
-	record, ok, err := st.LatestApplicationForPosting(ctx, postingID)
-	if err != nil || !ok {
-		t.Fatalf("record = %+v ok = %t err = %v", record, ok, err)
+	submissions, err := st.ListSubmissions(ctx, application.ID)
+	if err != nil || len(submissions) != 1 {
+		t.Fatalf("submissions = %+v err = %v", submissions, err)
 	}
-	if record.Status != "submitted" {
-		t.Fatalf("record = %+v", record)
+	if submissions[0].Status != "submitted" {
+		t.Fatalf("submission = %+v", submissions[0])
 	}
 }

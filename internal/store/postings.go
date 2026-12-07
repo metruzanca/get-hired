@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,19 +11,19 @@ import (
 )
 
 const postingColumns = `
-	l.id, l.source_id, l.company_id, l.recruiter_id,
+	p.id, p.source_id, p.company_id, p.recruiter_id,
 	COALESCE(r.name, ''), COALESCE(r.agency, ''),
-	s.plugin, s.label, l.external_id, l.url, l.title,
-	l.company, l.role, l.location, l.workplace, l.salary, l.body, l.author,
-	l.posted_at, l.links, l.stage, l.priority, l.priority_locked,
-	l.rating_status, l.rating_attempts, l.rating_error, l.score,
-	l.rating_summary, l.is_job_posting, l.rating_json, l.rating_raw,
-	l.rating_model, l.rated_at, l.prompt_tokens, l.completion_tokens,
-	l.cost_usd, l.tech_stack,
-	l.ats_provider, l.ats_job_id, l.ats_url, l.ats_apply_url, l.ats_status,
-	l.ats_title, l.ats_company, l.ats_location, l.ats_workplace, l.ats_salary,
-	l.ats_description, l.ats_error, l.ats_checked_at, l.ats_details_json,
-	l.created_at, l.updated_at`
+	s.plugin, s.label, p.external_id, p.url, p.title,
+	p.company, p.role, p.location, p.workplace, p.salary, p.body, p.author,
+	p.posted_at, p.links, p.hidden,
+	p.rating_status, p.rating_attempts, p.rating_error, p.score,
+	p.rating_summary, p.is_job_posting, p.rating_json, p.rating_raw,
+	p.rating_model, p.rated_at, p.prompt_tokens, p.completion_tokens,
+	p.cost_usd, p.tech_stack,
+	p.ats_provider, p.ats_job_id, p.ats_url, p.ats_apply_url, p.ats_status,
+	p.ats_title, p.ats_company, p.ats_location, p.ats_workplace, p.ats_salary,
+	p.ats_description, p.ats_error, p.ats_checked_at, p.ats_details_json,
+	p.created_at, p.updated_at`
 
 type UpsertResult struct {
 	NewIDs       []int64
@@ -33,7 +32,7 @@ type UpsertResult struct {
 }
 
 // UpsertPostings inserts new postings and refreshes the source-owned fields of
-// existing ones. It never resets stage, priority, or a rating.
+// existing ones. It never resets a rating or a hidden posting.
 func (s *Store) UpsertPostings(ctx context.Context, sourceID int64, postings []domain.PostingInput) (UpsertResult, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -100,11 +99,11 @@ func (s *Store) UpsertPostings(ctx context.Context, sourceID int64, postings []d
 			res, err := tx.ExecContext(ctx,
 				`INSERT INTO postings(
 					source_id, external_id, url, title, company, role, body, author,
-					posted_at, links, stage, priority, rating_status, created_at, updated_at
-				 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					posted_at, links, rating_status, created_at, updated_at
+				 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				sourceID, posting.ExternalID, posting.URL, posting.Title, posting.Company, posting.Role,
 				posting.Body, posting.Author, dbTime(posting.PostedAt), links,
-				domain.StageNew, domain.PriorityBacklog, domain.RatingPending, now, now,
+				domain.RatingPending, now, now,
 			)
 			if err != nil {
 				return UpsertResult{}, err
@@ -125,35 +124,22 @@ func (s *Store) UpsertPostings(ctx context.Context, sourceID int64, postings []d
 	return result, nil
 }
 
-// ListBoard returns active postings, best match first.
-func (s *Store) ListBoard(ctx context.Context) ([]domain.Posting, error) {
-	return s.listPostings(ctx,
-		`WHERE l.priority = ?
-		 ORDER BY CASE WHEN l.score IS NULL THEN 1 ELSE 0 END,
-		          l.score DESC, l.posted_at DESC`,
-		domain.PriorityActive,
-	)
-}
-
-// ListBacklog returns low-priority and unrated postings, best match first.
-func (s *Store) ListBacklog(ctx context.Context, limit int) ([]domain.Posting, error) {
+// ListPostings returns the postings library, best match first.
+func (s *Store) ListPostings(ctx context.Context, limit int) ([]domain.Posting, error) {
 	if limit <= 0 {
 		limit = 2000
 	}
 	return s.listPostings(ctx,
-		`WHERE l.priority = ?
-		 ORDER BY CASE WHEN l.score IS NULL THEN 1 ELSE 0 END,
-		          l.score DESC, l.posted_at DESC
-		 LIMIT ?`,
-		domain.PriorityBacklog, limit,
-	)
+		`ORDER BY CASE WHEN p.score IS NULL THEN 1 ELSE 0 END,
+		          p.score DESC, p.posted_at DESC
+		 LIMIT ?`, limit)
 }
 
 func (s *Store) listPostings(ctx context.Context, tail string, args ...any) ([]domain.Posting, error) {
 	query := `SELECT ` + postingColumns + `
-		FROM postings l
-		JOIN sources s ON s.id = l.source_id
-		LEFT JOIN recruiters r ON r.id = l.recruiter_id
+		FROM postings p
+		JOIN sources s ON s.id = p.source_id
+		LEFT JOIN recruiters r ON r.id = p.recruiter_id
 		` + tail
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -174,88 +160,90 @@ func (s *Store) listPostings(ctx context.Context, tail string, args ...any) ([]d
 func (s *Store) GetPosting(ctx context.Context, id int64) (domain.Posting, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT `+postingColumns+`
-		 FROM postings l
-		 JOIN sources s ON s.id = l.source_id
-		 LEFT JOIN recruiters r ON r.id = l.recruiter_id
-		 WHERE l.id = ?`, id)
+		 FROM postings p
+		 JOIN sources s ON s.id = p.source_id
+		 LEFT JOIN recruiters r ON r.id = p.recruiter_id
+		 WHERE p.id = ?`, id)
 	return scanPosting(row)
 }
 
 func scanPosting(row scanner) (domain.Posting, error) {
 	var l domain.Posting
-	var posted, rated, checked, created, updated string
-	var links, tech string
-	var locked int
-	var score, isJob, companyID, recruiterID sql.NullInt64
-	err := row.Scan(
-		&l.ID, &l.SourceID, &companyID, &recruiterID, &l.RecruiterName, &l.RecruiterAgency,
-		&l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
-		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
-		&posted, &links, &l.Stage, &l.Priority, &locked,
-		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &score,
-		&l.RatingSummary, &isJob, &l.RatingJSON, &l.RatingRaw,
-		&l.RatingModel, &rated, &l.PromptTokens, &l.CompletionTokens,
-		&l.CostUSD, &tech,
-		&l.ATSProvider, &l.ATSJobID, &l.ATSURL, &l.ATSApplyURL, &l.ATSStatus,
-		&l.ATSTitle, &l.ATSCompany, &l.ATSLocation, &l.ATSWorkplace, &l.ATSSalary,
-		&l.ATSDescription, &l.ATSError, &checked, &l.ATSDetailsJSON,
-		&created, &updated,
-	)
-	if err != nil {
+	ps := newPostingScan(&l)
+	if err := row.Scan(ps.dest()...); err != nil {
 		return domain.Posting{}, err
 	}
-	l.PostedAt = parseTime(posted)
-	l.ATSCheckedAt = parseTime(checked)
-	l.CompanyID = 0
-	if companyID.Valid {
-		l.CompanyID = companyID.Int64
-	}
-	l.RecruiterID = 0
-	if recruiterID.Valid {
-		l.RecruiterID = recruiterID.Int64
-	}
-	l.Links = unmarshalStrings(links)
-	l.PriorityLocked = locked != 0
-	l.Score = scanInt(score)
-	l.IsJobPosting = scanBool(isJob)
-	l.RatedAt = parseTime(rated)
-	l.TechStack = unmarshalStrings(tech)
-	l.CreatedAt = parseTime(created)
-	l.UpdatedAt = parseTime(updated)
+	ps.finish()
 	return l, nil
 }
 
-// MovePosting changes a posting's stage. Moving it out of Postings means the user is
-// pursuing it, so it becomes active and locked against automatic demotion.
-func (s *Store) MovePosting(ctx context.Context, id int64, stage string) error {
-	if !domain.ValidStage(stage) {
-		return fmt.Errorf("unknown stage %q", stage)
-	}
-	now := dbTime(time.Now())
-	var err error
-	if stage == domain.StageNew {
-		_, err = s.db.ExecContext(ctx,
-			`UPDATE postings SET stage = ?, updated_at = ? WHERE id = ?`,
-			stage, now, id,
-		)
-	} else {
-		_, err = s.db.ExecContext(ctx,
-			`UPDATE postings SET stage = ?, priority = ?, priority_locked = 1, updated_at = ? WHERE id = ?`,
-			stage, domain.PriorityActive, now, id,
-		)
-	}
-	return err
+// postingScan holds the temporary scan targets for one posting row.
+type postingScan struct {
+	l                      *domain.Posting
+	posted, rated, checked string
+	created, updated       string
+	links, tech            string
+	hidden                 int
+	score, isJob           sql.NullInt64
+	companyID, recruiterID sql.NullInt64
 }
 
-func (s *Store) SetPriority(ctx context.Context, id int64, priority string, locked bool) error {
-	if priority != domain.PriorityActive && priority != domain.PriorityBacklog {
-		return fmt.Errorf("unknown priority %q", priority)
+func newPostingScan(l *domain.Posting) *postingScan { return &postingScan{l: l} }
+
+func (ps *postingScan) dest() []any {
+	l := ps.l
+	return []any{
+		&l.ID, &l.SourceID, &ps.companyID, &ps.recruiterID, &l.RecruiterName, &l.RecruiterAgency,
+		&l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
+		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
+		&ps.posted, &ps.links, &ps.hidden,
+		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &ps.score,
+		&l.RatingSummary, &ps.isJob, &l.RatingJSON, &l.RatingRaw,
+		&l.RatingModel, &ps.rated, &l.PromptTokens, &l.CompletionTokens,
+		&l.CostUSD, &ps.tech,
+		&l.ATSProvider, &l.ATSJobID, &l.ATSURL, &l.ATSApplyURL, &l.ATSStatus,
+		&l.ATSTitle, &l.ATSCompany, &l.ATSLocation, &l.ATSWorkplace, &l.ATSSalary,
+		&l.ATSDescription, &l.ATSError, &ps.checked, &l.ATSDetailsJSON,
+		&ps.created, &ps.updated,
 	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE postings SET priority = ?, priority_locked = ?, updated_at = ? WHERE id = ?`,
-		priority, boolInt(locked), dbTime(time.Now()), id,
+}
+
+func (ps *postingScan) finish() {
+	l := ps.l
+	l.PostedAt = parseTime(ps.posted)
+	l.ATSCheckedAt = parseTime(ps.checked)
+	l.CompanyID = 0
+	if ps.companyID.Valid {
+		l.CompanyID = ps.companyID.Int64
+	}
+	l.RecruiterID = 0
+	if ps.recruiterID.Valid {
+		l.RecruiterID = ps.recruiterID.Int64
+	}
+	l.Links = unmarshalStrings(ps.links)
+	l.Hidden = ps.hidden != 0
+	l.Score = scanInt(ps.score)
+	l.IsJobPosting = scanBool(ps.isJob)
+	l.RatedAt = parseTime(ps.rated)
+	l.TechStack = unmarshalStrings(ps.tech)
+	l.CreatedAt = parseTime(ps.created)
+	l.UpdatedAt = parseTime(ps.updated)
+}
+
+// SetPostingHidden hides or restores a posting in the library.
+func (s *Store) SetPostingHidden(ctx context.Context, id int64, hidden bool) error {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE postings SET hidden = ?, updated_at = ? WHERE id = ?`,
+		boolInt(hidden), dbTime(time.Now()), id,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (s *Store) DeletePosting(ctx context.Context, id int64) error {
@@ -274,74 +262,4 @@ func (s *Store) CountPostings(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM postings`).Scan(&n)
 	return n, err
-}
-
-// ---- stats ----
-
-func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
-	var st domain.Stats
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT priority, rating_status, COUNT(*),
-		        COALESCE(SUM(prompt_tokens), 0),
-		        COALESCE(SUM(completion_tokens), 0),
-		        COALESCE(SUM(cost_usd), 0)
-		 FROM postings GROUP BY priority, rating_status`)
-	if err != nil {
-		return domain.Stats{}, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var priority, status string
-		var count, prompt, completion int
-		var cost float64
-		if err := rows.Scan(&priority, &status, &count, &prompt, &completion, &cost); err != nil {
-			return domain.Stats{}, err
-		}
-		st.Total += count
-		st.PromptTokens += prompt
-		st.CompletionTokens += completion
-		st.CostUSD += cost
-		if priority == domain.PriorityActive {
-			st.Active += count
-		} else {
-			st.Backlog += count
-		}
-		switch status {
-		case domain.RatingPending:
-			st.PendingRatings += count
-		case domain.RatingRunning:
-			st.RunningRatings += count
-		case domain.RatingError:
-			st.FailedRatings += count
-		case domain.RatingDone:
-			st.DoneRatings += count
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return domain.Stats{}, err
-	}
-	atsRows, err := s.db.QueryContext(ctx,
-		`SELECT ats_status, COUNT(*) FROM postings GROUP BY ats_status`)
-	if err != nil {
-		return domain.Stats{}, err
-	}
-	defer atsRows.Close()
-	for atsRows.Next() {
-		var status string
-		var count int
-		if err := atsRows.Scan(&status, &count); err != nil {
-			return domain.Stats{}, err
-		}
-		switch status {
-		case domain.ATSUnchecked, domain.ATSChecking:
-			st.ATSPending += count
-		case domain.ATSOpen:
-			st.ATSOpen += count
-		case domain.ATSClosed:
-			st.ATSClosed += count
-		case domain.ATSError:
-			st.ATSError += count
-		}
-	}
-	return st, atsRows.Err()
 }

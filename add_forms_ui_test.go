@@ -118,7 +118,7 @@ func TestAddFormModalBackdrop(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := page.Goto(ts.URL + "/backlog"); err != nil {
+	if _, err := page.Goto(ts.URL + "/postings"); err != nil {
 		t.Fatal(err)
 	}
 	if err := ui.WaitForSelector(`button:has-text("New posting")`, 30000); err != nil {

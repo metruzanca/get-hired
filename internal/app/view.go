@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 // Snapshot is everything the app needs to render one page.
 type Snapshot struct {
 	Board          []Column
-	Backlog        []PostingCard
+	Postings       []PostingCard
 	Stats          StatsView
 	Sources        []SourceRow
 	Plugins        []PluginRow
@@ -30,10 +31,10 @@ type Snapshot struct {
 }
 
 type Column struct {
-	ID       string
-	Label    string
-	Count    int
-	Postings []PostingCard
+	ID           string
+	Label        string
+	Count        int
+	Applications []ApplicationCard
 }
 
 type PostingCard struct {
@@ -55,9 +56,6 @@ type PostingCard struct {
 	Verdict         string
 	RatingStatus    string
 	RatingLabel     string
-	Stage           string
-	StageLabel      string
-	Priority        string
 	Tech            []string
 	HasTech         bool
 	SearchText      string
@@ -67,10 +65,7 @@ type PostingCard struct {
 	ErrorText       string
 	MetaLabel       string
 	URL             string
-	PrevStage       string
-	NextStage       string
-	CanPrev         bool
-	CanNext         bool
+	Hidden          bool
 	ATSHas          bool
 	ATSProvider     string
 	ATSLabel        string
@@ -85,10 +80,33 @@ type PostingCard struct {
 	RecruiterLabel  string
 }
 
+// ApplicationCard is one application on the board.
+type ApplicationCard struct {
+	Key          string
+	ID           int64
+	PostingID    int64
+	Stage        string
+	StageLabel   string
+	Outcome      string
+	OutcomeLabel string
+	AppliedLabel string
+	AgeLabel     string
+	NextMeeting  string
+	HasMeeting   bool
+	Posting      PostingCard
+}
+
 type StatsView struct {
-	Total          int
-	Active         int
-	Backlog        int
+	Postings       int
+	ToApply        int
+	Applied        int
+	Interviewing   int
+	Offer          int
+	Closed         int
+	Open           int
+	Submissions    int
+	FunnelLabel    string
+	SummaryLabel   string
 	Pending        int
 	Running        int
 	Failed         int
@@ -98,9 +116,6 @@ type StatsView struct {
 	ProgressLabel  string
 	HasProgress    bool
 	AutoRefresh    bool
-	ActiveLabel    string
-	SummaryLabel   string
-	BacklogLabel   string
 	UsageLabel     string
 	FailedLabel    string
 	ATSPending     int
@@ -142,7 +157,7 @@ type SettingsView struct {
 	Model              string
 	Threshold          int
 	ThresholdText      string
-	AutoPromote        bool
+	AutoAdd            bool
 	Preferences        string
 	ResumeJSON         string
 	KeySet             bool
@@ -185,66 +200,67 @@ type DetailLink struct {
 }
 
 type PostingDetail struct {
-	ID              int64
-	Title           string
-	DisplayTitle    string
-	Company         string
-	Role            string
-	Location        string
-	Workplace       string
-	WorkplaceLabel  string
-	Salary          string
-	Body            string
-	Author          string
-	URL             string
-	Links           []DetailLink
-	Source          string
-	SourceLabel     string
-	PostedLabel     string
-	Stage           string
-	StageLabel      string
-	Priority        string
-	PriorityLocked  bool
-	Score           int
-	HasScore        bool
-	ScoreClass      string
-	Verdict         string
-	Summary         string
-	Strengths       []string
-	Gaps            []string
-	RedFlags        []string
-	Tech            []string
-	Seniority       string
-	Visa            string
-	RatingStatus    string
-	RatingLabel     string
-	RatingError     string
-	RatingRaw       string
-	RatingModel     string
-	RatedAtLabel    string
-	Tokens          int
-	CostLabel       string
-	UsageLabel      string
-	MetaLabel       string
-	RatingMetaLabel string
-	VisaLabel       string
-	IsJobPosting    bool
-	ATSHas          bool
-	ATSProvider     string
-	ATSLabel        string
-	ATSStatus       string
-	ATSStatusLabel  string
-	ATSStatusClass  string
-	ATSApplyURL     string
-	ATSDescription  string
-	ATSError        string
-	ATSCheckedLabel string
-	ATSClosed       bool
-	RecruiterID     int64
-	RecruiterName   string
-	RecruiterAgency string
-	RecruiterLabel  string
-	HasRecruiter    bool
+	ID                    int64
+	Title                 string
+	DisplayTitle          string
+	Company               string
+	Role                  string
+	Location              string
+	Workplace             string
+	WorkplaceLabel        string
+	Salary                string
+	Body                  string
+	Author                string
+	URL                   string
+	Links                 []DetailLink
+	Source                string
+	SourceLabel           string
+	PostedLabel           string
+	Hidden                bool
+	HasApplication        bool
+	ApplicationID         int64
+	ApplicationStage      string
+	ApplicationStageLabel string
+	Score                 int
+	HasScore              bool
+	ScoreClass            string
+	Verdict               string
+	Summary               string
+	Strengths             []string
+	Gaps                  []string
+	RedFlags              []string
+	Tech                  []string
+	Seniority             string
+	Visa                  string
+	RatingStatus          string
+	RatingLabel           string
+	RatingError           string
+	RatingRaw             string
+	RatingModel           string
+	RatedAtLabel          string
+	Tokens                int
+	CostLabel             string
+	UsageLabel            string
+	MetaLabel             string
+	RatingMetaLabel       string
+	VisaLabel             string
+	IsJobPosting          bool
+	ATSHas                bool
+	ATSProvider           string
+	ATSLabel              string
+	ATSStatus             string
+	ATSStatusLabel        string
+	ATSStatusClass        string
+	ATSApplyURL           string
+	ATSDescription        string
+	ATSError              string
+	ATSCheckedLabel       string
+	ATSClosed             bool
+	RecruiterID           int64
+	RecruiterName         string
+	RecruiterAgency       string
+	RecruiterLabel        string
+	HasRecruiter          bool
 }
 
 // CompanyRow is one company in the Companies tab.
@@ -283,21 +299,25 @@ type CompanyStatsView struct {
 
 // CompanyPostingRow is one posting in a company's history.
 type CompanyPostingRow struct {
-	PostingID    int64
-	Title        string
-	DisplayTitle string
-	Company      string
-	Role         string
-	Stage        string
-	StageLabel   string
-	Source       string
-	PostedLabel  string
-	Score        int
-	HasScore     bool
-	ScoreClass   string
-	RatingStatus string
-	RatingLabel  string
-	MetaLabel    string
+	PostingID             int64
+	ApplicationID         int64
+	HasApplication        bool
+	Title                 string
+	DisplayTitle          string
+	Company               string
+	Role                  string
+	ApplicationStage      string
+	ApplicationStageLabel string
+	Outcome               string
+	OutcomeLabel          string
+	Source                string
+	PostedLabel           string
+	Score                 int
+	HasScore              bool
+	ScoreClass            string
+	RatingStatus          string
+	RatingLabel           string
+	MetaLabel             string
 }
 
 // CompanyDetail is the company drawer payload.
@@ -307,7 +327,6 @@ type CompanyDetail struct {
 	Website        string
 	HasWebsite     bool
 	Notes          string
-	AppliedOn      string
 	Applied        bool
 	AppliedLabel   string
 	CreatedLabel   string
@@ -364,22 +383,26 @@ type RecruiterStatsView struct {
 
 // RecruiterPostingRow is one posting supplied by a recruiter.
 type RecruiterPostingRow struct {
-	Key          string
-	PostingID    int64
-	Title        string
-	DisplayTitle string
-	Company      string
-	Role         string
-	Stage        string
-	StageLabel   string
-	Source       string
-	PostedLabel  string
-	Score        int
-	HasScore     bool
-	ScoreClass   string
-	RatingStatus string
-	RatingLabel  string
-	MetaLabel    string
+	Key                   string
+	PostingID             int64
+	ApplicationID         int64
+	HasApplication        bool
+	Title                 string
+	DisplayTitle          string
+	Company               string
+	Role                  string
+	ApplicationStage      string
+	ApplicationStageLabel string
+	Outcome               string
+	OutcomeLabel          string
+	Source                string
+	PostedLabel           string
+	Score                 int
+	HasScore              bool
+	ScoreClass            string
+	RatingStatus          string
+	RatingLabel           string
+	MetaLabel             string
 }
 
 // RecruiterDetail is the recruiter drawer payload.
@@ -416,7 +439,7 @@ type SettingsInput struct {
 	ClearKey           bool
 	Model              string
 	Threshold          string
-	AutoPromote        bool
+	AutoAdd            bool
 	ResumeJSON         string
 	Preferences        string
 	RedditSession      string
@@ -456,8 +479,8 @@ type KeyTest struct {
 }
 
 func buildSnapshot(
-	board []domain.Posting,
-	backlog []domain.Posting,
+	applications []domain.Application,
+	postings []domain.Posting,
 	stats domain.Stats,
 	sources []domain.Source,
 	plugins []PluginRow,
@@ -468,8 +491,8 @@ func buildSnapshot(
 	redditSessionSet bool,
 ) Snapshot {
 	s := Snapshot{
-		Board:        buildColumns(board),
-		Backlog:      buildCards(backlog),
+		Board:        buildColumns(applications),
+		Postings:     buildCards(postings),
 		Stats:        buildStats(stats),
 		Sources:      buildSources(sources, plugins),
 		Plugins:      plugins,
@@ -485,22 +508,22 @@ func buildSnapshot(
 	return s
 }
 
-func buildColumns(postings []domain.Posting) []Column {
+func buildColumns(applications []domain.Application) []Column {
 	cols := make([]Column, 0, len(domain.Stages))
-	byStage := map[string][]PostingCard{}
-	for _, posting := range postings {
-		byStage[posting.Stage] = append(byStage[posting.Stage], buildCard(posting))
+	byStage := map[string][]ApplicationCard{}
+	for _, app := range applications {
+		byStage[app.Stage] = append(byStage[app.Stage], buildApplicationCard(app))
 	}
 	for _, stage := range domain.Stages {
 		cards := byStage[stage.ID]
 		if cards == nil {
-			cards = []PostingCard{}
+			cards = []ApplicationCard{}
 		}
 		cols = append(cols, Column{
-			ID:       stage.ID,
-			Label:    stage.Label,
-			Count:    len(cards),
-			Postings: cards,
+			ID:           stage.ID,
+			Label:        stage.Label,
+			Count:        len(cards),
+			Applications: cards,
 		})
 	}
 	return cols
@@ -514,16 +537,38 @@ func buildCards(postings []domain.Posting) []PostingCard {
 	return out
 }
 
+func buildApplicationCard(app domain.Application) ApplicationCard {
+	card := ApplicationCard{
+		ID:           app.ID,
+		PostingID:    app.PostingID,
+		Stage:        app.Stage,
+		StageLabel:   domain.StageLabel(app.Stage),
+		Outcome:      app.Outcome,
+		OutcomeLabel: domain.OutcomeLabel(app.Outcome),
+		Posting:      buildCard(app.Posting),
+	}
+	card.Key = fmt.Sprintf("%d-%d-%s", app.ID, app.UpdatedAt.UnixNano(), app.Stage)
+	if !app.AppliedAt.IsZero() {
+		card.AppliedLabel = "applied " + ageLabel(app.AppliedAt)
+	} else {
+		card.AppliedLabel = "added " + ageLabel(app.CreatedAt)
+	}
+	card.AgeLabel = ageLabel(app.UpdatedAt)
+	if !app.NextMeeting.IsZero() {
+		card.HasMeeting = true
+		card.NextMeeting = meetingLabel(app.NextMeeting)
+	}
+	return card
+}
+
 func buildCard(posting domain.Posting) PostingCard {
-	prev, canPrev := domain.PrevStage(posting.Stage)
-	next, canNext := domain.NextStage(posting.Stage)
 	company := firstNonEmpty(posting.ATSCompany, posting.Company)
 	role := firstNonEmpty(posting.ATSTitle, posting.Role)
 	location := firstNonEmpty(posting.ATSLocation, posting.Location)
 	workplace := firstNonEmpty(posting.ATSWorkplace, posting.Workplace)
 	salary := firstNonEmpty(posting.ATSSalary, posting.Salary)
 	card := PostingCard{
-		Key:             fmt.Sprintf("%d-%d-%d-%s-%s", posting.ID, posting.UpdatedAt.UnixNano(), scoreValue(posting.Score), posting.Stage, posting.Priority),
+		Key:             fmt.Sprintf("%d-%d-%d-%t", posting.ID, posting.UpdatedAt.UnixNano(), scoreValue(posting.Score), posting.Hidden),
 		ID:              posting.ID,
 		Title:           posting.Title,
 		Company:         company,
@@ -537,9 +582,6 @@ func buildCard(posting domain.Posting) PostingCard {
 		PostedLabel:     ageLabel(posting.PostedAt),
 		RatingStatus:    posting.RatingStatus,
 		RatingLabel:     ratingLabel(posting),
-		Stage:           posting.Stage,
-		StageLabel:      domain.StageLabel(posting.Stage),
-		Priority:        posting.Priority,
 		Tech:            posting.TechStack,
 		HasTech:         len(posting.TechStack) > 0,
 		IsJobPosting:    posting.IsJobPosting != nil && *posting.IsJobPosting,
@@ -548,10 +590,7 @@ func buildCard(posting domain.Posting) PostingCard {
 		ErrorText:       posting.RatingError,
 		MetaLabel:       strings.Join(nonEmpty(ratingLabel(posting), ageLabel(posting.PostedAt), firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), posting.Author), " · "),
 		URL:             posting.URL,
-		PrevStage:       prev,
-		NextStage:       next,
-		CanPrev:         canPrev,
-		CanNext:         canNext,
+		Hidden:          posting.Hidden,
 		ATSHas:          posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
 		ATSProvider:     posting.ATSProvider,
 		ATSLabel:        atsLabel(posting.ATSProvider),
@@ -581,17 +620,22 @@ func buildCard(posting domain.Posting) PostingCard {
 
 func buildStats(stats domain.Stats) StatsView {
 	v := StatsView{
-		Total:      stats.Total,
-		Active:     stats.Active,
-		Backlog:    stats.Backlog,
-		Pending:    stats.PendingRatings,
-		Running:    stats.RunningRatings,
-		Failed:     stats.FailedRatings,
-		Rated:      stats.DoneRatings,
-		ATSPending: stats.ATSPending,
-		ATSOpen:    stats.ATSOpen,
-		ATSClosed:  stats.ATSClosed,
-		ATSError:   stats.ATSError,
+		Postings:     stats.Postings,
+		ToApply:      stats.ToApply,
+		Applied:      stats.Applied,
+		Interviewing: stats.Interviewing,
+		Offer:        stats.Offer,
+		Closed:       stats.Closed,
+		Open:         stats.OpenApplications,
+		Submissions:  stats.SubmissionsThisWeek,
+		Pending:      stats.PendingRatings,
+		Running:      stats.RunningRatings,
+		Failed:       stats.FailedRatings,
+		Rated:        stats.DoneRatings,
+		ATSPending:   stats.ATSPending,
+		ATSOpen:      stats.ATSOpen,
+		ATSClosed:    stats.ATSClosed,
+		ATSError:     stats.ATSError,
 	}
 	inFlight := stats.PendingRatings + stats.RunningRatings
 	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0
@@ -600,7 +644,7 @@ func buildStats(stats domain.Stats) StatsView {
 	}
 	if inFlight > 0 {
 		v.HasProgress = true
-		v.ProgressLabel = fmt.Sprintf("Rating %d of %d", stats.DoneRatings, stats.Total)
+		v.ProgressLabel = fmt.Sprintf("Rating %d of %d", stats.DoneRatings, stats.Postings)
 	}
 	if stats.CostUSD > 0 {
 		v.CostLabel = fmt.Sprintf("$%.2f", stats.CostUSD)
@@ -609,9 +653,10 @@ func buildStats(stats domain.Stats) StatsView {
 	if tokens > 0 {
 		v.TokensLabel = humanTokens(tokens)
 	}
-	v.ActiveLabel = fmt.Sprintf("%d active", stats.Active)
-	v.SummaryLabel = fmt.Sprintf("%d total · %d on the board · %d in the backlog", stats.Total, stats.Active, stats.Backlog)
-	v.BacklogLabel = postingsLabel(stats.Backlog)
+	v.FunnelLabel = fmt.Sprintf("%d to apply · %d applied · %d interviewing · %d offers · %d closed",
+		stats.ToApply, stats.Applied, stats.Interviewing, stats.Offer, stats.Closed)
+	v.SummaryLabel = fmt.Sprintf("%d postings · %d applications · %d submitted this week",
+		stats.Postings, stats.ToApply+stats.Applied+stats.Interviewing+stats.Offer+stats.Closed, stats.SubmissionsThisWeek)
 	if stats.FailedRatings == 1 {
 		v.FailedLabel = "1 rating failed."
 	} else {
@@ -669,7 +714,7 @@ func buildSettings(cfg store.Settings, keyFromEnv bool) SettingsView {
 		Model:           cfg.OpenRouterModel,
 		Threshold:       cfg.Threshold,
 		ThresholdText:   fmt.Sprintf("%d", cfg.Threshold),
-		AutoPromote:     cfg.AutoPromote,
+		AutoAdd:         cfg.AutoAdd,
 		Preferences:     cfg.Preferences,
 		ResumeJSON:      cfg.ResumeJSON,
 		KeySet:          strings.TrimSpace(cfg.OpenRouterKey) != "",
@@ -724,10 +769,7 @@ func buildDetail(posting domain.Posting) PostingDetail {
 		Source:          posting.SourcePlugin,
 		SourceLabel:     firstNonEmpty(posting.SourceLabel, posting.SourcePlugin),
 		PostedLabel:     ageLabel(posting.PostedAt),
-		Stage:           posting.Stage,
-		StageLabel:      domain.StageLabel(posting.Stage),
-		Priority:        posting.Priority,
-		PriorityLocked:  posting.PriorityLocked,
+		Hidden:          posting.Hidden,
 		Score:           prev.Score,
 		HasScore:        prev.HasScore,
 		ScoreClass:      prev.ScoreClass,
@@ -1081,7 +1123,6 @@ func buildCompanyDetail(detail domain.CompanyDetail) CompanyDetail {
 		Website:        row.Website,
 		HasWebsite:     row.HasWebsite,
 		Notes:          detail.Notes,
-		AppliedOn:      detail.AppliedOn,
 		Applied:        row.Applied,
 		AppliedLabel:   row.AppliedLabel,
 		CreatedLabel:   companySeenLabel(detail.CreatedAt),
@@ -1098,17 +1139,21 @@ func buildCompanyDetail(detail domain.CompanyDetail) CompanyDetail {
 	}
 	for _, posting := range detail.Postings {
 		card := CompanyPostingRow{
-			PostingID:    posting.PostingID,
-			Title:        posting.Title,
-			DisplayTitle: firstNonEmpty(posting.Role, posting.Title),
-			Company:      posting.Company,
-			Role:         posting.Role,
-			Stage:        posting.Stage,
-			StageLabel:   domain.StageLabel(posting.Stage),
-			Source:       shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
-			PostedLabel:  ageLabel(posting.PostedAt),
-			RatingStatus: posting.RatingStatus,
+			PostingID:        posting.PostingID,
+			ApplicationID:    posting.ApplicationID,
+			HasApplication:   posting.ApplicationID != 0,
+			Title:            posting.Title,
+			DisplayTitle:     firstNonEmpty(posting.Role, posting.Title),
+			Company:          posting.Company,
+			Role:             posting.Role,
+			ApplicationStage: posting.ApplicationStage,
+			Outcome:          posting.Outcome,
+			Source:           shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
+			PostedLabel:      ageLabel(posting.PostedAt),
+			RatingStatus:     posting.RatingStatus,
 		}
+		card.ApplicationStageLabel = applicationStageLabel(posting.ApplicationStage)
+		card.OutcomeLabel = domain.OutcomeLabel(posting.Outcome)
 		if posting.Score != nil {
 			card.Score = *posting.Score
 			card.HasScore = true
@@ -1193,18 +1238,22 @@ func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 	}
 	for _, posting := range detail.Postings {
 		card := RecruiterPostingRow{
-			Key:          fmt.Sprintf("%d-%s-%d", posting.PostingID, posting.Stage, scoreValue(posting.Score)),
-			PostingID:    posting.PostingID,
-			Title:        posting.Title,
-			DisplayTitle: firstNonEmpty(posting.Role, posting.Title),
-			Company:      posting.Company,
-			Role:         posting.Role,
-			Stage:        posting.Stage,
-			StageLabel:   domain.StageLabel(posting.Stage),
-			Source:       shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
-			PostedLabel:  ageLabel(posting.PostedAt),
-			RatingStatus: posting.RatingStatus,
+			Key:              fmt.Sprintf("%d-%s-%d", posting.PostingID, posting.ApplicationStage, scoreValue(posting.Score)),
+			PostingID:        posting.PostingID,
+			ApplicationID:    posting.ApplicationID,
+			HasApplication:   posting.ApplicationID != 0,
+			Title:            posting.Title,
+			DisplayTitle:     firstNonEmpty(posting.Role, posting.Title),
+			Company:          posting.Company,
+			Role:             posting.Role,
+			ApplicationStage: posting.ApplicationStage,
+			Outcome:          posting.Outcome,
+			Source:           shortSource(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin)),
+			PostedLabel:      ageLabel(posting.PostedAt),
+			RatingStatus:     posting.RatingStatus,
 		}
+		card.ApplicationStageLabel = applicationStageLabel(posting.ApplicationStage)
+		card.OutcomeLabel = domain.OutcomeLabel(posting.Outcome)
 		if posting.Score != nil {
 			card.Score = *posting.Score
 			card.HasScore = true
@@ -1296,4 +1345,314 @@ func openPostingsLabel(n int) string {
 		return "1 open posting"
 	}
 	return fmt.Sprintf("%d open postings", n)
+}
+
+// Option is one choice in a select or button group.
+type Option struct {
+	ID    string
+	Label string
+}
+
+// TimelineEntry is one item in an application's timeline.
+type TimelineEntry struct {
+	Level         int
+	Key           string
+	Kind          string
+	KindLabel     string
+	OccurredAt    time.Time
+	AtLabel       string
+	Title         string
+	Body          string
+	NoteID        int64
+	IsNote        bool
+	FromLabel     string
+	ToLabel       string
+	OutcomeLabel  string
+	IsStage       bool
+	IsSubmission  bool
+	IsOutcome     bool
+	IsCreated     bool
+	IsMeeting     bool
+	MeetingStatus string
+}
+
+// MeetingView is one meeting on the application page.
+type MeetingView struct {
+	ID            int64
+	Kind          string
+	KindLabel     string
+	StartsAt      time.Time
+	StartsLabel   string
+	StartsValue   string
+	Duration      int
+	DurationLabel string
+	Attendees     string
+	Location      string
+	Link          string
+	HasLink       bool
+	Notes         string
+	Status        string
+	StatusLabel   string
+	StatusClass   string
+	Upcoming      bool
+	Cancelled     bool
+}
+
+// SubmissionView is one browser submission attempt.
+type SubmissionView struct {
+	ID              int64
+	ProviderLabel   string
+	Status          string
+	StatusLabel     string
+	StartedLabel    string
+	SubmittedLabel  string
+	Confirmation    string
+	HasConfirmation bool
+	URL             string
+	HasError        bool
+	Error           string
+}
+
+// ApplicationDetail is the application page payload.
+type ApplicationDetail struct {
+	ID               int64
+	PostingID        int64
+	Title            string
+	DisplayTitle     string
+	Company          string
+	Role             string
+	Location         string
+	WorkplaceLabel   string
+	Salary           string
+	Score            int
+	HasScore         bool
+	ScoreClass       string
+	Verdict          string
+	Summary          string
+	Stage            string
+	StageLabel       string
+	StageOptions     []Option
+	Outcome          string
+	OutcomeLabel     string
+	OutcomeOptions   []Option
+	AppliedLabel     string
+	CreatedLabel     string
+	Posting          PostingDetail
+	Timeline         []TimelineEntry
+	MeetingKinds     []Option
+	MeetingStatuses  []Option
+	UpcomingMeetings []MeetingView
+	PastMeetings     []MeetingView
+	HasMeetings      bool
+	Submissions      []SubmissionView
+	HasSubmissions   bool
+}
+
+func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
+	posting := detail.Posting
+	card := buildCard(posting)
+	out := ApplicationDetail{
+		ID:             detail.ID,
+		PostingID:      detail.PostingID,
+		Title:          posting.Title,
+		DisplayTitle:   firstNonEmpty(posting.ATSTitle, posting.Role, posting.Title),
+		Company:        firstNonEmpty(posting.ATSCompany, posting.Company),
+		Role:           firstNonEmpty(posting.ATSTitle, posting.Role),
+		Location:       firstNonEmpty(posting.ATSLocation, posting.Location),
+		WorkplaceLabel: workplaceLabel(firstNonEmpty(posting.ATSWorkplace, posting.Workplace)),
+		Salary:         firstNonEmpty(posting.ATSSalary, posting.Salary),
+		Score:          card.Score,
+		HasScore:       card.HasScore,
+		ScoreClass:     card.ScoreClass,
+		Verdict:        verdictLabel(posting),
+		Stage:          detail.Stage,
+		StageLabel:     domain.StageLabel(detail.Stage),
+		Outcome:        detail.Outcome,
+		OutcomeLabel:   domain.OutcomeLabel(detail.Outcome),
+		AppliedLabel:   ageLabel(detail.AppliedAt),
+		CreatedLabel:   ageLabel(detail.CreatedAt),
+		Posting:        buildDetail(posting),
+	}
+	for _, stage := range domain.Stages {
+		out.StageOptions = append(out.StageOptions, Option{ID: stage.ID, Label: stage.Label})
+	}
+	out.OutcomeOptions = append(out.OutcomeOptions, Option{ID: "", Label: "No outcome"})
+	for _, outcome := range domain.Outcomes {
+		out.OutcomeOptions = append(out.OutcomeOptions, Option{ID: outcome.ID, Label: outcome.Label})
+	}
+	for _, kind := range domain.MeetingKinds {
+		out.MeetingKinds = append(out.MeetingKinds, Option{ID: kind.ID, Label: kind.Label})
+	}
+	for _, status := range domain.MeetingStatuses {
+		out.MeetingStatuses = append(out.MeetingStatuses, Option{ID: status.ID, Label: status.Label})
+	}
+	if detail.AppliedAt.IsZero() {
+		out.AppliedLabel = ""
+	}
+
+	now := time.Now()
+	for _, event := range detail.Events {
+		entry := TimelineEntry{
+			Kind:       event.Kind,
+			OccurredAt: event.OccurredAt,
+			AtLabel:    meetingLabel(event.OccurredAt),
+			Body:       event.Body,
+		}
+		switch event.Kind {
+		case domain.EventCreated:
+			entry.IsCreated = true
+			entry.KindLabel = "Created"
+			entry.Title = "Application created"
+		case domain.EventStageChanged:
+			entry.IsStage = true
+			entry.KindLabel = "Stage"
+			entry.FromLabel = domain.StageLabel(event.FromStage)
+			entry.ToLabel = domain.StageLabel(event.ToStage)
+			entry.Title = "Moved to " + entry.ToLabel
+		case domain.EventNote:
+			entry.IsNote = true
+			entry.KindLabel = "Note"
+			entry.Title = "Note"
+			entry.NoteID = event.ID
+		case domain.EventSubmission:
+			entry.IsSubmission = true
+			entry.KindLabel = "Submission"
+			entry.Title = "Application submitted"
+		case domain.EventOutcome:
+			entry.IsOutcome = true
+			entry.KindLabel = "Outcome"
+			entry.OutcomeLabel = domain.OutcomeLabel(event.Body)
+			entry.Title = "Outcome: " + entry.OutcomeLabel
+		default:
+			entry.KindLabel = event.Kind
+			entry.Title = event.Kind
+		}
+		out.Timeline = append(out.Timeline, entry)
+	}
+	for _, meeting := range detail.Meetings {
+		view := buildMeeting(meeting, now)
+		entry := TimelineEntry{
+			Kind:          "meeting",
+			KindLabel:     "Meeting",
+			OccurredAt:    meeting.StartsAt,
+			AtLabel:       view.StartsLabel,
+			Title:         view.KindLabel + " meeting",
+			Body:          meetingSummary(view),
+			IsMeeting:     true,
+			MeetingStatus: view.StatusLabel,
+		}
+		out.Timeline = append(out.Timeline, entry)
+		out.HasMeetings = true
+		if view.Upcoming {
+			out.UpcomingMeetings = append(out.UpcomingMeetings, view)
+		} else {
+			out.PastMeetings = append(out.PastMeetings, view)
+		}
+	}
+	sort.SliceStable(out.Timeline, func(i, j int) bool {
+		return out.Timeline[i].OccurredAt.After(out.Timeline[j].OccurredAt)
+	})
+	for i := range out.Timeline {
+		out.Timeline[i].Key = fmt.Sprintf("%s-%d-%d", out.Timeline[i].Kind, out.Timeline[i].OccurredAt.UnixNano(), i)
+	}
+	for _, submission := range detail.Submissions {
+		view := SubmissionView{
+			ID:              submission.ID,
+			ProviderLabel:   atsLabel(submission.Provider),
+			Status:          submission.Status,
+			StatusLabel:     submissionStatusLabel(submission.Status),
+			StartedLabel:    meetingLabel(submission.StartedAt),
+			Confirmation:    submission.Confirmation,
+			HasConfirmation: strings.TrimSpace(submission.Confirmation) != "",
+			URL:             submission.URL,
+			Error:           submission.Error,
+			HasError:        strings.TrimSpace(submission.Error) != "",
+		}
+		if !submission.SubmittedAt.IsZero() {
+			view.SubmittedLabel = meetingLabel(submission.SubmittedAt)
+		}
+		out.Submissions = append(out.Submissions, view)
+		out.HasSubmissions = true
+	}
+	return out
+}
+
+func buildMeeting(meeting domain.Meeting, now time.Time) MeetingView {
+	view := MeetingView{
+		ID:          meeting.ID,
+		Kind:        meeting.Kind,
+		KindLabel:   domain.MeetingKindLabel(meeting.Kind),
+		StartsAt:    meeting.StartsAt,
+		StartsLabel: meetingLabel(meeting.StartsAt),
+		StartsValue: meeting.StartsAt.Local().Format("2006-01-02T15:04"),
+		Duration:    meeting.DurationMinutes,
+		Attendees:   meeting.Attendees,
+		Location:    meeting.Location,
+		Link:        meeting.Link,
+		HasLink:     meeting.Link != "",
+		Notes:       meeting.Notes,
+		Status:      meeting.Status,
+		StatusLabel: domain.MeetingStatusLabel(meeting.Status),
+		StatusClass: meetingStatusClass(meeting.Status),
+		Cancelled:   meeting.Status == domain.MeetingCancelled,
+	}
+	if meeting.DurationMinutes > 0 {
+		view.DurationLabel = fmt.Sprintf("%d min", meeting.DurationMinutes)
+	}
+	view.Upcoming = meeting.Status == domain.MeetingScheduled && meeting.StartsAt.After(now)
+	return view
+}
+
+func meetingSummary(view MeetingView) string {
+	parts := nonEmpty(view.DurationLabel, view.Attendees, view.Location)
+	if view.HasLink {
+		parts = append(parts, view.Link)
+	}
+	summary := strings.Join(parts, " · ")
+	if strings.TrimSpace(view.Notes) != "" {
+		if summary != "" {
+			summary += "\n"
+		}
+		summary += view.Notes
+	}
+	return summary
+}
+
+func meetingStatusClass(status string) string {
+	switch status {
+	case domain.MeetingDone:
+		return "meeting-done"
+	case domain.MeetingCancelled:
+		return "meeting-cancelled"
+	default:
+		return "meeting-scheduled"
+	}
+}
+
+func submissionStatusLabel(status string) string {
+	switch status {
+	case "submitted":
+		return "Submitted"
+	case "failed":
+		return "Failed"
+	case "started":
+		return "Started"
+	default:
+		return status
+	}
+}
+
+func applicationStageLabel(stage string) string {
+	if strings.TrimSpace(stage) == "" {
+		return "No application"
+	}
+	return domain.StageLabel(stage)
+}
+
+// meetingLabel formats a stored timestamp for display.
+func meetingLabel(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Local().Format("Mon 2 Jan 2006 15:04")
 }

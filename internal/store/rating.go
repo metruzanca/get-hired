@@ -51,9 +51,9 @@ func (s *Store) ClaimPendingPosting(ctx context.Context) (domain.Posting, bool, 
 	return posting, true, nil
 }
 
-// CompleteRating stores a rating and, when autoPromote is on, moves a posting to
-// the board or back to the backlog. User-locked postings and postings that have left
-// the Postings stage are never moved automatically.
+// CompleteRating stores a rating and, when auto-add is on, creates a To apply
+// application for a qualifying posting. Hidden postings and postings that
+// already have an open application are left alone.
 func (s *Store) CompleteRating(
 	ctx context.Context,
 	id int64,
@@ -61,7 +61,7 @@ func (s *Store) CompleteRating(
 	raw string,
 	model string,
 	usage domain.Usage,
-	autoPromote bool,
+	autoAdd bool,
 	threshold int,
 ) error {
 	data, err := json.Marshal(rating)
@@ -125,22 +125,26 @@ func (s *Store) CompleteRating(
 		}
 	}
 
-	if autoPromote {
-		qualifies := rating.IsJobPosting && rating.Score >= threshold
-		if qualifies {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE postings SET priority = ?
-				 WHERE id = ? AND priority_locked = 0 AND stage = ?`,
-				domain.PriorityActive, id, domain.StageNew,
-			); err != nil {
+	if autoAdd && rating.IsJobPosting && rating.Score >= threshold {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO applications(posting_id, stage, created_at, updated_at)
+			 SELECT p.id, ?, ?, ? FROM postings p
+			 WHERE p.id = ? AND p.hidden = 0
+			   AND NOT EXISTS (
+			     SELECT 1 FROM applications a
+			     WHERE a.posting_id = p.id AND a.stage <> ?
+			   )`,
+			domain.StageToApply, now, now, id, domain.StageClosed,
+		)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			appID, err := res.LastInsertId()
+			if err != nil {
 				return err
 			}
-		} else {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE postings SET priority = ?
-				 WHERE id = ? AND priority_locked = 0 AND stage = ?`,
-				domain.PriorityBacklog, id, domain.StageNew,
-			); err != nil {
+			if err := insertEventTx(ctx, tx, appID, domain.EventCreated, "", "", "", now); err != nil {
 				return err
 			}
 		}

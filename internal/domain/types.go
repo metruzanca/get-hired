@@ -3,20 +3,45 @@ package domain
 
 import "time"
 
-// Board stages, in kanban order.
+// Application stages, in kanban order.
 const (
-	StageNew          = "new"
-	StageShortlist    = "shortlist"
+	StageToApply      = "to_apply"
 	StageApplied      = "applied"
 	StageInterviewing = "interviewing"
 	StageOffer        = "offer"
 	StageClosed       = "closed"
 )
 
-// Priorities control whether a posting is on the board or in the backlog.
+// Outcomes for a closed application.
 const (
-	PriorityActive  = "active"
-	PriorityBacklog = "backlog"
+	OutcomeRejected = "rejected"
+	OutcomeWithdrew = "withdrew"
+	OutcomeGhosted  = "ghosted"
+	OutcomeAccepted = "accepted"
+)
+
+// Meeting kinds.
+const (
+	MeetingCall      = "call"
+	MeetingScreening = "screening"
+	MeetingTechnical = "technical"
+	MeetingOnsite    = "onsite"
+)
+
+// Meeting statuses.
+const (
+	MeetingScheduled = "scheduled"
+	MeetingDone      = "done"
+	MeetingCancelled = "cancelled"
+)
+
+// Application event kinds.
+const (
+	EventCreated      = "created"
+	EventStageChanged = "stage_changed"
+	EventNote         = "note"
+	EventSubmission   = "submission"
+	EventOutcome      = "outcome"
 )
 
 // Rating statuses.
@@ -73,14 +98,68 @@ type StageInfo struct {
 	Label string
 }
 
-// Stages is the kanban order.
+// Stages is the application kanban order.
 var Stages = []StageInfo{
-	{ID: StageNew, Label: "New"},
-	{ID: StageShortlist, Label: "Shortlist"},
+	{ID: StageToApply, Label: "To apply"},
 	{ID: StageApplied, Label: "Applied"},
 	{ID: StageInterviewing, Label: "Interviewing"},
 	{ID: StageOffer, Label: "Offer"},
 	{ID: StageClosed, Label: "Closed"},
+}
+
+var Outcomes = []StageInfo{
+	{ID: OutcomeRejected, Label: "Rejected"},
+	{ID: OutcomeWithdrew, Label: "Withdrew"},
+	{ID: OutcomeGhosted, Label: "Ghosted"},
+	{ID: OutcomeAccepted, Label: "Accepted"},
+}
+
+var MeetingKinds = []StageInfo{
+	{ID: MeetingCall, Label: "Call"},
+	{ID: MeetingScreening, Label: "Screening"},
+	{ID: MeetingTechnical, Label: "Technical"},
+	{ID: MeetingOnsite, Label: "Onsite"},
+}
+
+var MeetingStatuses = []StageInfo{
+	{ID: MeetingScheduled, Label: "Scheduled"},
+	{ID: MeetingDone, Label: "Done"},
+	{ID: MeetingCancelled, Label: "Cancelled"},
+}
+
+func ValidOutcome(id string) bool { return id == "" || validIn(Outcomes, id) }
+
+func ValidMeetingKind(id string) bool { return validIn(MeetingKinds, id) }
+
+func ValidMeetingStatus(id string) bool { return validIn(MeetingStatuses, id) }
+
+func OutcomeLabel(id string) string { return labelFor(Outcomes, id) }
+
+func MeetingKindLabel(id string) string { return labelFor(MeetingKinds, id) }
+
+func MeetingStatusLabel(id string) string { return labelFor(MeetingStatuses, id) }
+
+func validIn(list []StageInfo, id string) bool {
+	for _, s := range list {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func labelFor(list []StageInfo, id string) string {
+	for _, s := range list {
+		if s.ID == id {
+			return s.Label
+		}
+	}
+	return id
+}
+
+// IsOpenStage reports whether an application in this stage is in progress.
+func IsOpenStage(id string) bool {
+	return id == StageApplied || id == StageInterviewing || id == StageOffer
 }
 
 func ValidStage(id string) bool {
@@ -157,9 +236,7 @@ type Posting struct {
 	Author           string
 	PostedAt         time.Time
 	Links            []string
-	Stage            string
-	Priority         string
-	PriorityLocked   bool
+	Hidden           bool
 	RatingStatus     string
 	RatingAttempts   int
 	RatingError      string
@@ -255,18 +332,19 @@ type Company struct {
 
 // CompanyPosting is one posting in a company's history.
 type CompanyPosting struct {
-	PostingID    int64
-	Title        string
-	Company      string
-	Role         string
-	Stage        string
-	SourcePlugin string
-	SourceLabel  string
-	PostedAt     time.Time
-	Score        *int
-	RatingStatus string
-	Priority     string
-	URL          string
+	PostingID        int64
+	ApplicationID    int64
+	Title            string
+	Company          string
+	Role             string
+	ApplicationStage string
+	Outcome          string
+	SourcePlugin     string
+	SourceLabel      string
+	PostedAt         time.Time
+	Score            *int
+	RatingStatus     string
+	URL              string
 }
 
 // CompanyDetail is a company with its full posting history.
@@ -294,18 +372,19 @@ type Recruiter struct {
 
 // RecruiterPosting is one posting supplied by a recruiter.
 type RecruiterPosting struct {
-	PostingID    int64
-	Title        string
-	Company      string
-	Role         string
-	Stage        string
-	SourcePlugin string
-	SourceLabel  string
-	PostedAt     time.Time
-	Score        *int
-	RatingStatus string
-	Priority     string
-	URL          string
+	PostingID        int64
+	ApplicationID    int64
+	Title            string
+	Company          string
+	Role             string
+	ApplicationStage string
+	Outcome          string
+	SourcePlugin     string
+	SourceLabel      string
+	PostedAt         time.Time
+	Score            *int
+	RatingStatus     string
+	URL              string
 }
 
 // RecruiterDetail is a recruiter with its posting history.
@@ -341,25 +420,104 @@ type ManualPostingInput struct {
 	URL         string
 	Body        string
 	RecruiterID int64
-	Stage       string
-	Priority    string
 	PostedAt    time.Time
 }
 
-// Stats summarizes the whole board for the header.
+// Application is one pursuit of a posting.
+type Application struct {
+	ID          int64
+	PostingID   int64
+	Stage       string
+	Outcome     string
+	AppliedAt   time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	NextMeeting time.Time
+	Posting     Posting
+}
+
+// ApplicationEvent is one moment in an application's history.
+type ApplicationEvent struct {
+	ID            int64
+	ApplicationID int64
+	Kind          string
+	FromStage     string
+	ToStage       string
+	Body          string
+	OccurredAt    time.Time
+	EditedAt      time.Time
+}
+
+// Meeting is one scheduled conversation with an employer.
+type Meeting struct {
+	ID              int64
+	ApplicationID   int64
+	Kind            string
+	StartsAt        time.Time
+	DurationMinutes int
+	Attendees       string
+	Location        string
+	Link            string
+	Notes           string
+	Status          string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// Submission is one stored browser submission attempt.
+type Submission struct {
+	ID            int64
+	ApplicationID int64
+	Provider      string
+	Status        string
+	URL           string
+	Confirmation  string
+	Error         string
+	AnswersJSON   string
+	StartedAt     time.Time
+	SubmittedAt   time.Time
+}
+
+// ApplicationDetail is an application with its timeline.
+type ApplicationDetail struct {
+	Application
+	Events      []ApplicationEvent
+	Meetings    []Meeting
+	Submissions []Submission
+}
+
+// MeetingInput is the create and edit payload for a meeting.
+type MeetingInput struct {
+	Kind            string
+	StartsAt        time.Time
+	DurationMinutes int
+	Attendees       string
+	Location        string
+	Link            string
+	Notes           string
+	Status          string
+}
+
+// Stats summarizes the whole funnel for the header.
 type Stats struct {
-	Total            int
-	Active           int
-	Backlog          int
-	PendingRatings   int
-	RunningRatings   int
-	FailedRatings    int
-	DoneRatings      int
-	PromptTokens     int
-	CompletionTokens int
-	CostUSD          float64
-	ATSPending       int
-	ATSOpen          int
-	ATSClosed        int
-	ATSError         int
+	Postings            int
+	HiddenPostings      int
+	ToApply             int
+	Applied             int
+	Interviewing        int
+	Offer               int
+	Closed              int
+	OpenApplications    int
+	SubmissionsThisWeek int
+	PendingRatings      int
+	RunningRatings      int
+	FailedRatings       int
+	DoneRatings         int
+	PromptTokens        int
+	CompletionTokens    int
+	CostUSD             float64
+	ATSPending          int
+	ATSOpen             int
+	ATSClosed           int
+	ATSError            int
 }

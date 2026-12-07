@@ -105,19 +105,22 @@ func ensureCompanyTx(ctx context.Context, tx *sql.Tx, name string) (int64, error
 }
 
 const companySelect = `
-	SELECT c.id, c.name, c.website, c.notes, c.applied_on, c.created_at, c.updated_at,
+	SELECT c.id, c.name, c.website, c.notes,
+	       COALESCE(substr(MIN(NULLIF(a.applied_at, '')), 1, 10), ''),
+	       c.created_at, c.updated_at,
 	       COUNT(DISTINCT l.id), COUNT(DISTINCT l.source_id),
-	       COALESCE(SUM(CASE WHEN l.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
+	       COALESCE(SUM(CASE WHEN a.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
 	       MIN(NULLIF(l.posted_at, '')), MAX(NULLIF(l.posted_at, ''))
 	FROM companies c
-	LEFT JOIN postings l ON l.company_id = c.id`
+	LEFT JOIN postings l ON l.company_id = c.id
+	LEFT JOIN applications a ON a.posting_id = l.id`
 
 // ListCompanies returns companies with their posting and source counts. Applied
 // companies sort first, then the most recently seen, then name.
 func (s *Store) ListCompanies(ctx context.Context) ([]domain.Company, error) {
 	rows, err := s.db.QueryContext(ctx, companySelect+`
 		GROUP BY c.id
-		ORDER BY CASE WHEN c.applied_on <> '' THEN 0 ELSE 1 END,
+		ORDER BY CASE WHEN MIN(NULLIF(a.applied_at, '')) IS NULL THEN 1 ELSE 0 END,
 		         CASE WHEN MAX(NULLIF(l.posted_at, '')) IS NULL THEN 1 ELSE 0 END,
 		         MAX(NULLIF(l.posted_at, '')) DESC,
 		         c.name COLLATE NOCASE`)
@@ -172,10 +175,15 @@ func (s *Store) GetCompany(ctx context.Context, id int64) (domain.CompanyDetail,
 	}
 
 	postingRows, err := s.db.QueryContext(ctx, `
-		SELECT l.id, l.title, l.company, l.role, l.stage, s.plugin, s.label,
-		       l.posted_at, l.score, l.rating_status, l.priority, l.url
+		SELECT l.id, COALESCE(a.id, 0), l.title, l.company, l.role,
+		       COALESCE(a.stage, ''), COALESCE(a.outcome, ''),
+		       s.plugin, s.label, l.posted_at, l.score, l.rating_status, l.url
 		FROM postings l
 		JOIN sources s ON s.id = l.source_id
+		LEFT JOIN applications a ON a.id = (
+		  SELECT id FROM applications WHERE posting_id = l.id
+		  ORDER BY CASE WHEN stage <> 'closed' THEN 0 ELSE 1 END, id DESC LIMIT 1
+		)
 		WHERE l.company_id = ?
 		ORDER BY l.posted_at DESC, l.id DESC`, id)
 	if err != nil {
@@ -188,9 +196,10 @@ func (s *Store) GetCompany(ctx context.Context, id int64) (domain.CompanyDetail,
 		var posted string
 		var score sql.NullInt64
 		if err := postingRows.Scan(
-			&posting.PostingID, &posting.Title, &posting.Company, &posting.Role, &posting.Stage,
+			&posting.PostingID, &posting.ApplicationID, &posting.Title, &posting.Company, &posting.Role,
+			&posting.ApplicationStage, &posting.Outcome,
 			&posting.SourcePlugin, &posting.SourceLabel, &posted, &score,
-			&posting.RatingStatus, &posting.Priority, &posting.URL,
+			&posting.RatingStatus, &posting.URL,
 		); err != nil {
 			return domain.CompanyDetail{}, err
 		}
@@ -247,10 +256,9 @@ func (s *Store) companyAliases(ctx context.Context) (map[int64][]string, error) 
 
 // CompanyInput is the manual create form.
 type CompanyInput struct {
-	Name      string
-	Website   string
-	Notes     string
-	AppliedOn string
+	Name    string
+	Website string
+	Notes   string
 }
 
 // CreateCompanyResult reports whether the company was new.
@@ -295,10 +303,10 @@ func (s *Store) CreateCompany(ctx context.Context, in CompanyInput) (CreateCompa
 
 	now := dbTime(time.Now())
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO companies(name, normalized_name, website, notes, applied_on, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO companies(name, normalized_name, website, notes, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?)`,
 		name, normalized, strings.TrimSpace(in.Website), strings.TrimSpace(in.Notes),
-		strings.TrimSpace(in.AppliedOn), now, now,
+		now, now,
 	)
 	if err != nil {
 		return CreateCompanyResult{}, err
@@ -314,28 +322,12 @@ func (s *Store) CreateCompany(ctx context.Context, in CompanyInput) (CreateCompa
 }
 
 // SaveCompany updates the editable company metadata.
-func (s *Store) SaveCompany(ctx context.Context, id int64, website, notes, appliedOn string) error {
+func (s *Store) SaveCompany(ctx context.Context, id int64, website, notes string) error {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE companies SET website = ?, notes = ?, applied_on = ?, updated_at = ?
+		`UPDATE companies SET website = ?, notes = ?, updated_at = ?
 		 WHERE id = ?`,
-		strings.TrimSpace(website), strings.TrimSpace(notes), strings.TrimSpace(appliedOn),
+		strings.TrimSpace(website), strings.TrimSpace(notes),
 		dbTime(time.Now()), id,
-	)
-	if err != nil {
-		return err
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
-}
-
-// SetCompanyApplied sets or clears the manual applied date.
-func (s *Store) SetCompanyApplied(ctx context.Context, id int64, appliedOn string) error {
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE companies SET applied_on = ?, updated_at = ? WHERE id = ?`,
-		strings.TrimSpace(appliedOn), dbTime(time.Now()), id,
 	)
 	if err != nil {
 		return err
@@ -440,16 +432,16 @@ func mergeCompanyTx(ctx context.Context, tx *sql.Tx, from, to int64) error {
 	if from == to {
 		return nil
 	}
-	var fromName, fromNormalized, fromWebsite, fromNotes, fromApplied string
+	var fromName, fromNormalized, fromWebsite, fromNotes string
 	if err := tx.QueryRowContext(ctx,
-		`SELECT name, normalized_name, website, notes, applied_on FROM companies WHERE id = ?`, from,
-	).Scan(&fromName, &fromNormalized, &fromWebsite, &fromNotes, &fromApplied); err != nil {
+		`SELECT name, normalized_name, website, notes FROM companies WHERE id = ?`, from,
+	).Scan(&fromName, &fromNormalized, &fromWebsite, &fromNotes); err != nil {
 		return err
 	}
-	var toWebsite, toNotes, toApplied string
+	var toWebsite, toNotes string
 	if err := tx.QueryRowContext(ctx,
-		`SELECT website, notes, applied_on FROM companies WHERE id = ?`, to,
-	).Scan(&toWebsite, &toNotes, &toApplied); err != nil {
+		`SELECT website, notes FROM companies WHERE id = ?`, to,
+	).Scan(&toWebsite, &toNotes); err != nil {
 		return err
 	}
 
@@ -464,11 +456,6 @@ func mergeCompanyTx(ctx context.Context, tx *sql.Tx, from, to int64) error {
 	if strings.TrimSpace(website) == "" {
 		website = fromWebsite
 	}
-	applied := toApplied
-	if applied == "" || (fromApplied != "" && fromApplied < applied) {
-		applied = fromApplied
-	}
-
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE postings SET company_id = ? WHERE company_id = ?`, to, from,
 	); err != nil {
@@ -490,8 +477,8 @@ func mergeCompanyTx(ctx context.Context, tx *sql.Tx, from, to int64) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE companies SET website = ?, notes = ?, applied_on = ?, updated_at = ? WHERE id = ?`,
-		website, notes, applied, now, to,
+		`UPDATE companies SET website = ?, notes = ?, updated_at = ? WHERE id = ?`,
+		website, notes, now, to,
 	); err != nil {
 		return err
 	}

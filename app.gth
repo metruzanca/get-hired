@@ -3,16 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/metruzanca/get-hired/internal/app"
+	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/gothic"
 )
-
-type StageOption struct {
-	ID    string
-	Label string
-}
 
 type ScoreBadgeProps struct {
 	Score int
@@ -20,16 +17,17 @@ type ScoreBadgeProps struct {
 	Class string
 }
 
-type PostingCardProps struct {
-	Posting app.PostingCard
+type ApplicationCardProps struct {
+	Card app.ApplicationCard
 }
 
 type BoardColumnProps struct {
 	Column app.Column
 }
 
-type BacklogRowProps struct {
+type PostingRowProps struct {
 	Posting app.PostingCard
+	Hidden  bool
 }
 
 type CompanyRowProps struct {
@@ -57,14 +55,14 @@ type ModalProps struct {
 }
 
 type Model struct {
-	Tab   string
+	Tab          string
 	ErrorMessage string
-	Flash string
+	Flash        string
 
 	BoardAll     []app.Column
 	Board        []app.Column
-	BacklogAll   []app.PostingCard
-	Backlog      []app.PostingCard
+	PostingsAll  []app.PostingCard
+	Postings     []app.PostingCard
 	CompaniesAll []app.CompanyRow
 	Companies    []app.CompanyRow
 	CompanyStats app.CompanyStatsView
@@ -77,19 +75,21 @@ type Model struct {
 	RecruiterQuery string
 	RecruiterFilter string
 	Stats        app.StatsView
-	Sources       []app.SourceRow
-	Plugins       []app.PluginRow
-	PluginDir     string
+	Sources      []app.SourceRow
+	Plugins      []app.PluginRow
+	PluginDir    string
 	PluginDirErr string
 	Settings     app.SettingsView
 
-	BoardQuery   string
-	BacklogQuery string
+	BoardQuery    string
+	PostingsQuery string
+	PostingsFilter string
 
-	DetailOpen    bool
-	DetailLoading bool
-	Detail        app.PostingDetail
-	StageOptions  []StageOption
+	PostingDetail    app.PostingDetail
+	PostingDetailErr string
+
+	Application    app.ApplicationDetail
+	ApplicationErr string
 
 	ApplyOpen    bool
 	ApplyLoading bool
@@ -102,7 +102,6 @@ type Model struct {
 	CompanyDetail     app.CompanyDetail
 	CompanyWebsite    string
 	CompanyNotes      string
-	CompanyAppliedOn  string
 	CompanyMetaDirty  bool
 	CompanyMetaSaving bool
 	CompanyMetaError  string
@@ -114,7 +113,6 @@ type Model struct {
 	AddCompanyName      string
 	AddCompanyWebsite   string
 	AddCompanyNotes     string
-	AddCompanyAppliedOn string
 	AddCompanyError     string
 	AddCompanySaving    bool
 	AddCompanyDirty     bool
@@ -154,13 +152,32 @@ type Model struct {
 	AddPostingURL          string
 	AddPostingBody         string
 	AddPostingRecruiterID  int64
-	AddPostingStage        string
-	AddPostingPriority     string
 	AddPostingError        string
 	AddPostingSaving       bool
 	AddPostingDirty        bool
 
-	DetailRecruiterID   int64
+	DetailRecruiterID int64
+
+	NoteDraft      string
+	NoteEditingID  int64
+	NoteEditText   string
+	NoteSaving     bool
+	NoteError      string
+
+	MeetingFormOpen   bool
+	MeetingEditingID  int64
+	MeetingKind       string
+	MeetingStarts     string
+	MeetingDuration   string
+	MeetingAttendees  string
+	MeetingLocation   string
+	MeetingLink       string
+	MeetingNotes      string
+	MeetingStatus     string
+	MeetingError      string
+	MeetingSaving     bool
+
+	OutcomeSaving bool
 
 	Syncing     bool
 	SyncMessage string
@@ -171,7 +188,7 @@ type Model struct {
 	SettingsClearKey    bool
 	SettingsModel       string
 	SettingsThreshold   string
-	SettingsAutoPromote bool
+	SettingsAutoAdd     bool
 	SettingsResumeJSON  string
 	SettingsPreferences string
 	SettingsRedditSession     string
@@ -198,7 +215,8 @@ type RefreshRequested struct{}
 type SnapshotLoaded struct{ Data app.Snapshot }
 type SnapshotFailed struct{ Message string }
 type BoardSearchChanged struct{ Text string }
-type BacklogSearchChanged struct{ Text string }
+type PostingsSearchChanged struct{ Text string }
+type PostingsFilterChanged struct{ Filter string }
 
 type SyncAllClicked struct{}
 type SyncOneClicked struct{ ID int64 }
@@ -206,13 +224,44 @@ type SyncDone struct{ Summary app.SyncSummary }
 type SyncOneDone struct{ Result app.SyncResult }
 type SyncFailed struct{ Message string }
 
-type CardClicked struct{ ID int64 }
-type DrawerClosed struct{}
-type DetailLoaded struct{ Detail app.PostingDetail }
-type DetailFailed struct {
+type PostingClicked struct{ ID int64 }
+type ApplicationClicked struct{ ID int64 }
+type PostingLoaded struct{ Detail app.PostingDetail }
+type PostingFailed struct {
 	ID      int64
 	Message string
 }
+type ApplicationLoaded struct{ Detail app.ApplicationDetail }
+type ApplicationFailed struct {
+	ID      int64
+	Message string
+}
+
+type SetHiddenClicked struct {
+	ID     int64
+	Hidden bool
+}
+type OutcomeChanged struct{ Outcome string }
+
+type NoteDraftChanged struct{ Text string }
+type NoteSubmitClicked struct{}
+type NoteEditClicked struct{ ID int64 }
+type NoteEditChanged struct{ Text string }
+type NoteEditCancelled struct{}
+type NoteSaveClicked struct{}
+type NoteDeleteClicked struct{ ID int64 }
+
+type MeetingFormToggled struct{}
+type MeetingEditClicked struct{ ID int64 }
+type MeetingFormCancelled struct{}
+type MeetingFieldChanged struct {
+	Field string
+	Text  string
+}
+type MeetingSaveClicked struct{}
+type MeetingDeleteClicked struct{ ID int64 }
+type MeetingSaved struct{ Detail app.ApplicationDetail }
+type MeetingFailed struct{ Message string }
 
 type ApplyStartClicked struct{ ID int64 }
 type ApplyFieldChanged struct {
@@ -225,12 +274,14 @@ type ApplyConfirmClicked struct{}
 type ApplyCancelClicked struct{}
 type ApplyLoaded struct{ View app.ApplyView }
 type ApplyFailed struct{ Message string }
+type ApplyDoneClicked struct{}
+type OutcomeSaved struct{ ID int64 }
+type NoteSaved struct{ Detail app.ApplicationDetail }
+type NoteFailed struct{ Message string }
 type MoveClicked struct {
 	ID    int64
 	Stage string
 }
-type PromoteClicked struct{ ID int64 }
-type DemoteClicked struct{ ID int64 }
 type RatePostingClicked struct{ ID int64 }
 type ATSRecheckClicked struct{ ID int64 }
 type ATSRecheckAllClicked struct{}
@@ -251,7 +302,7 @@ type SettingsKeyChanged struct{ Text string }
 type SettingsClearKeyChanged struct{ Checked bool }
 type SettingsModelChanged struct{ Text string }
 type SettingsThresholdChanged struct{ Text string }
-type SettingsAutoPromoteChanged struct{ Checked bool }
+type SettingsAutoAddChanged struct{ Checked bool }
 type SettingsResumeChanged struct{ Text string }
 type SettingsPreferencesChanged struct{ Text string }
 type SettingsRedditSessionChanged struct{ Text string }
@@ -282,14 +333,9 @@ type CompanyFailed struct {
 }
 type CompanyWebsiteChanged struct{ Text string }
 type CompanyNotesChanged struct{ Text string }
-type CompanyAppliedOnChanged struct{ Text string }
 type CompanySaveClicked struct{}
 type CompanyMetaSaved struct{ Detail app.CompanyDetail }
 type CompanySaveFailed struct{ Message string }
-type CompanyMarkAppliedClicked struct{}
-type CompanyClearAppliedClicked struct{}
-type CompanyAppliedDone struct{ Detail app.CompanyDetail }
-type CompanyAppliedFailed struct{ Message string }
 type CompanyRenameChanged struct{ Text string }
 type CompanyRenameClicked struct{}
 type CompanyRenamed struct{ Detail app.CompanyDetail }
@@ -299,7 +345,6 @@ type AddCompanyBackdropClicked struct{}
 type AddCompanyNameChanged struct{ Text string }
 type AddCompanyWebsiteChanged struct{ Text string }
 type AddCompanyNotesChanged struct{ Text string }
-type AddCompanyAppliedOnChanged struct{ Text string }
 type AddCompanySubmitted struct{}
 type AddCompanyDone struct {
 	Result app.CompanyCreated
@@ -348,8 +393,6 @@ type AddPostingFieldChanged struct {
 	Text  string
 }
 type AddPostingRecruiterChanged struct{ ID int64 }
-type AddPostingStageChanged struct{ Stage string }
-type AddPostingPriorityChanged struct{ Priority string }
 type AddPostingSubmitted struct{}
 type AddPostingDone struct {
 	ID     int64
@@ -364,9 +407,17 @@ type Procedures interface {
 	Snapshot(ctx context.Context) (app.Snapshot, error)
 	SyncAll(ctx context.Context) (app.SyncSummary, error)
 	SyncSource(ctx context.Context, id int64) (app.SyncResult, error)
-	MovePosting(ctx context.Context, id int64, stage string) error
-	SetPriority(ctx context.Context, id int64, priority string) error
+	MoveApplication(ctx context.Context, id int64, stage string) error
+	SetApplicationOutcome(ctx context.Context, id int64, outcome string) error
+	SetPostingHidden(ctx context.Context, id int64, hidden bool) error
 	GetPosting(ctx context.Context, id int64) (app.PostingDetail, error)
+	GetApplication(ctx context.Context, id int64) (app.ApplicationDetail, error)
+	AddNote(ctx context.Context, applicationID int64, body string) (app.ApplicationDetail, error)
+	UpdateNote(ctx context.Context, applicationID int64, noteID int64, body string) (app.ApplicationDetail, error)
+	DeleteNote(ctx context.Context, applicationID int64, noteID int64) (app.ApplicationDetail, error)
+	AddMeeting(ctx context.Context, applicationID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string) (app.ApplicationDetail, error)
+	UpdateMeeting(ctx context.Context, applicationID int64, meetingID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string, status string) (app.ApplicationDetail, error)
+	DeleteMeeting(ctx context.Context, applicationID int64, meetingID int64) (app.ApplicationDetail, error)
 	StartApplication(ctx context.Context, postingID int64) (app.ApplyView, error)
 	AnswerApplication(ctx context.Context, sessionID string, fields []app.ApplyField) (app.ApplyView, error)
 	SubmitApplication(ctx context.Context, sessionID string) (app.ApplyView, error)
@@ -378,19 +429,17 @@ type Procedures interface {
 	RateAll(ctx context.Context) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
-	CreatePosting(ctx context.Context, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string, recruiterID int64, stage string, priority string) (int64, error)
+	CreatePosting(ctx context.Context, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string, recruiterID int64) (int64, error)
 	CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error)
 	SaveRecruiter(ctx context.Context, id int64, name string, agency string, email string, phone string, url string, notes string) error
 	DeleteRecruiter(ctx context.Context, id int64) error
 	GetRecruiter(ctx context.Context, id int64) (app.RecruiterDetail, error)
 	SetPostingRecruiter(ctx context.Context, postingID int64, recruiterID int64) error
 	GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error)
-	CreateCompany(ctx context.Context, name string, website string, notes string, appliedOn string) (app.CompanyCreated, error)
-	SaveCompany(ctx context.Context, id int64, website string, notes string, appliedOn string) error
+	CreateCompany(ctx context.Context, name string, website string, notes string) (app.CompanyCreated, error)
+	SaveCompany(ctx context.Context, id int64, website string, notes string) error
 	RenameCompany(ctx context.Context, id int64, name string) (int64, error)
-	MarkCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
-	ClearCompanyApplied(ctx context.Context, id int64) (app.CompanyDetail, error)
-	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoPromote bool, resumeJSON string, preferences string, redditSession string, clearRedditSession bool) error
+	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoAdd bool, resumeJSON string, preferences string, redditSession string, clearRedditSession bool) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
 	GenerateResumePDF(ctx context.Context) (app.ResumePDFView, error)
 	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
@@ -398,23 +447,24 @@ type Procedures interface {
 
 // NewModel loads the initial page from the server.
 func NewModel(a *app.App, path string) Model {
+	ctx := context.Background()
 	m := Model{
-		Tab:             tabForPath(path),
-		StageOptions:    allStageOptions(),
-		CompanyFilter:   "all",
+		Tab:            tabForPath(path),
+		CompanyFilter:  "all",
 		RecruiterFilter: "all",
-		AddPostingStage:    "new",
-		AddPostingPriority: "backlog",
+		PostingsFilter: "jobs",
+		MeetingKind:    "call",
+		MeetingStatus:  "scheduled",
 	}
-	snap, err := a.Snapshot(context.Background())
+	snap, err := a.Snapshot(ctx)
 	if err != nil {
 		m.ErrorMessage = err.Error()
 		return m
 	}
 	m.BoardAll = snap.Board
 	m.Board = snap.Board
-	m.BacklogAll = snap.Backlog
-	m.Backlog = snap.Backlog
+	m.PostingsAll = snap.Postings
+	m.Postings = snap.Postings
 	m.CompaniesAll = snap.Companies
 	m.Companies = snap.Companies
 	m.CompanyStats = snap.CompanyStats
@@ -429,38 +479,121 @@ func NewModel(a *app.App, path string) Model {
 	m.Settings = snap.Settings
 	m.SettingsModel = snap.Settings.Model
 	m.SettingsThreshold = snap.Settings.ThresholdText
-	m.SettingsAutoPromote = snap.Settings.AutoPromote
+	m.SettingsAutoAdd = snap.Settings.AutoAdd
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
 	m.SettingsPreferences = snap.Settings.Preferences
+	switch m.Tab {
+	case "posting":
+		initialPostingID := pathID(path)
+		if initialPostingID != 0 {
+			detail, err := a.GetPosting(ctx, initialPostingID)
+			if err != nil {
+				m.PostingDetailErr = err.Error()
+			} else {
+				m.PostingDetail = detail
+			}
+		}
+	case "application":
+		initialApplicationID := pathID(path)
+		if initialApplicationID != 0 {
+			detail, err := a.GetApplication(ctx, initialApplicationID)
+			if err != nil {
+				m.ApplicationErr = err.Error()
+			} else {
+				m.Application = detail
+			}
+		}
+	}
 	return m
 }
 
 func tabForPath(path string) string {
-	switch path {
-	case "/backlog":
-		return "backlog"
-	case "/sources":
+	switch {
+	case path == "/postings":
+		return "postings"
+	case strings.HasPrefix(path, "/postings/"):
+		return "posting"
+	case strings.HasPrefix(path, "/applications/"):
+		return "application"
+	case path == "/sources":
 		return "sources"
-	case "/companies":
+	case path == "/companies":
 		return "companies"
-	case "/recruiters":
+	case path == "/recruiters":
 		return "recruiters"
-	case "/settings":
+	case path == "/settings":
 		return "settings"
 	default:
 		return "board"
 	}
 }
 
-func allStageOptions() []StageOption {
-	return []StageOption{
-		{ID: "new", Label: "New"},
-		{ID: "shortlist", Label: "Shortlist"},
-		{ID: "applied", Label: "Applied"},
-		{ID: "interviewing", Label: "Interviewing"},
-		{ID: "offer", Label: "Offer"},
-		{ID: "closed", Label: "Closed"},
+// applicationHref and postingHref build the detail routes.
+func applicationHref(id int64) string { return "/applications/" + strconv.FormatInt(id, 10) }
+
+func postingHref(id int64) string { return "/postings/" + strconv.FormatInt(id, 10) }
+
+// prevApplicationStage and nextApplicationStage walk the funnel.
+func prevApplicationStage(stage string) string {
+	prev, _ := domain.PrevStage(stage)
+	return prev
+}
+
+func nextApplicationStage(stage string) string {
+	next, _ := domain.NextStage(stage)
+	return next
+}
+
+// pathID reads the trailing id from a detail route, or 0.
+func pathID(path string) int64 {
+	trimmed := strings.TrimRight(path, "/")
+	idx := strings.LastIndex(trimmed, "/")
+	if idx < 0 || idx == len(trimmed)-1 {
+		return 0
 	}
+	id, err := strconv.ParseInt(trimmed[idx+1:], 10, 64)
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
+}
+
+// filterPostings applies the postings library search and filter.
+func (m Model) filterPostings() []app.PostingCard {
+	q := strings.ToLower(strings.TrimSpace(m.PostingsQuery))
+	var out []app.PostingCard
+	for _, posting := range m.PostingsAll {
+		if q != "" && !strings.Contains(posting.SearchText, q) {
+			continue
+		}
+		switch m.PostingsFilter {
+		case "hidden":
+			if !posting.Hidden {
+				continue
+			}
+		case "all":
+			// Every posting, hidden or not.
+		default:
+			if posting.Hidden || posting.NotAJob {
+				continue
+			}
+		}
+		out = append(out, posting)
+	}
+	return out
+}
+
+// fillMeeting loads one meeting into the edit form.
+func (m *Model) fillMeeting(meeting app.MeetingView) {
+	m.MeetingEditingID = meeting.ID
+	m.MeetingKind = meeting.Kind
+	m.MeetingStarts = meeting.StartsValue
+	m.MeetingDuration = strconv.Itoa(meeting.Duration)
+	m.MeetingAttendees = meeting.Attendees
+	m.MeetingLocation = meeting.Location
+	m.MeetingLink = meeting.Link
+	m.MeetingNotes = meeting.Notes
+	m.MeetingStatus = meeting.Status
 }
 
 func loadSnapshot() gothic.Msg {
@@ -483,8 +616,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ApplyOpen = false
 		m.ApplySaving = false
 		m.ApplySession = app.ApplyView{}
-		m.DetailOpen = false
-		m.DetailLoading = false
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
@@ -495,20 +626,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddPostingDirty = false
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
-		switch msg.Path {
-		case "/backlog":
-			m.Tab = "backlog"
-		case "/companies":
-			m.Tab = "companies"
-		case "/recruiters":
-			m.Tab = "recruiters"
-		case "/sources":
-			m.Tab = "sources"
-		case "/settings":
-			m.Tab = "settings"
-		default:
-			m.Tab = "board"
-		}
+		m.Tab = tabForPath(msg.Path)
 		if wasApplying && applyID != "" {
 			return m, func() gothic.Msg {
 				if err := CancelApplication(applyID); err != nil {
@@ -516,6 +634,45 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				}
 				return ActionDone{Message: ""}
 			}
+		}
+		switch m.Tab {
+		case "posting":
+			nextPostingID := pathID(msg.Path)
+			if nextPostingID == 0 {
+				m.PostingDetail = app.PostingDetail{}
+				m.PostingDetailErr = ""
+			} else if nextPostingID != m.PostingDetail.ID {
+				m.PostingDetail = app.PostingDetail{}
+				m.PostingDetailErr = ""
+				return m, func() gothic.Msg {
+					detail, err := GetPosting(nextPostingID)
+					if err != nil {
+						return PostingFailed{ID: nextPostingID, Message: err.Error()}
+					}
+					return PostingLoaded{Detail: detail}
+				}
+			}
+		case "application":
+			nextApplicationID := pathID(msg.Path)
+			if nextApplicationID == 0 {
+				m.Application = app.ApplicationDetail{}
+				m.ApplicationErr = ""
+			} else if nextApplicationID != m.Application.ID {
+				m.Application = app.ApplicationDetail{}
+				m.ApplicationErr = ""
+				return m, func() gothic.Msg {
+					detail, err := GetApplication(nextApplicationID)
+					if err != nil {
+						return ApplicationFailed{ID: nextApplicationID, Message: err.Error()}
+					}
+					return ApplicationLoaded{Detail: detail}
+				}
+			}
+		default:
+			m.PostingDetail = app.PostingDetail{}
+			m.PostingDetailErr = ""
+			m.Application = app.ApplicationDetail{}
+			m.ApplicationErr = ""
 		}
 	case RefreshRequested:
 		if m.CompanyOpen && !m.CompanyLoading {
@@ -544,23 +701,36 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				},
 			)
 		}
-		if m.DetailOpen && !m.DetailLoading {
-			id := m.Detail.ID
+		if m.Tab == "application" && m.Application.ID != 0 {
+			id := m.Application.ID
+			return m, gothic.Sequence(
+				loadSnapshot,
+				func() gothic.Msg {
+					detail, err := GetApplication(id)
+					if err != nil {
+						return ApplicationFailed{ID: id, Message: err.Error()}
+					}
+					return ApplicationLoaded{Detail: detail}
+				},
+			)
+		}
+		if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+			id := m.PostingDetail.ID
 			return m, gothic.Sequence(
 				loadSnapshot,
 				func() gothic.Msg {
 					detail, err := GetPosting(id)
 					if err != nil {
-						return ActionFailed{Message: err.Error()}
+						return PostingFailed{ID: id, Message: err.Error()}
 					}
-					return DetailLoaded{Detail: detail}
+					return PostingLoaded{Detail: detail}
 				},
 			)
 		}
 		return m, loadSnapshot
 	case SnapshotLoaded:
 		m.BoardAll = msg.Data.Board
-		m.BacklogAll = msg.Data.Backlog
+		m.PostingsAll = msg.Data.Postings
 		m.CompaniesAll = msg.Data.Companies
 		m.CompanyStats = msg.Data.CompanyStats
 		m.RecruitersAll = msg.Data.Recruiters
@@ -574,7 +744,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		if !m.SettingsDirty {
 			m.SettingsModel = msg.Data.Settings.Model
 			m.SettingsThreshold = msg.Data.Settings.ThresholdText
-			m.SettingsAutoPromote = msg.Data.Settings.AutoPromote
+			m.SettingsAutoAdd = msg.Data.Settings.AutoAdd
 			m.SettingsResumeJSON = msg.Data.Settings.ResumeJSON
 			m.SettingsPreferences = msg.Data.Settings.Preferences
 		}
@@ -584,27 +754,17 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		} else {
 			m.Board = nil
 			for _, col := range m.BoardAll {
-				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Postings: nil}
-				for _, posting := range col.Postings {
-					if strings.Contains(posting.SearchText, boardQ) {
-						c.Postings = append(c.Postings, posting)
+				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Applications: nil}
+				for _, card := range col.Applications {
+					if strings.Contains(card.Posting.SearchText, boardQ) {
+						c.Applications = append(c.Applications, card)
 					}
 				}
-				c.Count = len(c.Postings)
+				c.Count = len(c.Applications)
 				m.Board = append(m.Board, c)
 			}
 		}
-		backlogQ := strings.ToLower(strings.TrimSpace(m.BacklogQuery))
-		if backlogQ == "" {
-			m.Backlog = m.BacklogAll
-		} else {
-			m.Backlog = nil
-			for _, posting := range m.BacklogAll {
-				if strings.Contains(posting.SearchText, backlogQ) {
-					m.Backlog = append(m.Backlog, posting)
-				}
-			}
-		}
+		m.Postings = m.filterPostings()
 		companyQ := strings.ToLower(strings.TrimSpace(m.CompanyQuery))
 		m.Companies = nil
 		for _, company := range m.CompaniesAll {
@@ -649,29 +809,22 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		} else {
 			m.Board = nil
 			for _, col := range m.BoardAll {
-				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Postings: nil}
-				for _, posting := range col.Postings {
-					if strings.Contains(posting.SearchText, q) {
-						c.Postings = append(c.Postings, posting)
+				c := app.Column{ID: col.ID, Label: col.Label, Count: 0, Applications: nil}
+				for _, card := range col.Applications {
+					if strings.Contains(card.Posting.SearchText, q) {
+						c.Applications = append(c.Applications, card)
 					}
 				}
-				c.Count = len(c.Postings)
+				c.Count = len(c.Applications)
 				m.Board = append(m.Board, c)
 			}
 		}
-	case BacklogSearchChanged:
-		m.BacklogQuery = msg.Text
-		q := strings.ToLower(strings.TrimSpace(msg.Text))
-		if q == "" {
-			m.Backlog = m.BacklogAll
-		} else {
-			m.Backlog = nil
-			for _, posting := range m.BacklogAll {
-				if strings.Contains(posting.SearchText, q) {
-					m.Backlog = append(m.Backlog, posting)
-				}
-			}
-		}
+	case PostingsSearchChanged:
+		m.PostingsQuery = msg.Text
+		m.Postings = m.filterPostings()
+	case PostingsFilterChanged:
+		m.PostingsFilter = msg.Filter
+		m.Postings = m.filterPostings()
 	case CompanySearchChanged:
 		m.CompanyQuery = msg.Text
 		companyQ := strings.ToLower(strings.TrimSpace(msg.Text))
@@ -752,8 +905,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		id := msg.ID
 		m.CompanyOpen = false
 		m.CompanyLoading = false
-		m.DetailOpen = false
-		m.DetailLoading = false
 		m.RecruiterOpen = true
 		m.RecruiterLoading = true
 		m.RecruiterDetail.ID = id
@@ -937,8 +1088,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddRecruiterPhone = ""
 		m.AddRecruiterURL = ""
 		m.AddRecruiterNotes = ""
-		m.DetailOpen = false
-		m.DetailLoading = false
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = true
@@ -977,8 +1126,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddPostingSalary = ""
 			m.AddPostingURL = ""
 			m.AddPostingBody = ""
-			m.AddPostingStage = "new"
-			m.AddPostingPriority = "backlog"
 			m.AddPostingRecruiterID = msg.RecruiterID
 			m.RecruiterOpen = false
 			m.RecruiterLoading = false
@@ -1016,12 +1163,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddPostingRecruiterChanged:
 		m.AddPostingRecruiterID = msg.ID
 		m.AddPostingDirty = true
-	case AddPostingStageChanged:
-		m.AddPostingStage = msg.Stage
-		m.AddPostingDirty = true
-	case AddPostingPriorityChanged:
-		m.AddPostingPriority = msg.Priority
-		m.AddPostingDirty = true
 	case AddPostingSubmitted:
 		title := m.AddPostingTitle
 		company := m.AddPostingCompany
@@ -1032,13 +1173,11 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		url := m.AddPostingURL
 		body := m.AddPostingBody
 		recruiterID := m.AddPostingRecruiterID
-		stage := m.AddPostingStage
-		priority := m.AddPostingPriority
 		m.AddPostingSaving = true
 		m.AddPostingError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				id, err := CreatePosting(title, company, role, location, workplace, salary, url, body, recruiterID, stage, priority)
+				id, err := CreatePosting(title, company, role, location, workplace, salary, url, body, recruiterID)
 				if err != nil {
 					return AddPostingFailed{Message: err.Error()}
 				}
@@ -1063,18 +1202,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddPostingURL = ""
 		m.AddPostingBody = ""
 		m.AddPostingRecruiterID = 0
-		m.AddPostingStage = "new"
-		m.AddPostingPriority = "backlog"
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
 		m.ApplyOpen = false
 		m.ApplySaving = false
-		m.DetailOpen = true
-		m.DetailLoading = false
-		m.Detail = msg.Detail
-		m.DetailRecruiterID = msg.Detail.RecruiterID
+		m.Tab = "postings"
 		m.ConfirmDeletePostingID = 0
 		m.Flash = "Posting added."
 		m.ErrorMessage = ""
@@ -1084,7 +1218,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case PostingRecruiterChanged:
 		m.DetailRecruiterID = msg.ID
 	case PostingRecruiterSaved:
-		id := m.Detail.ID
+		id := m.PostingDetail.ID
 		recruiterID := m.DetailRecruiterID
 		return m, gothic.Sequence(
 			func() gothic.Msg {
@@ -1095,7 +1229,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				if detailErr != nil {
 					return ActionFailed{Message: detailErr.Error()}
 				}
-				return DetailLoaded{Detail: detail}
+				return PostingLoaded{Detail: detail}
 			},
 			loadSnapshot,
 		)
@@ -1144,53 +1278,247 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ErrorMessage = msg.Message
 		return m, loadSnapshot
 
-	case CardClicked:
-		id := msg.ID
+	case PostingClicked:
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
 		m.ShowAddPosting = false
-		m.DetailOpen = true
-		m.DetailLoading = true
-		m.Detail.ID = id
+		m.PostingDetailErr = ""
+	case ApplicationClicked:
+		m.CompanyOpen = false
+		m.CompanyLoading = false
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
+		m.ShowAddPosting = false
+		m.ApplicationErr = ""
+	case PostingLoaded:
+		m.PostingDetail = msg.Detail
+		m.PostingDetailErr = ""
+		m.DetailRecruiterID = msg.Detail.RecruiterID
+	case PostingFailed:
+		m.PostingDetailErr = msg.Message
+	case ApplicationLoaded:
+		m.Application = msg.Detail
+		m.ApplicationErr = ""
+	case ApplicationFailed:
+		m.ApplicationErr = msg.Message
+	case SetHiddenClicked:
+		id := msg.ID
+		hidden := msg.Hidden
+		m.Flash = ""
 		m.ErrorMessage = ""
-		return m, func() gothic.Msg {
-			detail, err := GetPosting(id)
-			if err != nil {
-				return DetailFailed{ID: id, Message: err.Error()}
-			}
-			return DetailLoaded{Detail: detail}
-		}
-	case DrawerClosed:
-		id := m.ApplySession.ID
-		wasApplying := m.ApplyOpen
-		m.ApplyOpen = false
-		m.ApplySaving = false
-		m.ApplySession = app.ApplyView{}
-		m.DetailOpen = false
-		m.DetailLoading = false
-		m.ConfirmDeletePostingID = 0
-		if wasApplying && id != "" {
-			return m, func() gothic.Msg {
-				if err := CancelApplication(id); err != nil {
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SetPostingHidden(id, hidden); err != nil {
 					return ActionFailed{Message: err.Error()}
 				}
+				if hidden {
+					return ActionDone{Message: "Posting hidden."}
+				}
+				return ActionDone{Message: "Posting restored."}
+			},
+			loadSnapshot,
+		)
+	case OutcomeChanged:
+		id := m.Application.ID
+		outcome := msg.Outcome
+		m.OutcomeSaving = true
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			if err := SetApplicationOutcome(id, outcome); err != nil {
+				return ActionFailed{Message: err.Error()}
+			}
+			return OutcomeSaved{ID: id}
+		}
+	case OutcomeSaved:
+		m.OutcomeSaving = false
+		m.Flash = "Outcome saved."
+		return m, gothic.Sequence(loadSnapshot, func() gothic.Msg {
+				if m.Tab == "application" && m.Application.ID != 0 {
+					appDetail, appErr := GetApplication(m.Application.ID)
+					if appErr != nil {
+						return ActionFailed{Message: appErr.Error()}
+					}
+					return ApplicationLoaded{Detail: appDetail}
+				}
+				if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+					postingDetail, postingErr := GetPosting(m.PostingDetail.ID)
+					if postingErr != nil {
+						return ActionFailed{Message: postingErr.Error()}
+					}
+					return PostingLoaded{Detail: postingDetail}
+				}
 				return ActionDone{Message: ""}
+			})
+	case NoteDraftChanged:
+		m.NoteDraft = msg.Text
+		m.NoteError = ""
+	case NoteSubmitClicked:
+		id := m.Application.ID
+		body := m.NoteDraft
+		m.NoteSaving = true
+		m.NoteError = ""
+		return m, func() gothic.Msg {
+			detail, err := AddNote(id, body)
+			if err != nil {
+				return NoteFailed{Message: err.Error()}
+			}
+			return NoteSaved{Detail: detail}
+		}
+	case NoteEditClicked:
+		m.NoteEditingID = msg.ID
+		m.NoteEditText = ""
+		for _, entry := range m.Application.Timeline {
+			if entry.IsNote && entry.NoteID == msg.ID {
+				m.NoteEditText = entry.Body
 			}
 		}
-	case DetailLoaded:
-		if msg.Detail.ID == m.Detail.ID {
-			m.Detail = msg.Detail
-			m.DetailRecruiterID = msg.Detail.RecruiterID
-			m.DetailLoading = false
+	case NoteEditChanged:
+		m.NoteEditText = msg.Text
+		m.NoteError = ""
+	case NoteEditCancelled:
+		m.NoteEditingID = 0
+		m.NoteEditText = ""
+		m.NoteError = ""
+	case NoteSaveClicked:
+		id := m.Application.ID
+		noteID := m.NoteEditingID
+		body := m.NoteEditText
+		m.NoteSaving = true
+		m.NoteError = ""
+		return m, func() gothic.Msg {
+			detail, err := UpdateNote(id, noteID, body)
+			if err != nil {
+				return NoteFailed{Message: err.Error()}
+			}
+			return NoteSaved{Detail: detail}
 		}
-	case DetailFailed:
-		if msg.ID == m.Detail.ID {
-			m.DetailOpen = false
-			m.DetailLoading = false
-			m.ErrorMessage = msg.Message
+	case NoteDeleteClicked:
+		id := m.Application.ID
+		noteID := msg.ID
+		m.NoteSaving = true
+		m.NoteError = ""
+		return m, func() gothic.Msg {
+			detail, err := DeleteNote(id, noteID)
+			if err != nil {
+				return NoteFailed{Message: err.Error()}
+			}
+			return NoteSaved{Detail: detail}
 		}
+	case NoteSaved:
+		m.NoteSaving = false
+		m.NoteDraft = ""
+		m.NoteEditingID = 0
+		m.NoteEditText = ""
+		m.Application = msg.Detail
+	case NoteFailed:
+		m.NoteSaving = false
+		m.NoteError = msg.Message
+	case MeetingFormToggled:
+		m.MeetingFormOpen = !m.MeetingFormOpen
+		m.MeetingError = ""
+		if m.MeetingFormOpen {
+			m.MeetingEditingID = 0
+			m.MeetingKind = "call"
+			m.MeetingStarts = ""
+			m.MeetingDuration = "60"
+			m.MeetingAttendees = ""
+			m.MeetingLocation = ""
+			m.MeetingLink = ""
+			m.MeetingNotes = ""
+			m.MeetingStatus = "scheduled"
+		}
+	case MeetingEditClicked:
+		m.MeetingFormOpen = true
+		m.MeetingError = ""
+		m.MeetingEditingID = msg.ID
+		for _, meeting := range m.Application.UpcomingMeetings {
+			if meeting.ID == msg.ID {
+				m.fillMeeting(meeting)
+			}
+		}
+		for _, meeting := range m.Application.PastMeetings {
+			if meeting.ID == msg.ID {
+				m.fillMeeting(meeting)
+			}
+		}
+	case MeetingFormCancelled:
+		m.MeetingFormOpen = false
+		m.MeetingEditingID = 0
+		m.MeetingError = ""
+	case MeetingFieldChanged:
+		switch msg.Field {
+		case "kind":
+			m.MeetingKind = msg.Text
+		case "starts":
+			m.MeetingStarts = msg.Text
+		case "duration":
+			m.MeetingDuration = msg.Text
+		case "attendees":
+			m.MeetingAttendees = msg.Text
+		case "location":
+			m.MeetingLocation = msg.Text
+		case "link":
+			m.MeetingLink = msg.Text
+		case "notes":
+			m.MeetingNotes = msg.Text
+		case "status":
+			m.MeetingStatus = msg.Text
+		}
+		m.MeetingError = ""
+	case MeetingSaveClicked:
+		id := m.Application.ID
+		meetingID := m.MeetingEditingID
+		kind := m.MeetingKind
+		starts := m.MeetingStarts
+		duration := m.MeetingDuration
+		attendees := m.MeetingAttendees
+		location := m.MeetingLocation
+		link := m.MeetingLink
+		notes := m.MeetingNotes
+		status := m.MeetingStatus
+		m.MeetingSaving = true
+		m.MeetingError = ""
+		if meetingID > 0 {
+			return m, func() gothic.Msg {
+				detail, err := UpdateMeeting(id, meetingID, kind, starts, duration, attendees, location, link, notes, status)
+				if err != nil {
+					return MeetingFailed{Message: err.Error()}
+				}
+				return MeetingSaved{Detail: detail}
+			}
+		}
+		return m, func() gothic.Msg {
+			detail, err := AddMeeting(id, kind, starts, duration, attendees, location, link, notes)
+			if err != nil {
+				return MeetingFailed{Message: err.Error()}
+			}
+			return MeetingSaved{Detail: detail}
+		}
+	case MeetingDeleteClicked:
+		id := m.Application.ID
+		meetingID := msg.ID
+		m.MeetingSaving = true
+		m.MeetingError = ""
+		return m, func() gothic.Msg {
+			detail, err := DeleteMeeting(id, meetingID)
+			if err != nil {
+				return MeetingFailed{Message: err.Error()}
+			}
+			return MeetingSaved{Detail: detail}
+		}
+	case MeetingSaved:
+		m.MeetingSaving = false
+		m.MeetingFormOpen = false
+		m.MeetingEditingID = 0
+		m.Application = msg.Detail
+		m.Flash = "Meeting saved."
+		return m, loadSnapshot
+	case MeetingFailed:
+		m.MeetingSaving = false
+		m.MeetingError = msg.Message
 	case ApplyStartClicked:
 		id := msg.ID
 		m.ApplyOpen = true
@@ -1269,18 +1597,46 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ApplySession = msg.View
 		m.ApplyError = ""
 		if msg.View.State == "submitted" || msg.View.State == "cancelled" {
-			id := msg.View.PostingID
-			return m, gothic.Sequence(
-				loadSnapshot,
-				func() gothic.Msg {
-					detail, err := GetPosting(id)
-					if err != nil {
-						return ActionFailed{Message: err.Error()}
+			return m, gothic.Sequence(loadSnapshot, func() gothic.Msg {
+				if m.Tab == "application" && m.Application.ID != 0 {
+					appDetail, appErr := GetApplication(m.Application.ID)
+					if appErr != nil {
+						return ActionFailed{Message: appErr.Error()}
 					}
-					return DetailLoaded{Detail: detail}
-				},
-			)
+					return ApplicationLoaded{Detail: appDetail}
+				}
+				if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+					postingDetail, postingErr := GetPosting(m.PostingDetail.ID)
+					if postingErr != nil {
+						return ActionFailed{Message: postingErr.Error()}
+					}
+					return PostingLoaded{Detail: postingDetail}
+				}
+				return ActionDone{Message: ""}
+			})
 		}
+	case ApplyDoneClicked:
+		m.ApplyOpen = false
+		m.ApplySaving = false
+		m.ApplySession = app.ApplyView{}
+		m.ApplyError = ""
+		return m, func() gothic.Msg {
+				if m.Tab == "application" && m.Application.ID != 0 {
+					appDetail, appErr := GetApplication(m.Application.ID)
+					if appErr != nil {
+						return ActionFailed{Message: appErr.Error()}
+					}
+					return ApplicationLoaded{Detail: appDetail}
+				}
+				if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+					postingDetail, postingErr := GetPosting(m.PostingDetail.ID)
+					if postingErr != nil {
+						return ActionFailed{Message: postingErr.Error()}
+					}
+					return PostingLoaded{Detail: postingDetail}
+				}
+				return ActionDone{Message: ""}
+			}
 	case ApplyFailed:
 		m.ApplyLoading = false
 		m.ApplySaving = false
@@ -1288,69 +1644,33 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case MoveClicked:
 		id := msg.ID
 		stage := msg.Stage
-		open := m.DetailOpen
-		detailID := m.Detail.ID
 		m.Flash = ""
 		m.ErrorMessage = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				if err := MovePosting(id, stage); err != nil {
+				if err := MoveApplication(id, stage); err != nil {
 					return ActionFailed{Message: err.Error()}
 				}
-				if open && detailID == id {
-					detail, detailErr := GetPosting(id)
-					if detailErr != nil {
-						return ActionFailed{Message: detailErr.Error()}
-					}
-					return DetailLoaded{Detail: detail}
-				}
-				return ActionDone{Message: "Posting moved."}
+				return ActionDone{Message: "Application moved."}
 			},
 			loadSnapshot,
-		)
-	case PromoteClicked:
-		id := msg.ID
-		open := m.DetailOpen
-		detailID := m.Detail.ID
-		m.Flash = ""
-		m.ErrorMessage = ""
-		return m, gothic.Sequence(
 			func() gothic.Msg {
-				if err := SetPriority(id, "active"); err != nil {
-					return ActionFailed{Message: err.Error()}
-				}
-				if open && detailID == id {
-					detail, detailErr := GetPosting(id)
-					if detailErr != nil {
-						return ActionFailed{Message: detailErr.Error()}
+				if m.Tab == "application" && m.Application.ID != 0 {
+					appDetail, appErr := GetApplication(m.Application.ID)
+					if appErr != nil {
+						return ActionFailed{Message: appErr.Error()}
 					}
-					return DetailLoaded{Detail: detail}
+					return ApplicationLoaded{Detail: appDetail}
 				}
-				return ActionDone{Message: "Promoted to the board."}
-			},
-			loadSnapshot,
-		)
-	case DemoteClicked:
-		id := msg.ID
-		open := m.DetailOpen
-		detailID := m.Detail.ID
-		m.Flash = ""
-		m.ErrorMessage = ""
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				if err := SetPriority(id, "backlog"); err != nil {
-					return ActionFailed{Message: err.Error()}
-				}
-				if open && detailID == id {
-					detail, detailErr := GetPosting(id)
-					if detailErr != nil {
-						return ActionFailed{Message: detailErr.Error()}
+				if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+					postingDetail, postingErr := GetPosting(m.PostingDetail.ID)
+					if postingErr != nil {
+						return ActionFailed{Message: postingErr.Error()}
 					}
-					return DetailLoaded{Detail: detail}
+					return PostingLoaded{Detail: postingDetail}
 				}
-				return ActionDone{Message: "Moved to the backlog."}
+				return ActionDone{Message: ""}
 			},
-			loadSnapshot,
 		)
 	case PostingDragged:
 		m.DraggingID = msg.ID
@@ -1363,25 +1683,33 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		id := m.DraggingID
 		stage := msg.Stage
 		m.DraggingID = 0
-		open := m.DetailOpen
-		detailID := m.Detail.ID
 		m.Flash = ""
 		m.ErrorMessage = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				if err := MovePosting(id, stage); err != nil {
+				if err := MoveApplication(id, stage); err != nil {
 					return ActionFailed{Message: err.Error()}
 				}
-				if open && detailID == id {
-					detail, detailErr := GetPosting(id)
-					if detailErr != nil {
-						return ActionFailed{Message: detailErr.Error()}
-					}
-					return DetailLoaded{Detail: detail}
-				}
-				return ActionDone{Message: "Posting moved."}
+				return ActionDone{Message: "Application moved."}
 			},
 			loadSnapshot,
+			func() gothic.Msg {
+				if m.Tab == "application" && m.Application.ID != 0 {
+					appDetail, appErr := GetApplication(m.Application.ID)
+					if appErr != nil {
+						return ActionFailed{Message: appErr.Error()}
+					}
+					return ApplicationLoaded{Detail: appDetail}
+				}
+				if m.Tab == "posting" && m.PostingDetail.ID != 0 {
+					postingDetail, postingErr := GetPosting(m.PostingDetail.ID)
+					if postingErr != nil {
+						return ActionFailed{Message: postingErr.Error()}
+					}
+					return PostingLoaded{Detail: postingDetail}
+				}
+				return ActionDone{Message: ""}
+			},
 		)
 	case RatePostingClicked:
 		id := msg.ID
@@ -1458,8 +1786,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case DeletePostingConfirmed:
 		id := msg.ID
 		m.ConfirmDeletePostingID = 0
-		m.DetailOpen = false
-		m.DetailLoading = false
+		m.Tab = "postings"
 		m.Flash = ""
 		m.ErrorMessage = ""
 		return m, gothic.Sequence(
@@ -1473,8 +1800,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		)
 	case CompanyClicked:
 		id := msg.ID
-		m.DetailOpen = false
-		m.DetailLoading = false
 		m.CompanyOpen = true
 		m.CompanyLoading = true
 		m.CompanyDetail.ID = id
@@ -1501,7 +1826,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			if !m.CompanyMetaDirty {
 				m.CompanyWebsite = msg.Detail.Website
 				m.CompanyNotes = msg.Detail.Notes
-				m.CompanyAppliedOn = msg.Detail.AppliedOn
 			}
 			if m.CompanyRename == "" {
 				m.CompanyRename = msg.Detail.Name
@@ -1521,20 +1845,15 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyNotes = msg.Text
 		m.CompanyMetaDirty = true
 		m.CompanyMetaError = ""
-	case CompanyAppliedOnChanged:
-		m.CompanyAppliedOn = msg.Text
-		m.CompanyMetaDirty = true
-		m.CompanyMetaError = ""
 	case CompanySaveClicked:
 		id := m.CompanyDetail.ID
 		website := m.CompanyWebsite
 		notes := m.CompanyNotes
-		appliedOn := m.CompanyAppliedOn
 		m.CompanyMetaSaving = true
 		m.CompanyMetaError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				if err := SaveCompany(id, website, notes, appliedOn); err != nil {
+				if err := SaveCompany(id, website, notes); err != nil {
 					return CompanySaveFailed{Message: err.Error()}
 				}
 				detail, detailErr := GetCompany(id)
@@ -1551,7 +1870,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyDetail = msg.Detail
 		m.CompanyWebsite = msg.Detail.Website
 		m.CompanyNotes = msg.Detail.Notes
-		m.CompanyAppliedOn = msg.Detail.AppliedOn
 		if m.CompanyRename == "" {
 			m.CompanyRename = msg.Detail.Name
 		}
@@ -1560,47 +1878,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case CompanySaveFailed:
 		m.CompanyMetaSaving = false
 		m.CompanyMetaDirty = true
-		m.CompanyMetaError = msg.Message
-	case CompanyMarkAppliedClicked:
-		id := m.CompanyDetail.ID
-		m.CompanyMetaSaving = true
-		m.CompanyMetaError = ""
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				detail, err := MarkCompanyApplied(id)
-				if err != nil {
-					return CompanyAppliedFailed{Message: err.Error()}
-				}
-				return CompanyAppliedDone{Detail: detail}
-			},
-			loadSnapshot,
-		)
-	case CompanyClearAppliedClicked:
-		id := m.CompanyDetail.ID
-		m.CompanyMetaSaving = true
-		m.CompanyMetaError = ""
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				detail, err := ClearCompanyApplied(id)
-				if err != nil {
-					return CompanyAppliedFailed{Message: err.Error()}
-				}
-				return CompanyAppliedDone{Detail: detail}
-			},
-			loadSnapshot,
-		)
-	case CompanyAppliedDone:
-		m.CompanyMetaSaving = false
-		m.CompanyDetail = msg.Detail
-		m.CompanyAppliedOn = msg.Detail.AppliedOn
-		if !m.CompanyMetaDirty {
-			m.CompanyWebsite = msg.Detail.Website
-			m.CompanyNotes = msg.Detail.Notes
-		}
-		m.Flash = "Applied date updated."
-		m.ErrorMessage = ""
-	case CompanyAppliedFailed:
-		m.CompanyMetaSaving = false
 		m.CompanyMetaError = msg.Message
 	case CompanyRenameChanged:
 		m.CompanyRename = msg.Text
@@ -1629,7 +1906,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyDetail = msg.Detail
 		m.CompanyWebsite = msg.Detail.Website
 		m.CompanyNotes = msg.Detail.Notes
-		m.CompanyAppliedOn = msg.Detail.AppliedOn
 		m.CompanyRename = msg.Detail.Name
 		m.CompanyMetaDirty = false
 		m.Flash = "Company renamed or merged."
@@ -1646,7 +1922,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddCompanyName = ""
 			m.AddCompanyWebsite = ""
 			m.AddCompanyNotes = ""
-			m.AddCompanyAppliedOn = ""
 		}
 	case AddCompanyBackdropClicked:
 		if !m.AddCompanyDirty {
@@ -1665,20 +1940,17 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddCompanyNotes = msg.Text
 		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
-	case AddCompanyAppliedOnChanged:
-		m.AddCompanyAppliedOn = msg.Text
 		m.AddCompanyDirty = true
 		m.AddCompanyError = ""
 	case AddCompanySubmitted:
 		name := m.AddCompanyName
 		website := m.AddCompanyWebsite
 		notes := m.AddCompanyNotes
-		appliedOn := m.AddCompanyAppliedOn
 		m.AddCompanySaving = true
 		m.AddCompanyError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				result, err := CreateCompany(name, website, notes, appliedOn)
+				result, err := CreateCompany(name, website, notes)
 				if err != nil {
 					return AddCompanyFailed{Message: err.Error()}
 				}
@@ -1697,15 +1969,11 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddCompanyName = ""
 		m.AddCompanyWebsite = ""
 		m.AddCompanyNotes = ""
-		m.AddCompanyAppliedOn = ""
-		m.DetailOpen = false
-		m.DetailLoading = false
 		m.CompanyOpen = true
 		m.CompanyLoading = false
 		m.CompanyDetail = msg.Detail
 		m.CompanyWebsite = msg.Detail.Website
 		m.CompanyNotes = msg.Detail.Notes
-		m.CompanyAppliedOn = msg.Detail.AppliedOn
 		m.CompanyRename = msg.Detail.Name
 		m.CompanyMetaDirty = false
 		m.CompanyFilter = "all"
@@ -1741,8 +2009,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsThreshold = msg.Text
 		m.SettingsDirty = true
 		m.SettingsError = ""
-	case SettingsAutoPromoteChanged:
-		m.SettingsAutoPromote = msg.Checked
+	case SettingsAutoAddChanged:
+		m.SettingsAutoAdd = msg.Checked
 		m.SettingsDirty = true
 		m.SettingsError = ""
 	case SettingsResumeChanged:
@@ -1766,7 +2034,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		clearKey := m.SettingsClearKey
 		model := m.SettingsModel
 		threshold := m.SettingsThreshold
-		autoPromote := m.SettingsAutoPromote
+		autoAdd := m.SettingsAutoAdd
 		resumeJSON := m.SettingsResumeJSON
 		preferences := m.SettingsPreferences
 		redditSession := m.SettingsRedditSession
@@ -1775,7 +2043,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				err := SaveSettings(key, clearKey, model, threshold, autoPromote, resumeJSON, preferences, redditSession, clearRedditSession)
+				err := SaveSettings(key, clearKey, model, threshold, autoAdd, resumeJSON, preferences, redditSession, clearRedditSession)
 				if err != nil {
 					return SettingsFailed{Message: err.Error()}
 				}
@@ -1872,14 +2140,14 @@ view App(model Model) {
 			</div>
 			<nav class="nav">
 				<a href="/" route class:active={ model.Tab == "board" }>Board</a>
-				<a href="/backlog" route class:active={ model.Tab == "backlog" }>Backlog <span class="nav-count">{ model.Stats.Backlog }</span></a>
+				<a href="/postings" route class:active={ model.Tab == "postings" || model.Tab == "posting" }>Postings <span class="nav-count">{ model.Stats.Postings }</span></a>
 				<a href="/companies" route class:active={ model.Tab == "companies" }>Companies <span class="nav-count">{ model.CompanyStats.Total }</span></a>
 				<a href="/recruiters" route class:active={ model.Tab == "recruiters" }>Recruiters <span class="nav-count">{ model.RecruiterStats.Total }</span></a>
 				<a href="/sources" route class:active={ model.Tab == "sources" }>Sources</a>
 				<a href="/settings" route class:active={ model.Tab == "settings" }>Settings</a>
 			</nav>
 			<div class="topbar-actions">
-				<span class="stat">{ model.Stats.ActiveLabel }</span>
+				<span class="stat">{ model.Stats.Open } open</span>
 				<button type="button" class="btn primary" onclick={ SyncAllClicked{} } disabled={ model.Syncing }>
 					if model.Syncing {
 						<span>Syncing...</span>
@@ -1921,7 +2189,7 @@ view App(model Model) {
 		}
 
 		if model.ShowAddPosting {
-			<Modal title="New posting" description="Add a posting you found yourself. Manual postings keep the stage and board you choose here." onclose={ AddPostingCancelled{} } onbackdrop={ AddPostingBackdropClicked{} }>
+			<Modal title="New posting" description="Add a posting you found yourself. Start an application from the postings page when you are ready to pursue it." onclose={ AddPostingCancelled{} } onbackdrop={ AddPostingBackdropClicked{} }>
 				<div class="form-row">
 					<label>
 						<span>Title</span>
@@ -1963,23 +2231,6 @@ view App(model Model) {
 					<span>Description or notes</span>
 					<textarea rows="5" value={ model.AddPostingBody } oninput={ AddPostingFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the posting or add why this posting is interesting."></textarea>
 				</label>
-				<div class="form-row">
-					<label>
-						<span>Stage</span>
-						<div class="filter-chips">
-							for _, option := range model.StageOptions {
-								<button type="button" class:active={ model.AddPostingStage == option.ID } onclick={ AddPostingStageChanged{Stage: option.ID} }>{ option.Label }</button>
-							}
-						</div>
-					</label>
-					<label>
-						<span>Board</span>
-						<div class="filter-chips">
-							<button type="button" class:active={ model.AddPostingPriority == "backlog" } onclick={ AddPostingPriorityChanged{Priority: "backlog"} }>Backlog</button>
-							<button type="button" class:active={ model.AddPostingPriority == "active" } onclick={ AddPostingPriorityChanged{Priority: "active"} }>Board</button>
-						</div>
-					</label>
-				</div>
 				<label>
 					<span>Recruiter</span>
 					<div class="filter-chips">
@@ -2017,12 +2268,11 @@ view App(model Model) {
 			<section class="page board-page">
 				<div class="page-head">
 					<div>
-						<h1>Postings</h1>
-						<p class="meta">{ model.Stats.SummaryLabel }</p>
+						<h1>Board</h1>
+						<p class="meta">{ model.Stats.FunnelLabel }</p>
 					</div>
 					<div class="page-tools">
-						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
-						<input class="search" type="search" placeholder="Filter the board" value={ model.BoardQuery } oninput={ BoardSearchChanged{Text: event.target.value} } />
+						<input class="search" type="search" placeholder="Filter applications" value={ model.BoardQuery } oninput={ BoardSearchChanged{Text: event.target.value} } />
 						if model.Stats.HasProgress {
 							<span class="pill">{ model.Stats.ProgressLabel }</span>
 						}
@@ -2031,40 +2281,467 @@ view App(model Model) {
 						}
 					</div>
 				</div>
-				if len(model.Board) == 6 {
+				if len(model.Board) == 5 {
 					<div class="board">
 						<BoardColumn column={ model.Board[0] } />
 						<BoardColumn column={ model.Board[1] } />
 						<BoardColumn column={ model.Board[2] } />
 						<BoardColumn column={ model.Board[3] } />
 						<BoardColumn column={ model.Board[4] } />
-						<BoardColumn column={ model.Board[5] } />
 					</div>
 				} else {
 					<p class="empty">No board data yet.</p>
 				}
 			</section>
-		} else if model.Tab == "backlog" {
+		} else if model.Tab == "postings" {
 			<section class="page">
 				<div class="page-head">
 					<div>
-						<h1>Backlog</h1>
-						<p class="meta">Everything ingested from your sources. Low matches wait here so the board stays focused.</p>
+						<h1>Postings</h1>
+						<p class="meta">{ model.Stats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
 						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
-						<input class="search" type="search" placeholder="Filter the backlog" value={ model.BacklogQuery } oninput={ BacklogSearchChanged{Text: event.target.value} } />
-						<span class="pill">{ model.Stats.BacklogLabel }</span>
+						<input class="search" type="search" placeholder="Filter postings" value={ model.PostingsQuery } oninput={ PostingsSearchChanged{Text: event.target.value} } />
 					</div>
 				</div>
-				if len(model.Backlog) == 0 {
+				<div class="filter-chips">
+					<button type="button" class:active={ model.PostingsFilter == "jobs" } onclick={ PostingsFilterChanged{Filter: "jobs"} }>Jobs</button>
+					<button type="button" class:active={ model.PostingsFilter == "all" } onclick={ PostingsFilterChanged{Filter: "all"} }>All</button>
+					<button type="button" class:active={ model.PostingsFilter == "hidden" } onclick={ PostingsFilterChanged{Filter: "hidden"} }>Hidden</button>
+				</div>
+				if len(model.Postings) == 0 {
 					<p class="empty">No postings here yet. Sync a source to fetch some.</p>
 				}
 				<div class="backlog">
-					for _, posting := range model.Backlog {
-						<BacklogRow key={ posting.Key } posting={ posting } />
+					for _, posting := range model.Postings {
+						<PostingRow key={ posting.Key } posting={ posting } hidden={ posting.Hidden } />
 					}
 				</div>
+			</section>
+		} else if model.Tab == "posting" {
+			<section class="page">
+				if model.PostingDetailErr != "" {
+					<p class="error-text">{ model.PostingDetailErr }</p>
+					<a class="btn" href="/postings" route>Back to postings</a>
+				} else {
+					<div class="page-head">
+						<div>
+							<a class="meta" href="/postings" route>← Postings</a>
+							<h1>{ model.PostingDetail.DisplayTitle }</h1>
+							if model.PostingDetail.Company != "" {
+								<p class="meta">{ model.PostingDetail.Company }</p>
+							}
+						</div>
+						<div class="page-tools">
+							<ScoreBadge score={ model.PostingDetail.Score } has={ model.PostingDetail.HasScore } class={ model.PostingDetail.ScoreClass } />
+							if model.PostingDetail.HasApplication {
+								<a class="btn primary" href={ applicationHref(model.PostingDetail.ApplicationID) } route>Open application · { model.PostingDetail.ApplicationStageLabel }</a>
+							} else {
+								<button type="button" class="btn primary" onclick={ ApplyStartClicked{ID: model.PostingDetail.ID} }>Start application</button>
+							}
+							if model.PostingDetail.URL != "" {
+								<a class="btn" href={ model.PostingDetail.URL } target="_blank" rel="noreferrer">Original post ↗</a>
+							}
+							<button type="button" class="btn" onclick={ RatePostingClicked{ID: model.PostingDetail.ID} }>Re-rate</button>
+							<button type="button" class="btn" onclick={ ATSRecheckClicked{ID: model.PostingDetail.ID} }>Re-check link</button>
+							<button type="button" class="btn" onclick={ SetHiddenClicked{ID: model.PostingDetail.ID, Hidden: !model.PostingDetail.Hidden} }>
+								if model.PostingDetail.Hidden {
+									<span>Unhide posting</span>
+								} else {
+									<span>Hide posting</span>
+								}
+							</button>
+							<button type="button" class="btn danger" onclick={ DeletePostingClicked{ID: model.PostingDetail.ID} }>Delete</button>
+						</div>
+					</div>
+
+					if model.ConfirmDeletePostingID == model.PostingDetail.ID {
+						<div class="confirm">
+							<span>Delete this posting and its applications? This cannot be undone.</span>
+							<button type="button" class="btn danger" onclick={ DeletePostingConfirmed{ID: model.PostingDetail.ID} }>Delete</button>
+							<button type="button" class="btn" onclick={ DeletePostingCancelled{} }>Cancel</button>
+						</div>
+					}
+
+					<div class="chips">
+						if model.PostingDetail.Verdict != "" {
+							<span class="chip">{ model.PostingDetail.Verdict }</span>
+						}
+						if model.PostingDetail.WorkplaceLabel != "" {
+							<span class="chip">{ model.PostingDetail.WorkplaceLabel }</span>
+						}
+						if model.PostingDetail.Location != "" {
+							<span class="chip">{ model.PostingDetail.Location }</span>
+						}
+						if model.PostingDetail.Salary != "" {
+							<span class="chip">{ model.PostingDetail.Salary }</span>
+						}
+						if model.PostingDetail.Seniority != "" {
+							<span class="chip">{ model.PostingDetail.Seniority }</span>
+						}
+						if model.PostingDetail.VisaLabel != "" {
+							<span class="chip">{ model.PostingDetail.VisaLabel }</span>
+						}
+						if model.PostingDetail.ATSHas {
+							<span class="chip { model.PostingDetail.ATSStatusClass }">{ model.PostingDetail.ATSLabel } · { model.PostingDetail.ATSStatusLabel }</span>
+						}
+						if model.PostingDetail.HasRecruiter {
+							<span class="chip">Recruiter: { model.PostingDetail.RecruiterLabel }</span>
+						}
+					</div>
+					<p class="meta">{ model.PostingDetail.MetaLabel }</p>
+
+					if model.PostingDetail.Summary != "" {
+						<div class="section">
+							<h3>Why it matches</h3>
+							<p>{ model.PostingDetail.Summary }</p>
+							if len(model.PostingDetail.Strengths) > 0 {
+								<h4>Strengths</h4>
+								<ul>
+									for _, item := range model.PostingDetail.Strengths {
+										<li>{ item }</li>
+									}
+								</ul>
+							}
+							if len(model.PostingDetail.Gaps) > 0 {
+								<h4>Gaps</h4>
+								<ul>
+									for _, item := range model.PostingDetail.Gaps {
+										<li>{ item }</li>
+									}
+								</ul>
+							}
+							if len(model.PostingDetail.RedFlags) > 0 {
+								<h4>Red flags</h4>
+								<ul>
+									for _, item := range model.PostingDetail.RedFlags {
+										<li>{ item }</li>
+									}
+								</ul>
+							}
+						</div>
+					}
+
+					if model.PostingDetail.ATSDescription != "" {
+						<div class="section">
+							<h3>Verified job description</h3>
+							<div class="post-body">{ model.PostingDetail.ATSDescription }</div>
+						</div>
+					} else if model.PostingDetail.Body != "" {
+						<div class="section">
+							<h3>Post</h3>
+							<div class="post-body">{ model.PostingDetail.Body }</div>
+						</div>
+					}
+
+					<div class="section">
+						<h3>Recruiter</h3>
+						if model.PostingDetail.HasRecruiter {
+							<p>{ model.PostingDetail.RecruiterLabel }</p>
+						} else {
+							<p class="meta">No recruiter assigned.</p>
+						}
+						<div class="filter-chips">
+							<button type="button" class:active={ model.DetailRecruiterID == 0 } onclick={ PostingRecruiterChanged{ID: 0} }>None</button>
+							for _, recruiter := range model.RecruitersAll {
+								<button type="button" class:active={ model.DetailRecruiterID == recruiter.ID } onclick={ PostingRecruiterChanged{ID: recruiter.ID} }>
+									{ recruiter.Name }
+									if recruiter.Agency != "" {
+										<span> · { recruiter.Agency }</span>
+									}
+								</button>
+							}
+						</div>
+						<div class="row-actions">
+							<button type="button" class="btn" onclick={ PostingRecruiterSaved{} }>Save recruiter</button>
+							if model.PostingDetail.ATSHas && model.PostingDetail.ATSApplyURL != "" {
+								<a class="btn" href={ model.PostingDetail.ATSApplyURL } target="_blank" rel="noreferrer">Open application page ↗</a>
+							}
+						</div>
+					</div>
+
+					<div class="section">
+						<h3>Rating</h3>
+						<p class="meta">{ model.PostingDetail.RatingMetaLabel }</p>
+						if model.PostingDetail.RatingError != "" {
+							<p class="error-text">{ model.PostingDetail.RatingError }</p>
+						}
+						if model.PostingDetail.RatingRaw != "" {
+							<details class="post-body">
+								<summary>Raw rating</summary>
+								<pre>{ model.PostingDetail.RatingRaw }</pre>
+							</details>
+						}
+					</div>
+				}
+			</section>
+		} else if model.Tab == "application" {
+			<section class="page">
+				if model.ApplicationErr != "" {
+					<p class="error-text">{ model.ApplicationErr }</p>
+					<a class="btn" href="/" route>Back to the board</a>
+				} else {
+					<div class="page-head">
+						<div>
+							<a class="meta" href="/" route>← Board</a>
+							<h1>{ model.Application.DisplayTitle }</h1>
+							<p class="meta">{ model.Application.Company }</p>
+						</div>
+						<div class="page-tools">
+							<ScoreBadge score={ model.Application.Score } has={ model.Application.HasScore } class={ model.Application.ScoreClass } />
+							<a class="btn" href={ postingHref(model.Application.PostingID) } route>Open posting</a>
+						</div>
+					</div>
+
+					<div class="chips">
+						<span class="chip">{ model.Application.StageLabel }</span>
+						if model.Application.AppliedLabel != "" {
+							<span class="chip">{ model.Application.AppliedLabel }</span>
+						}
+						if model.Application.Verdict != "" {
+							<span class="chip">{ model.Application.Verdict }</span>
+						}
+						if model.Application.WorkplaceLabel != "" {
+							<span class="chip">{ model.Application.WorkplaceLabel }</span>
+						}
+						if model.Application.Location != "" {
+							<span class="chip">{ model.Application.Location }</span>
+						}
+					</div>
+
+					<div class="section">
+						<h3>Stage</h3>
+						<div class="filter-chips">
+							for _, option := range model.Application.StageOptions {
+								<button type="button" class:active={ model.Application.Stage == option.ID } onclick={ MoveClicked{ID: model.Application.ID, Stage: option.ID} }>{ option.Label }</button>
+							}
+						</div>
+						if model.Application.Stage == "closed" {
+							<div class="row-actions">
+								<label>
+									<span>Outcome</span>
+									<select onchange={ OutcomeChanged{Outcome: event.target.value} } disabled={ model.OutcomeSaving }>
+										for _, option := range model.Application.OutcomeOptions {
+											<option value={ option.ID } selected={ model.Application.Outcome == option.ID }>{ option.Label }</option>
+										}
+									</select>
+								</label>
+							</div>
+						}
+					</div>
+
+					<div class="section">
+						<div class="section-head">
+							<h3>Meetings</h3>
+							<button type="button" class="btn" onclick={ MeetingFormToggled{} }>
+								if model.MeetingFormOpen {
+									<span>Cancel</span>
+								} else {
+									<span>Schedule a meeting</span>
+								}
+							</button>
+						</div>
+
+						if model.MeetingFormOpen {
+							<div class="form-row">
+								<label>
+									<span>Kind</span>
+									<select onchange={ MeetingFieldChanged{Field: "kind", Text: event.target.value} }>
+										for _, option := range model.Application.MeetingKinds {
+											<option value={ option.ID } selected={ model.MeetingKind == option.ID }>{ option.Label }</option>
+										}
+									</select>
+								</label>
+								<label>
+									<span>Starts</span>
+									<input type="datetime-local" value={ model.MeetingStarts } oninput={ MeetingFieldChanged{Field: "starts", Text: event.target.value} } />
+								</label>
+								<label>
+									<span>Minutes</span>
+									<input type="number" min="0" max="1440" value={ model.MeetingDuration } oninput={ MeetingFieldChanged{Field: "duration", Text: event.target.value} } />
+								</label>
+							</div>
+							<div class="form-row">
+								<label>
+									<span>Attendees</span>
+									<input type="text" value={ model.MeetingAttendees } oninput={ MeetingFieldChanged{Field: "attendees", Text: event.target.value} } placeholder="Jane Doe, Hiring Manager" />
+								</label>
+								<label>
+									<span>Location</span>
+									<input type="text" value={ model.MeetingLocation } oninput={ MeetingFieldChanged{Field: "location", Text: event.target.value} } placeholder="Video call" />
+								</label>
+								<label>
+									<span>Link</span>
+									<input type="url" value={ model.MeetingLink } oninput={ MeetingFieldChanged{Field: "link", Text: event.target.value} } placeholder="https://meet.example/..." />
+								</label>
+							</div>
+							if model.MeetingEditingID != 0 {
+								<label>
+									<span>Status</span>
+									<select onchange={ MeetingFieldChanged{Field: "status", Text: event.target.value} }>
+										for _, option := range model.Application.MeetingStatuses {
+											<option value={ option.ID } selected={ model.MeetingStatus == option.ID }>{ option.Label }</option>
+										}
+									</select>
+								</label>
+							}
+							<label>
+								<span>Notes</span>
+								<textarea rows="3" value={ model.MeetingNotes } oninput={ MeetingFieldChanged{Field: "notes", Text: event.target.value} } placeholder="What to prepare, who to ask for, how it went."></textarea>
+							</label>
+							if model.MeetingError != "" {
+								<p class="error-text">{ model.MeetingError }</p>
+							}
+							<div class="row-actions">
+								<button type="button" class="btn primary" onclick={ MeetingSaveClicked{} } disabled={ model.MeetingSaving }>
+									if model.MeetingSaving {
+										<span>Saving...</span>
+									} else if model.MeetingEditingID != 0 {
+										<span>Save meeting</span>
+									} else {
+										<span>Schedule meeting</span>
+									}
+								</button>
+							</div>
+						}
+
+						if len(model.Application.UpcomingMeetings) > 0 {
+							<h4>Upcoming</h4>
+							for _, meeting := range model.Application.UpcomingMeetings {
+								<article class="meeting">
+									<div class="meeting-head">
+										<span class="chip chip-warn">{ meeting.KindLabel }</span>
+										<span>{ meeting.StartsLabel }</span>
+										if meeting.DurationLabel != "" {
+											<span class="meta">{ meeting.DurationLabel }</span>
+										}
+										<span class="chip { meeting.StatusClass }">{ meeting.StatusLabel }</span>
+									</div>
+									if meeting.Attendees != "" {
+										<p class="meta">{ meeting.Attendees }</p>
+									}
+									if meeting.Location != "" {
+										<p class="meta">{ meeting.Location }</p>
+									}
+									if meeting.HasLink {
+										<a href={ meeting.Link } target="_blank" rel="noreferrer">{ meeting.Link }</a>
+									}
+									if meeting.Notes != "" {
+										<p>{ meeting.Notes }</p>
+									}
+									<div class="row-actions">
+										<button type="button" class="btn" onclick={ MeetingEditClicked{ID: meeting.ID} }>Edit</button>
+										<button type="button" class="btn danger" onclick={ MeetingDeleteClicked{ID: meeting.ID} }>Delete</button>
+									</div>
+								</article>
+							}
+						}
+						if len(model.Application.PastMeetings) > 0 {
+							<h4>Past</h4>
+							for _, meeting := range model.Application.PastMeetings {
+								<article class="meeting">
+									<div class="meeting-head">
+										<span class="chip">{ meeting.KindLabel }</span>
+										<span>{ meeting.StartsLabel }</span>
+										if meeting.DurationLabel != "" {
+											<span class="meta">{ meeting.DurationLabel }</span>
+										}
+										<span class="chip { meeting.StatusClass }">{ meeting.StatusLabel }</span>
+									</div>
+									if meeting.Attendees != "" {
+										<p class="meta">{ meeting.Attendees }</p>
+									}
+									if meeting.Notes != "" {
+										<p>{ meeting.Notes }</p>
+									}
+									<div class="row-actions">
+										<button type="button" class="btn" onclick={ MeetingEditClicked{ID: meeting.ID} }>Edit</button>
+										<button type="button" class="btn danger" onclick={ MeetingDeleteClicked{ID: meeting.ID} }>Delete</button>
+									</div>
+								</article>
+							}
+						}
+						if !model.Application.HasMeetings {
+							<p class="empty">No meetings yet.</p>
+						}
+					</div>
+
+					<div class="section">
+						<h3>Notes and timeline</h3>
+						<label>
+							<span>Add a note</span>
+							<textarea rows="3" value={ model.NoteDraft } oninput={ NoteDraftChanged{Text: event.target.value} } placeholder="What happened, what to prepare, what they said."></textarea>
+						</label>
+						if model.NoteError != "" {
+							<p class="error-text">{ model.NoteError }</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ NoteSubmitClicked{} } disabled={ model.NoteSaving }>Add note</button>
+						</div>
+
+						if len(model.Application.Timeline) == 0 {
+							<p class="empty">Nothing on the timeline yet.</p>
+						}
+						<div class="timeline">
+							for _, entry := range model.Application.Timeline {
+								<article class="timeline-entry">
+									<div class="timeline-head">
+										<span class="chip">{ entry.KindLabel }</span>
+										<span class="meta">{ entry.AtLabel }</span>
+										if entry.IsMeeting && entry.MeetingStatus != "" {
+											<span class="chip">{ entry.MeetingStatus }</span>
+										}
+									</div>
+									<h4>{ entry.Title }</h4>
+									if entry.Body != "" {
+										if entry.IsNote && model.NoteEditingID == entry.NoteID {
+											<textarea rows="3" value={ model.NoteEditText } oninput={ NoteEditChanged{Text: event.target.value} }></textarea>
+											<div class="row-actions">
+												<button type="button" class="btn primary" onclick={ NoteSaveClicked{} } disabled={ model.NoteSaving }>Save note</button>
+												<button type="button" class="btn" onclick={ NoteEditCancelled{} }>Cancel</button>
+											</div>
+										} else {
+											<p class="post-body">{ entry.Body }</p>
+										}
+									}
+									if entry.IsNote && model.NoteEditingID != entry.NoteID {
+										<div class="row-actions">
+											<button type="button" class="btn" onclick={ NoteEditClicked{ID: entry.NoteID} }>Edit</button>
+											<button type="button" class="btn danger" onclick={ NoteDeleteClicked{ID: entry.NoteID} }>Delete</button>
+										</div>
+									}
+								</article>
+							}
+						</div>
+					</div>
+
+					if model.Application.HasSubmissions {
+						<div class="section">
+							<h3>Submissions</h3>
+							for _, submission := range model.Application.Submissions {
+								<article class="meeting">
+									<div class="meeting-head">
+										<span class="chip">{ submission.ProviderLabel }</span>
+										<span class="chip">{ submission.StatusLabel }</span>
+										if submission.SubmittedLabel != "" {
+											<span class="meta">{ submission.SubmittedLabel }</span>
+										}
+									</div>
+									if submission.HasConfirmation {
+										<p>{ submission.Confirmation }</p>
+									}
+									if submission.HasError {
+										<p class="error-text">{ submission.Error }</p>
+									}
+									if submission.URL != "" {
+										<a href={ submission.URL } target="_blank" rel="noreferrer">Open submission ↗</a>
+									}
+								</article>
+							}
+						</div>
+					}
+				}
 			</section>
 		} else if model.Tab == "companies" {
 			<section class="page">
@@ -2088,10 +2765,6 @@ view App(model Model) {
 							<label>
 								<span>Website</span>
 								<input type="url" value={ model.AddCompanyWebsite } oninput={ AddCompanyWebsiteChanged{Text: event.target.value} } placeholder="https://acme.example" />
-							</label>
-							<label>
-								<span>Applied on</span>
-								<input type="date" value={ model.AddCompanyAppliedOn } oninput={ AddCompanyAppliedOnChanged{Text: event.target.value} } />
 							</label>
 						</div>
 						<label>
@@ -2366,8 +3039,8 @@ view App(model Model) {
 							<input type="number" min="0" max="100" value={ model.SettingsThreshold } oninput={ SettingsThresholdChanged{Text: event.target.value} } />
 						</label>
 						<label class="check inline-check">
-							<input type="checkbox" checked={ model.SettingsAutoPromote } onchange={ SettingsAutoPromoteChanged{Checked: event.target.checked} } />
-							<span>Promote matches above the threshold to the board</span>
+							<input type="checkbox" checked={ model.SettingsAutoAdd } onchange={ SettingsAutoAddChanged{Checked: event.target.checked} } />
+							<span>Auto-add matches above the threshold as To apply applications</span>
 						</label>
 					</div>
 					<div class="row-actions">
@@ -2476,321 +3149,122 @@ view App(model Model) {
 			</section>
 		}
 
-		if model.DetailOpen {
-			<div class="drawer-backdrop" onclick={ DrawerClosed{} }></div>
+		if model.ApplyOpen {
+			<div class="drawer-backdrop" onclick={ ApplyDoneClicked{} }></div>
 			<aside class="drawer">
 				<div class="drawer-head">
-					if model.ApplyOpen {
-						<span class="drawer-kicker">Application</span>
-					} else {
-						<span class="drawer-kicker">Posting detail</span>
-					}
-					<button type="button" class="btn ghost" onclick={ DrawerClosed{} }>Close</button>
+					<span class="drawer-kicker">Application</span>
+					<button type="button" class="btn ghost" onclick={ ApplyDoneClicked{} }>Close</button>
 				</div>
-				if model.ApplyOpen {
-					<div class="drawer-title-row">
-						<div>
-							if model.Detail.Company != "" {
-								<p class="drawer-company">{ model.Detail.Company }</p>
-							}
-							<h2>Apply to { model.Detail.DisplayTitle }</h2>
-							<p class="meta">{ model.ApplySession.ProviderLabel } · { model.ApplySession.StateLabel }</p>
-						</div>
+				<div class="drawer-title-row">
+					<div>
+						<h2>Apply to { model.ApplySession.Title }</h2>
+						<p class="meta">{ model.ApplySession.ProviderLabel } · { model.ApplySession.StateLabel }</p>
 					</div>
-					if model.ApplyLoading {
-						<p class="empty">Opening the browser and reading the application form...</p>
+				</div>
+				if model.ApplyLoading {
+					<p class="empty">Opening the browser and reading the application form...</p>
+				}
+				if model.ApplyError != "" {
+					<p class="error-text">{ model.ApplyError }</p>
+				}
+				if !model.ApplyLoading {
+					if model.ApplySession.Message != "" {
+						<p class="hint">{ model.ApplySession.Message }</p>
 					}
-					if model.ApplyError != "" {
-						<p class="error-text">{ model.ApplyError }</p>
-					}
-					if !model.ApplyLoading {
-						if model.ApplySession.Message != "" {
-							<p class="hint">{ model.ApplySession.Message }</p>
-						}
-						if model.ApplySession.State == "submitted" {
-							<div class="section">
-								<h3>Application submitted</h3>
-								<p>{ model.ApplySession.Confirmation }</p>
-								<p class="meta">The posting was moved to Applied. The duplicate check in the browser has the details.</p>
-							</div>
-							<div class="row-actions">
-								<button type="button" class="btn primary" onclick={ DrawerClosed{} }>Done</button>
-							</div>
-						} else if model.ApplySession.State == "needs_login" {
-							<div class="section">
-								<h3>Sign in to continue</h3>
-								<p>Use the browser window to sign in or create the account for this employer. Then click Check again.</p>
-							</div>
-							<div class="row-actions">
-								<button type="button" class="btn primary" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>
-									if model.ApplySaving {
-										<span>Checking...</span>
-									} else {
-										<span>Check again</span>
-									}
-								</button>
-								<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>I submitted it in the browser</button>
-								<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
-							</div>
-						} else {
-							if model.ApplySession.Missing > 0 {
-								<p class="hint">{ model.ApplySession.Missing } required question(s) still need an answer. You can also answer them in the browser window.</p>
-							}
-							for _, field := range model.ApplySession.Fields {
-								<div class="apply-field">
-									<label>
-										<span>
-											{ field.Label }
-											if field.Required {
-												<span class="required-mark">*</span>
-											}
-											if field.NeedsInput {
-												<span class="chip chip-warn">needs answer</span>
-											}
-										</span>
-										if field.IsFile {
-											<p class="hint">{ field.Note }</p>
-										} else if field.Type == "textarea" {
-											<textarea rows="4" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }></textarea>
-										} else if field.Type == "select" || field.Type == "radio" {
-											<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
-												<option value="">Choose...</option>
-												for _, opt := range field.Options {
-													<option value={ opt.Value } selected={ opt.Value == field.Value || opt.Label == field.Value }>{ opt.Label }</option>
-												}
-											</select>
-										} else if field.Type == "checkbox" {
-											<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
-												<option value="">Choose...</option>
-												<option value="Yes" selected={ field.Value == "Yes" }>Yes</option>
-												<option value="No" selected={ field.Value == "No" }>No</option>
-											</select>
-										} else if field.Type == "combobox" {
-											<input type="text" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
-										} else {
-											<input type={ field.Type } value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
-										}
-									</label>
-								</div>
-							}
-							<div class="row-actions">
-								if model.ApplySession.State == "review" {
-									<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
-										if model.ApplySaving {
-											<span>Submitting...</span>
-										} else {
-											<span>Submit application</span>
-										}
-									</button>
-									<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>Confirm submitted</button>
-									<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
-								} else {
-									<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
-										if model.ApplySaving {
-											<span>Working...</span>
-										} else {
-											<span>Save and continue</span>
-										}
-									</button>
-									<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
-								}
-								<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
-							</div>
-							if model.ApplySession.URL != "" {
-								<a class="btn" href={ model.ApplySession.URL } target="_blank" rel="noreferrer">Open application page ↗</a>
-							}
-						}
-					}
-				} else if model.DetailLoading {
-					<p class="empty">Loading the posting...</p>
-				} else {
-					<div class="drawer-title-row">
-						<ScoreBadge score={ model.Detail.Score } has={ model.Detail.HasScore } class={ model.Detail.ScoreClass } />
-						<div>
-							if model.Detail.Company != "" {
-								<p class="drawer-company">{ model.Detail.Company }</p>
-							}
-							<h2>{ model.Detail.DisplayTitle }</h2>
-							<p class="meta">{ model.Detail.MetaLabel }</p>
-						</div>
-					</div>
-
-					<div class="chips">
-						if model.Detail.WorkplaceLabel != "" {
-							<span class="chip">{ model.Detail.WorkplaceLabel }</span>
-						}
-						if model.Detail.Location != "" {
-							<span class="chip">{ model.Detail.Location }</span>
-						}
-						if model.Detail.Salary != "" {
-							<span class="chip">{ model.Detail.Salary }</span>
-						}
-						if model.Detail.Seniority != "" {
-							<span class="chip">{ model.Detail.Seniority }</span>
-						}
-						if model.Detail.VisaLabel != "" {
-							<span class="chip">{ model.Detail.VisaLabel }</span>
-						}
-						if model.Detail.PriorityLocked {
-							<span class="chip">Priority locked</span>
-						}
-					</div>
-
-					if model.Detail.ATSHas {
+					if model.ApplySession.State == "submitted" {
 						<div class="section">
-							<h3>Linked job</h3>
-							<p>
-								<span class="chip { model.Detail.ATSStatusClass }">{ model.Detail.ATSLabel } · { model.Detail.ATSStatusLabel }</span>
-								if model.Detail.ATSCheckedLabel != "" {
-									<span class="meta">checked { model.Detail.ATSCheckedLabel }</span>
-								}
-							</p>
-							if model.Detail.ATSError != "" {
-								<p class="error-text">{ model.Detail.ATSError }</p>
-							}
-							if model.Detail.ATSDescription != "" {
-								<details class="post-body">
-									<summary>Verified job description</summary>
-									{ model.Detail.ATSDescription }
-								</details>
-							}
-							<div class="row-actions">
-								<button type="button" class="btn" onclick={ ATSRecheckClicked{ID: model.Detail.ID} }>Re-check link</button>
-								if model.Detail.ATSApplyURL != "" {
-									<a class="btn primary" href={ model.Detail.ATSApplyURL } target="_blank" rel="noreferrer">Open application ↗</a>
-								}
-							</div>
+							<h3>Application submitted</h3>
+							<p>{ model.ApplySession.Confirmation }</p>
+							<p class="meta">The posting was moved to Applied. The duplicate check in the browser has the details.</p>
 						</div>
-					}
-
-					<div class="section">
-						<h3>Recruiter</h3>
-						if model.Detail.HasRecruiter {
-							<p>{ model.Detail.RecruiterLabel }</p>
-						} else {
-							<p class="meta">No recruiter assigned.</p>
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ ApplyDoneClicked{} }>Done</button>
+						</div>
+					} else if model.ApplySession.State == "needs_login" {
+						<div class="section">
+							<h3>Sign in to continue</h3>
+							<p>Use the browser window to sign in or create the account for this employer. Then click Check again.</p>
+						</div>
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>
+								if model.ApplySaving {
+									<span>Checking...</span>
+								} else {
+									<span>Check again</span>
+								}
+							</button>
+							<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>I submitted it in the browser</button>
+							<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
+						</div>
+					} else {
+						if model.ApplySession.Missing > 0 {
+							<p class="hint">{ model.ApplySession.Missing } required question(s) still need an answer. You can also answer them in the browser window.</p>
 						}
-						<div class="filter-chips">
-							<button type="button" class:active={ model.DetailRecruiterID == 0 } onclick={ PostingRecruiterChanged{ID: 0} }>None</button>
-							for _, recruiter := range model.RecruitersAll {
-								<button type="button" class:active={ model.DetailRecruiterID == recruiter.ID } onclick={ PostingRecruiterChanged{ID: recruiter.ID} }>
-									{ recruiter.Name }
-									if recruiter.Agency != "" {
-										<span> · { recruiter.Agency }</span>
+						for _, field := range model.ApplySession.Fields {
+							<div class="apply-field">
+								<label>
+									<span>
+										{ field.Label }
+										if field.Required {
+											<span class="required-mark">*</span>
+										}
+										if field.NeedsInput {
+											<span class="chip chip-warn">needs answer</span>
+										}
+									</span>
+									if field.IsFile {
+										<p class="hint">{ field.Note }</p>
+									} else if field.Type == "textarea" {
+										<textarea rows="4" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }></textarea>
+									} else if field.Type == "select" || field.Type == "radio" {
+										<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
+											<option value="">Choose...</option>
+											for _, opt := range field.Options {
+												<option value={ opt.Value } selected={ opt.Value == field.Value || opt.Label == field.Value }>{ opt.Label }</option>
+											}
+										</select>
+									} else if field.Type == "checkbox" {
+										<select onchange={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} }>
+											<option value="">Choose...</option>
+											<option value="Yes" selected={ field.Value == "Yes" }>Yes</option>
+											<option value="No" selected={ field.Value == "No" }>No</option>
+										</select>
+									} else if field.Type == "combobox" {
+										<input type="text" value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
+									} else {
+										<input type={ field.Type } value={ field.Value } placeholder={ field.Placeholder } oninput={ ApplyFieldChanged{Index: field.Index, Text: event.target.value} } />
 									}
-								</button>
-							}
-						</div>
-						if len(model.RecruitersAll) == 0 {
-							<p class="hint">Add a recruiter in the Recruiters tab to attribute this posting.</p>
+								</label>
+							</div>
 						}
 						<div class="row-actions">
-							<button type="button" class="btn" onclick={ PostingRecruiterSaved{} }>Save recruiter</button>
-						</div>
-					</div>
-
-					<div class="stage-picker">
-						for _, option := range model.StageOptions {
-							<button type="button" class:active={ option.ID == model.Detail.Stage } onclick={ MoveClicked{ID: model.Detail.ID, Stage: option.ID} }>{ option.Label }</button>
-						}
-					</div>
-
-					if model.Detail.PriorityLocked {
-						<p class="hint">You set this posting's priority, so ratings will not move it.</p>
-					}
-
-					<div class="row-actions">
-						if model.Detail.ATSApplyURL != "" {
-							<button type="button" class="btn primary" onclick={ ApplyStartClicked{ID: model.Detail.ID} }>Apply</button>
-						}
-						if model.Detail.Priority == "backlog" {
-							<button type="button" class="btn primary" onclick={ PromoteClicked{ID: model.Detail.ID} }>Promote to board</button>
-						} else {
-							<button type="button" class="btn" onclick={ DemoteClicked{ID: model.Detail.ID} }>Move to backlog</button>
-						}
-						<button type="button" class="btn" onclick={ RatePostingClicked{ID: model.Detail.ID} }>Re-rate</button>
-						<button type="button" class="btn danger" onclick={ DeletePostingClicked{ID: model.Detail.ID} }>Delete</button>
-					</div>
-
-					if model.ConfirmDeletePostingID == model.Detail.ID {
-						<div class="confirm">
-							<span>Delete this posting permanently?</span>
-							<button type="button" class="btn danger" onclick={ DeletePostingConfirmed{ID: model.Detail.ID} }>Delete</button>
-							<button type="button" class="btn" onclick={ DeletePostingCancelled{} }>Cancel</button>
-						</div>
-					}
-
-					if model.Detail.Summary != "" {
-						<div class="section">
-							<h3>Rating</h3>
-							<p>{ model.Detail.Summary }</p>
-							if model.Detail.Verdict != "" {
-								<p class="meta">{ model.Detail.Verdict }</p>
+							if model.ApplySession.State == "review" {
+								<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
+									if model.ApplySaving {
+										<span>Submitting...</span>
+									} else {
+										<span>Submit application</span>
+									}
+								</button>
+								<button type="button" class="btn" onclick={ ApplyConfirmClicked{} } disabled={ model.ApplySaving }>Confirm submitted</button>
+								<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
+							} else {
+								<button type="button" class="btn primary" onclick={ ApplySubmitClicked{} } disabled={ model.ApplySaving }>
+									if model.ApplySaving {
+										<span>Working...</span>
+									} else {
+										<span>Save and continue</span>
+									}
+								</button>
+								<button type="button" class="btn" onclick={ ApplyFillClicked{} } disabled={ model.ApplySaving }>Save answers and check</button>
 							}
+							<button type="button" class="btn" onclick={ ApplyCancelClicked{} }>Cancel</button>
 						</div>
+						if model.ApplySession.URL != "" {
+							<a class="btn" href={ model.ApplySession.URL } target="_blank" rel="noreferrer">Open application page ↗</a>
+						}
 					}
-					if len(model.Detail.Strengths) > 0 {
-						<div class="section">
-							<h3>Strengths</h3>
-							<ul>
-								for _, item := range model.Detail.Strengths {
-									<li>{ item }</li>
-								}
-							</ul>
-						</div>
-					}
-					if len(model.Detail.Gaps) > 0 {
-						<div class="section">
-							<h3>Gaps</h3>
-							<ul>
-								for _, item := range model.Detail.Gaps {
-									<li>{ item }</li>
-								}
-							</ul>
-						</div>
-					}
-					if len(model.Detail.RedFlags) > 0 {
-						<div class="section">
-							<h3>Red flags</h3>
-							<ul class="red-flags">
-								for _, item := range model.Detail.RedFlags {
-									<li>{ item }</li>
-								}
-							</ul>
-						</div>
-					}
-					if model.Detail.RatingError != "" {
-						<div class="section">
-							<h3>Rating failed</h3>
-							<p class="error-text">{ model.Detail.RatingError }</p>
-							if model.Detail.RatingRaw != "" {
-								<pre class="raw-response">{ model.Detail.RatingRaw }</pre>
-							}
-						</div>
-					}
-					if model.Detail.RatingMetaLabel != "" {
-						<p class="meta">{ model.Detail.RatingMetaLabel }</p>
-					}
-
-					<div class="section">
-						<h3>Posting</h3>
-						<div class="post-body">{ model.Detail.Body }</div>
-					</div>
-
-					if len(model.Detail.Links) > 0 {
-						<div class="section">
-							<h3>Links</h3>
-							<ul class="links">
-								for _, link := range model.Detail.Links {
-									<li><a href={ link.URL } target="_blank" rel="noreferrer">{ link.Label } ↗</a></li>
-								}
-							</ul>
-						</div>
-					}
-
-					<div class="row-actions">
-						<a class="btn" href={ model.Detail.URL } target="_blank" rel="noreferrer">Open original ↗</a>
-					</div>
 				}
 			</aside>
 		}
@@ -2822,33 +3296,12 @@ view App(model Model) {
 						<p><a href={ model.CompanyDetail.Website } target="_blank" rel="noreferrer">{ model.CompanyDetail.Website }<span class="external-mark">↗</span></a></p>
 					}
 
-					if model.CompanyDetail.HasOpen && !model.CompanyDetail.Applied {
-						<div class="banner banner-warn">
-							A posting is in Applied, Interviewing, or Offer. Mark the company applied if you submitted an application.
-							<div class="row-actions">
-								<button type="button" class="btn" onclick={ CompanyMarkAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Mark applied today</button>
-							</div>
-						</div>
-					}
-
-					<div class="row-actions">
-						if model.CompanyDetail.Applied {
-							<button type="button" class="btn" onclick={ CompanyClearAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Clear applied</button>
-						} else {
-							<button type="button" class="btn primary" onclick={ CompanyMarkAppliedClicked{} } disabled={ model.CompanyMetaSaving }>Mark applied today</button>
-						}
-					</div>
-
 					<div class="section">
 						<h3>Notes and details</h3>
 						<div class="form-row">
 							<label>
 								<span>Website</span>
 								<input type="url" value={ model.CompanyWebsite } oninput={ CompanyWebsiteChanged{Text: event.target.value} } placeholder="https://acme.example" />
-							</label>
-							<label>
-								<span>Applied on</span>
-								<input type="date" value={ model.CompanyAppliedOn } oninput={ CompanyAppliedOnChanged{Text: event.target.value} } />
 							</label>
 						</div>
 						<label>

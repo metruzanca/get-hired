@@ -10,76 +10,71 @@ view ScoreBadge(props ScoreBadgeProps) {
 	</span>
 }
 
-view PostingCardView(props PostingCardProps) {
-	<article class="card" draggable="true" data-drag-posting={ props.Posting.ID } ondragstart={ PostingDragged{ID: props.Posting.ID} } ondragend={ PostingDragEnded{} }>
+view ApplicationCardView(props ApplicationCardProps) {
+	<article class="card" draggable="true" data-drag-posting={ props.Card.ID } ondragstart={ PostingDragged{ID: props.Card.ID} } ondragend={ PostingDragEnded{} }>
 		<div class="card-top">
-			<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
-			<span class="source">{ props.Posting.Source }</span>
+			<ScoreBadge score={ props.Card.Posting.Score } has={ props.Card.Posting.HasScore } class={ props.Card.Posting.ScoreClass } />
+			<span class="source">{ props.Card.Posting.Source }</span>
 		</div>
-		if props.Posting.Company != "" {
-			<p class="company">{ props.Posting.Company }</p>
+		if props.Card.Posting.Company != "" {
+			<p class="company">{ props.Card.Posting.Company }</p>
 		}
-		<button type="button" class="card-title" onclick={ CardClicked{ID: props.Posting.ID} }>
-			if props.Posting.Role != "" {
-				{ props.Posting.Role }
+		<a class="card-title" href={ applicationHref(props.Card.ID) } route>
+			if props.Card.Posting.Role != "" {
+				{ props.Card.Posting.Role }
 			} else {
-				{ props.Posting.Title }
+				{ props.Card.Posting.Title }
 			}
-		</button>
-		if props.Posting.Location != "" || props.Posting.WorkplaceLabel != "" || props.Posting.Salary != "" {
+		</a>
+		if props.Card.Posting.Location != "" || props.Card.Posting.WorkplaceLabel != "" || props.Card.Posting.Salary != "" {
 			<div class="chips">
-				if props.Posting.WorkplaceLabel != "" {
-					<span class="chip">{ props.Posting.WorkplaceLabel }</span>
+				if props.Card.Posting.WorkplaceLabel != "" {
+					<span class="chip">{ props.Card.Posting.WorkplaceLabel }</span>
 				}
-				if props.Posting.Location != "" {
-					<span class="chip">{ props.Posting.Location }</span>
+				if props.Card.Posting.Location != "" {
+					<span class="chip">{ props.Card.Posting.Location }</span>
 				}
-				if props.Posting.Salary != "" {
-					<span class="chip">{ props.Posting.Salary }</span>
+				if props.Card.Posting.Salary != "" {
+					<span class="chip">{ props.Card.Posting.Salary }</span>
 				}
 			</div>
 		}
-		if props.Posting.ATSHas || props.Posting.HasRecruiter {
+		if props.Card.Posting.ATSHas || props.Card.Posting.HasRecruiter {
 			<div class="chips">
-				if props.Posting.ATSHas {
-					<span class="chip { props.Posting.ATSStatusClass }">{ props.Posting.ATSLabel } · { props.Posting.ATSStatusLabel }</span>
+				if props.Card.Posting.ATSHas {
+					<span class="chip { props.Card.Posting.ATSStatusClass }">{ props.Card.Posting.ATSLabel } · { props.Card.Posting.ATSStatusLabel }</span>
 				}
-				if props.Posting.HasRecruiter {
-					<span class="chip">Recruiter: { props.Posting.RecruiterLabel }</span>
+				if props.Card.Posting.HasRecruiter {
+					<span class="chip">Recruiter: { props.Card.Posting.RecruiterLabel }</span>
 				}
 			</div>
 		}
-		if props.Posting.HasTech {
+		if props.Card.HasMeeting {
+			<p class="chip chip-warn">Next meeting: { props.Card.NextMeeting }</p>
+		}
+		if props.Card.Posting.HasTech {
 			<div class="tech">
-				for _, tag := range props.Posting.Tech {
+				for _, tag := range props.Card.Posting.Tech {
 					<span class="tech-tag">{ tag }</span>
 				}
 			</div>
 		}
-		if props.Posting.NotAJob {
-			<p class="card-note">Not a job posting</p>
-		}
-		if props.Posting.HasError {
-			<p class="card-error">{ props.Posting.ErrorText }</p>
+		if props.Card.Posting.HasError {
+			<p class="card-error">{ props.Card.Posting.ErrorText }</p>
 		}
 		<div class="card-foot">
 			<div class="card-meta">
-				<span class="meta">{ props.Posting.PostedLabel }</span>
-				if props.Posting.RatingLabel != "" {
-					<span class="meta">{ props.Posting.RatingLabel }</span>
+				<span class="meta">{ props.Card.AppliedLabel }</span>
+				if props.Card.Outcome != "" {
+					<span class="meta">{ props.Card.OutcomeLabel }</span>
 				}
 			</div>
 			<div class="card-actions">
-				if props.Posting.CanPrev {
-					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Posting.ID, Stage: props.Posting.PrevStage} }>‹</button>
+				if props.Card.Stage != "to_apply" {
+					<button type="button" class="icon-btn" title="Move left" onclick={ MoveClicked{ID: props.Card.ID, Stage: prevApplicationStage(props.Card.Stage)} }>‹</button>
 				}
-				if props.Posting.CanNext {
-					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Posting.ID, Stage: props.Posting.NextStage} }>›</button>
-				}
-				if props.Posting.Priority == "backlog" {
-					<button type="button" class="text-btn" onclick={ PromoteClicked{ID: props.Posting.ID} }>Promote</button>
-				} else {
-					<button type="button" class="text-btn" onclick={ DemoteClicked{ID: props.Posting.ID} }>Backlog</button>
+				if props.Card.Stage != "closed" {
+					<button type="button" class="icon-btn" title="Move right" onclick={ MoveClicked{ID: props.Card.ID, Stage: nextApplicationStage(props.Card.Stage)} }>›</button>
 				}
 			</div>
 		</div>
@@ -93,19 +88,19 @@ view BoardColumn(props BoardColumnProps) {
 			<span class="count">{ props.Column.Count }</span>
 		</header>
 		if props.Column.Count == 0 {
-			<p class="column-empty">Drop a posting here.</p>
+			<p class="column-empty">Drop an application here.</p>
 		}
-		for _, posting := range props.Column.Postings {
-			<PostingCardView key={ posting.Key } posting={ posting } />
+		for _, card := range props.Column.Applications {
+			<ApplicationCardView key={ card.Key } card={ card } />
 		}
 	</section>
 }
 
-view BacklogRow(props BacklogRowProps) {
+view PostingRow(props PostingRowProps) {
 	<article class="backlog-row">
 		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
 		<div class="backlog-main">
-			<button type="button" class="backlog-title" onclick={ CardClicked{ID: props.Posting.ID} }>
+			<a class="backlog-title" href={ postingHref(props.Posting.ID) } route>
 				if props.Posting.Company != "" {
 					<span class="company">{ props.Posting.Company }</span>
 				}
@@ -114,7 +109,7 @@ view BacklogRow(props BacklogRowProps) {
 				} else {
 					<span class="role">{ props.Posting.Title }</span>
 				}
-			</button>
+			</a>
 			<div class="chips">
 				if props.Posting.WorkplaceLabel != "" {
 					<span class="chip">{ props.Posting.WorkplaceLabel }</span>
@@ -141,8 +136,15 @@ view BacklogRow(props BacklogRowProps) {
 			}
 		</div>
 		<div class="backlog-actions">
-			<button type="button" class="btn" onclick={ PromoteClicked{ID: props.Posting.ID} }>Promote</button>
-			<button type="button" class="btn" onclick={ CardClicked{ID: props.Posting.ID} }>Open</button>
+			<button type="button" class="btn" onclick={ ApplyStartClicked{ID: props.Posting.ID} }>Apply in browser</button>
+			<button type="button" class="btn" onclick={ SetHiddenClicked{ID: props.Posting.ID, Hidden: !props.Hidden} }>
+				if props.Hidden {
+					<span>Unhide</span>
+				} else {
+					<span>Hide</span>
+				}
+			</button>
+			<a class="btn" href={ postingHref(props.Posting.ID) } route>Open</a>
 		</div>
 	</article>
 }
@@ -175,14 +177,14 @@ view CompanyRowView(props CompanyRowProps) {
 }
 
 view CompanyPostingRowView(props CompanyPostingRowProps) {
-	<button type="button" class="company-posting" onclick={ CardClicked{ID: props.Posting.PostingID} }>
-		<span class="company-posting-stage">{ props.Posting.StageLabel }</span>
+	<a class="company-posting" href={ postingHref(props.Posting.PostingID) } route>
+		<span class="company-posting-stage">{ props.Posting.ApplicationStageLabel }</span>
 		<span class="company-posting-main">
 			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>
 			<span class="meta">{ props.Posting.MetaLabel }</span>
 		</span>
 		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
-	</button>
+	</a>
 }
 
 view RecruiterRowView(props RecruiterRowProps) {
@@ -219,14 +221,14 @@ view RecruiterRowView(props RecruiterRowProps) {
 }
 
 view RecruiterPostingRowView(props RecruiterPostingRowProps) {
-	<button type="button" class="company-posting" onclick={ CardClicked{ID: props.Posting.PostingID} }>
-		<span class="company-posting-stage">{ props.Posting.StageLabel }</span>
+	<a class="company-posting" href={ postingHref(props.Posting.PostingID) } route>
+		<span class="company-posting-stage">{ props.Posting.ApplicationStageLabel }</span>
 		<span class="company-posting-main">
 			<span class="company-posting-title">{ props.Posting.DisplayTitle }</span>
 			<span class="meta">{ props.Posting.MetaLabel }</span>
 		</span>
 		<ScoreBadge score={ props.Posting.Score } has={ props.Posting.HasScore } class={ props.Posting.ScoreClass } />
-	</button>
+	</a>
 }
 
 // Modal is the shared shell for add forms. Pass a backdrop message that the App

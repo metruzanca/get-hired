@@ -73,11 +73,11 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	board, err := a.Store.ListBoard(ctx)
+	applications, err := a.Store.ListApplications(ctx)
 	if err != nil {
 		return Snapshot{}, err
 	}
-	backlog, err := a.Store.ListBacklog(ctx, 2000)
+	postings, err := a.Store.ListPostings(ctx, 2000)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -103,7 +103,7 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	snap := buildSnapshot(
-		board, backlog, stats, sources, plugins,
+		applications, postings, stats, sources, plugins,
 		a.Registry.Dir(), a.Registry.DirError(),
 		cfg, a.SettingsFromEnv(),
 		strings.TrimSpace(redditSession) != "",
@@ -383,15 +383,113 @@ func (a *App) GetPosting(ctx context.Context, id int64) (PostingDetail, error) {
 	if err != nil {
 		return PostingDetail{}, err
 	}
-	return buildDetail(posting), nil
+	detail := buildDetail(posting)
+	if app, ok, err := a.Store.OpenApplicationForPosting(ctx, id); err != nil {
+		return detail, err
+	} else if ok {
+		detail.HasApplication = true
+		detail.ApplicationID = app.ID
+		detail.ApplicationStage = app.Stage
+		detail.ApplicationStageLabel = domain.StageLabel(app.Stage)
+	}
+	return detail, nil
 }
 
-func (a *App) MovePosting(ctx context.Context, id int64, stage string) error {
-	return a.Store.MovePosting(ctx, id, stage)
+func (a *App) GetApplication(ctx context.Context, id int64) (ApplicationDetail, error) {
+	detail, err := a.Store.GetApplicationDetail(ctx, id)
+	if err != nil {
+		return ApplicationDetail{}, err
+	}
+	return buildApplicationDetail(detail), nil
 }
 
-func (a *App) SetPriority(ctx context.Context, id int64, priority string, locked bool) error {
-	return a.Store.SetPriority(ctx, id, priority, locked)
+func (a *App) MoveApplication(ctx context.Context, id int64, stage string) error {
+	return a.Store.MoveApplication(ctx, id, stage)
+}
+
+func (a *App) SetApplicationOutcome(ctx context.Context, id int64, outcome string) error {
+	return a.Store.SetApplicationOutcome(ctx, id, outcome)
+}
+
+func (a *App) SetPostingHidden(ctx context.Context, id int64, hidden bool) error {
+	return a.Store.SetPostingHidden(ctx, id, hidden)
+}
+
+func (a *App) AddNote(ctx context.Context, applicationID int64, body string) (ApplicationDetail, error) {
+	if len(body) > 32<<10 {
+		return ApplicationDetail{}, fmt.Errorf("note is larger than 32 KB")
+	}
+	if _, err := a.Store.AddNote(ctx, applicationID, body); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func (a *App) UpdateNote(ctx context.Context, applicationID, noteID int64, body string) (ApplicationDetail, error) {
+	if len(body) > 32<<10 {
+		return ApplicationDetail{}, fmt.Errorf("note is larger than 32 KB")
+	}
+	if err := a.Store.UpdateNote(ctx, noteID, body); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func (a *App) DeleteNote(ctx context.Context, applicationID, noteID int64) (ApplicationDetail, error) {
+	if err := a.Store.DeleteNote(ctx, noteID); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func (a *App) AddMeeting(ctx context.Context, applicationID int64, in domain.MeetingInput) (ApplicationDetail, error) {
+	in, err := normalizeMeetingInput(in)
+	if err != nil {
+		return ApplicationDetail{}, err
+	}
+	if _, err := a.Store.AddMeeting(ctx, applicationID, in); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func (a *App) UpdateMeeting(ctx context.Context, applicationID, meetingID int64, in domain.MeetingInput) (ApplicationDetail, error) {
+	in, err := normalizeMeetingInput(in)
+	if err != nil {
+		return ApplicationDetail{}, err
+	}
+	if err := a.Store.UpdateMeeting(ctx, meetingID, in); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func (a *App) DeleteMeeting(ctx context.Context, applicationID, meetingID int64) (ApplicationDetail, error) {
+	if err := a.Store.DeleteMeeting(ctx, meetingID); err != nil {
+		return ApplicationDetail{}, err
+	}
+	return a.GetApplication(ctx, applicationID)
+}
+
+func normalizeMeetingInput(in domain.MeetingInput) (domain.MeetingInput, error) {
+	in.Attendees = strings.TrimSpace(in.Attendees)
+	in.Location = strings.TrimSpace(in.Location)
+	in.Link = strings.TrimSpace(in.Link)
+	in.Notes = strings.TrimSpace(in.Notes)
+	if len(in.Attendees) > 500 || len(in.Location) > 500 {
+		return domain.MeetingInput{}, fmt.Errorf("meeting details are too long")
+	}
+	if len(in.Notes) > 32<<10 {
+		return domain.MeetingInput{}, fmt.Errorf("meeting notes are larger than 32 KB")
+	}
+	if in.Link != "" {
+		url, err := normalizeWebsite(in.Link)
+		if err != nil {
+			return domain.MeetingInput{}, fmt.Errorf("meeting link: %w", err)
+		}
+		in.Link = url
+	}
+	return in, nil
 }
 
 func (a *App) DeletePosting(ctx context.Context, id int64) error {
@@ -408,12 +506,8 @@ func (a *App) GetCompany(ctx context.Context, id int64) (CompanyDetail, error) {
 	return buildCompanyDetail(detail), nil
 }
 
-func (a *App) CreateCompany(ctx context.Context, name, website, notes, appliedOn string) (CompanyCreated, error) {
+func (a *App) CreateCompany(ctx context.Context, name, website, notes string) (CompanyCreated, error) {
 	website, err := normalizeWebsite(website)
-	if err != nil {
-		return CompanyCreated{}, err
-	}
-	appliedOn, err = validateAppliedOn(appliedOn)
 	if err != nil {
 		return CompanyCreated{}, err
 	}
@@ -421,10 +515,9 @@ func (a *App) CreateCompany(ctx context.Context, name, website, notes, appliedOn
 		return CompanyCreated{}, fmt.Errorf("company notes are larger than 64 KB")
 	}
 	res, err := a.Store.CreateCompany(ctx, store.CompanyInput{
-		Name:      strings.TrimSpace(name),
-		Website:   website,
-		Notes:     strings.TrimSpace(notes),
-		AppliedOn: appliedOn,
+		Name:    strings.TrimSpace(name),
+		Website: website,
+		Notes:   strings.TrimSpace(notes),
 	})
 	if err != nil {
 		return CompanyCreated{}, err
@@ -432,19 +525,15 @@ func (a *App) CreateCompany(ctx context.Context, name, website, notes, appliedOn
 	return CompanyCreated{ID: res.ID, Created: res.Created}, nil
 }
 
-func (a *App) SaveCompany(ctx context.Context, id int64, website, notes, appliedOn string) error {
+func (a *App) SaveCompany(ctx context.Context, id int64, website, notes string) error {
 	website, err := normalizeWebsite(website)
-	if err != nil {
-		return err
-	}
-	appliedOn, err = validateAppliedOn(appliedOn)
 	if err != nil {
 		return err
 	}
 	if len(notes) > 64<<10 {
 		return fmt.Errorf("company notes are larger than 64 KB")
 	}
-	return a.Store.SaveCompany(ctx, id, website, strings.TrimSpace(notes), appliedOn)
+	return a.Store.SaveCompany(ctx, id, website, strings.TrimSpace(notes))
 }
 
 func (a *App) RenameCompany(ctx context.Context, id int64, name string) (int64, error) {
@@ -453,21 +542,6 @@ func (a *App) RenameCompany(ctx context.Context, id int64, name string) (int64, 
 		return 0, fmt.Errorf("company name is empty")
 	}
 	return a.Store.RenameCompany(ctx, id, name)
-}
-
-func (a *App) MarkCompanyApplied(ctx context.Context, id int64) (CompanyDetail, error) {
-	today := time.Now().Format("2006-01-02")
-	if err := a.Store.SetCompanyApplied(ctx, id, today); err != nil {
-		return CompanyDetail{}, err
-	}
-	return a.GetCompany(ctx, id)
-}
-
-func (a *App) ClearCompanyApplied(ctx context.Context, id int64) (CompanyDetail, error) {
-	if err := a.Store.SetCompanyApplied(ctx, id, ""); err != nil {
-		return CompanyDetail{}, err
-	}
-	return a.GetCompany(ctx, id)
 }
 
 func normalizeWebsite(raw string) (string, error) {
@@ -480,17 +554,6 @@ func normalizeWebsite(raw string) (string, error) {
 		return "", fmt.Errorf("website must be a full http:// or https:// URL")
 	}
 	return u.String(), nil
-}
-
-func validateAppliedOn(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "", nil
-	}
-	if _, err := time.Parse("2006-01-02", raw); err != nil {
-		return "", fmt.Errorf("applied date must use YYYY-MM-DD")
-	}
-	return raw, nil
 }
 
 // ---- recruiters ----
@@ -604,18 +667,6 @@ func normalizeManualPostingInput(in domain.ManualPostingInput) (domain.ManualPos
 		return domain.ManualPostingInput{}, err
 	}
 	in.Workplace = workplace
-	if in.Stage == "" {
-		in.Stage = domain.StageNew
-	}
-	if !domain.ValidStage(in.Stage) {
-		return domain.ManualPostingInput{}, fmt.Errorf("unknown stage %q", in.Stage)
-	}
-	if in.Priority == "" {
-		in.Priority = domain.PriorityBacklog
-	}
-	if in.Priority != domain.PriorityActive && in.Priority != domain.PriorityBacklog {
-		return domain.ManualPostingInput{}, fmt.Errorf("unknown priority %q", in.Priority)
-	}
 	return in, nil
 }
 
@@ -650,7 +701,11 @@ func (a *App) StartApplication(ctx context.Context, postingID int64) (ApplyView,
 	if err != nil {
 		return ApplyView{}, err
 	}
-	return a.Apply.Start(ctx, posting)
+	application, _, err := a.Store.EnsureApplication(ctx, postingID)
+	if err != nil {
+		return ApplyView{}, err
+	}
+	return a.Apply.Start(ctx, posting, application.ID)
 }
 
 func (a *App) AnswerApplication(ctx context.Context, sessionID string, fields []ApplyField) (ApplyView, error) {
@@ -766,7 +821,7 @@ func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
 		OpenRouterKey:   key,
 		OpenRouterModel: model,
 		Threshold:       threshold,
-		AutoPromote:     in.AutoPromote,
+		AutoAdd:         in.AutoAdd,
 		ResumeJSON:      strings.TrimSpace(in.ResumeJSON),
 		Preferences:     strings.TrimSpace(in.Preferences),
 	}

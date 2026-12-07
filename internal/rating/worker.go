@@ -219,7 +219,7 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 		return true, nil
 	}
 
-	if err := w.store.CompleteRating(ctx, posting.ID, res.Rating, res.Raw, cfg.OpenRouterModel, res.Usage, cfg.AutoPromote, cfg.Threshold); err != nil {
+	if err := w.store.CompleteRating(ctx, posting.ID, res.Rating, res.Raw, cfg.OpenRouterModel, res.Usage, cfg.AutoAdd, cfg.Threshold); err != nil {
 		_ = w.store.FailRating(context.Background(), posting.ID, "save rating: "+err.Error(), "")
 		return true, err
 	}

@@ -53,7 +53,7 @@ func workerTest(t *testing.T) (*store.Store, domain.Posting, *fakeRater, *Worker
 		OpenRouterKey:   "key",
 		OpenRouterModel: "test/model",
 		Threshold:       65,
-		AutoPromote:     true,
+		AutoAdd:         true,
 		ResumeJSON:      `{"basics":{"name":"Ada"}}`,
 	}
 	settings := func(context.Context) (store.Settings, error) { return cfg, nil }
@@ -72,7 +72,7 @@ func workerTest(t *testing.T) (*store.Store, domain.Posting, *fakeRater, *Worker
 	return st, posting, fake, w
 }
 
-func TestDrainPromotesGoodMatch(t *testing.T) {
+func TestDrainCreatesApplicationForGoodMatch(t *testing.T) {
 	st, posting, fake, w := workerTest(t)
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
@@ -88,24 +88,32 @@ func TestDrainPromotesGoodMatch(t *testing.T) {
 	if got.RatingStatus != domain.RatingDone || got.Score == nil || *got.Score != 82 {
 		t.Fatalf("posting = %+v", got)
 	}
-	if got.Priority != domain.PriorityActive {
-		t.Fatalf("priority = %q", got.Priority)
+	apps, err := st.ListApplications(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps) != 1 || apps[0].Stage != domain.StageToApply {
+		t.Fatalf("applications = %+v", apps)
 	}
 	if got.PromptTokens != 10 || got.CostUSD != 0.001 {
 		t.Fatalf("usage = %+v", got)
 	}
 }
 
-func TestDrainKeepsLowMatchInBacklog(t *testing.T) {
+func TestDrainSkipsLowMatch(t *testing.T) {
 	st, posting, fake, w := workerTest(t)
 	fake.rating.Rating.Score = 20
 	ctx := context.Background()
 	if err := w.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := st.GetPosting(ctx, posting.ID)
-	if got.Priority != domain.PriorityBacklog {
-		t.Fatalf("priority = %q", got.Priority)
+	_ = posting
+	apps, err := st.ListApplications(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps) != 0 {
+		t.Fatalf("applications = %+v", apps)
 	}
 }
 

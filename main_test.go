@@ -82,14 +82,33 @@ func TestPagesRender(t *testing.T) {
 	}
 
 	body := ts.Body(ts.Get("/"))
-	for _, want := range []string{"get hired", "Postings", "Backlog", "Sync now"} {
+	for _, want := range []string{"get hired", "Board", "Postings", "Sync now"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("board page missing %q", want)
 		}
 	}
-	body = ts.Body(ts.Get("/backlog"))
+	body = ts.Body(ts.Get("/postings"))
 	if !strings.Contains(body, "Acme") || !strings.Contains(body, "Backend Engineer") {
-		t.Errorf("backlog page missing the posting")
+		t.Errorf("postings page missing the posting")
+	}
+	body = ts.Body(ts.Get("/postings/1"))
+	for _, want := range []string{"Backend Engineer", "Start application", "Postings"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("posting page missing %q", want)
+		}
+	}
+	application, _, err := a.Store.EnsureApplication(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = ts.Body(ts.Get("/applications/1"))
+	for _, want := range []string{"Board", "Notes and timeline", "Meetings", "Timeline"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("application page missing %q", want)
+		}
+	}
+	if application.ID != 1 {
+		t.Fatalf("application id = %d", application.ID)
 	}
 	body = ts.Body(ts.Get("/settings"))
 	for _, want := range []string{"OpenRouter", "Master resume", "Matching preferences"} {
@@ -111,8 +130,13 @@ func TestPagesRender(t *testing.T) {
 	}
 }
 
-func TestSnapshotAndMoveProcedure(t *testing.T) {
-	a, _ := testApplication(t)
+func TestApplicationProcedures(t *testing.T) {
+	a, st := testApplication(t)
+	ctx := context.Background()
+	application, _, err := st.EnsureApplication(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	s := gothic.NewServer()
 	RegisterProcedures(s, procedures{app: a})
@@ -129,14 +153,14 @@ func TestSnapshotAndMoveProcedure(t *testing.T) {
 	if err := json.Unmarshal(raw, &snap); err != nil {
 		t.Fatal(err)
 	}
-	if snap.Stats.Total != 1 || snap.Stats.Backlog != 1 {
+	if snap.Stats.Postings != 1 || snap.Stats.ToApply != 1 {
 		t.Fatalf("stats = %+v", snap.Stats)
 	}
-	if len(snap.Backlog) != 1 {
-		t.Fatalf("backlog = %+v", snap.Backlog)
+	if len(snap.Postings) != 1 {
+		t.Fatalf("postings = %+v", snap.Postings)
 	}
-	id := snap.Backlog[0].ID
-	if _, err := live.Call("MovePosting", id, "shortlist"); err != nil {
+	id := application.ID
+	if _, err := live.Call("MoveApplication", id, "applied"); err != nil {
 		t.Fatal(err)
 	}
 	raw, err = live.Call("Snapshot")
@@ -146,19 +170,35 @@ func TestSnapshotAndMoveProcedure(t *testing.T) {
 	if err := json.Unmarshal(raw, &snap); err != nil {
 		t.Fatal(err)
 	}
-	if snap.Stats.Active != 1 {
+	if snap.Stats.Applied != 1 {
 		t.Fatalf("stats after move = %+v", snap.Stats)
 	}
-	raw, err = live.Call("GetPosting", id)
+	raw, err = live.Call("GetApplication", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var detail app.PostingDetail
+	var detail app.ApplicationDetail
 	if err := json.Unmarshal(raw, &detail); err != nil {
 		t.Fatal(err)
 	}
-	if detail.Stage != "shortlist" || detail.DisplayTitle != "Backend Engineer" {
+	if detail.Stage != "applied" || detail.DisplayTitle != "Backend Engineer" {
 		t.Fatalf("detail = %+v", detail)
+	}
+	if _, err := live.Call("AddNote", id, "Called the recruiter."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := live.Call("AddMeeting", id, "screening", "2030-01-02T10:00", "30", "Hiring manager", "Video call", "", "Prepare."); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = live.Call("GetApplication", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Stage != "interviewing" || len(detail.Timeline) < 4 || !detail.HasMeetings {
+		t.Fatalf("detail after meeting = %+v", detail)
 	}
 }
 
@@ -192,7 +232,7 @@ func TestSettingsProcedure(t *testing.T) {
 }
 
 func TestRecruiterAndManualPostingProcedures(t *testing.T) {
-	a, _ := testApplication(t)
+	a, st := testApplication(t)
 	s := gothic.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
@@ -212,7 +252,7 @@ func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 		t.Fatalf("recruiter = %+v", recruiter)
 	}
 
-	raw, err = live.Call("CreatePosting", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID, "applied", "active")
+	raw, err = live.Call("CreatePosting", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,11 +275,28 @@ func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 	if snap.RecruiterStats.Total != 1 || snap.RecruiterStats.WithPostings != 1 {
 		t.Fatalf("recruiter stats = %+v", snap.RecruiterStats)
 	}
-	if snap.Board[2].Count != 1 {
-		t.Fatalf("applied column = %+v", snap.Board[2])
+	if len(snap.Postings) != 2 {
+		t.Fatalf("postings = %d", len(snap.Postings))
 	}
-	if !snap.Board[2].Postings[0].HasRecruiter {
-		t.Fatalf("card = %+v", snap.Board[2].Postings[0])
+	application, _, err := st.EnsureApplication(context.Background(), postingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.MoveApplication(context.Background(), application.ID, domain.StageApplied); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = live.Call("Snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.Board[1].Count != 1 {
+		t.Fatalf("applied column = %+v", snap.Board[1])
+	}
+	if !snap.Board[1].Applications[0].Posting.HasRecruiter {
+		t.Fatalf("card = %+v", snap.Board[1].Applications[0])
 	}
 
 	raw, err = live.Call("GetRecruiter", recruiter.ID)
@@ -271,7 +328,7 @@ func TestCompaniesPageAndProcedures(t *testing.T) {
 		}
 	}
 
-	raw, err := ts.Call("CreateCompany", "Acme", "https://acme.example", "Met at a meetup.", "2026-01-15")
+	raw, err := ts.Call("CreateCompany", "Acme", "https://acme.example", "Met at a meetup.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,11 +347,11 @@ func TestCompaniesPageAndProcedures(t *testing.T) {
 	if err := json.Unmarshal(raw, &detail); err != nil {
 		t.Fatal(err)
 	}
-	if detail.Name != "Acme" || !detail.Applied || detail.AppliedOn != "2026-01-15" {
+	if detail.Name != "Acme" || detail.Applied {
 		t.Fatalf("detail = %+v", detail)
 	}
 
-	if _, err := ts.Call("SaveCompany", created.ID, "", "Updated note.", ""); err != nil {
+	if _, err := ts.Call("SaveCompany", created.ID, "", "Updated note."); err != nil {
 		t.Fatal(err)
 	}
 	raw, err = ts.Call("GetCompany", created.ID)
@@ -308,21 +365,7 @@ func TestCompaniesPageAndProcedures(t *testing.T) {
 		t.Fatalf("detail after save = %+v", detail)
 	}
 
-	raw, err = ts.Call("MarkCompanyApplied", created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(raw, &detail); err != nil {
-		t.Fatal(err)
-	}
-	if !detail.Applied || detail.AppliedOn == "" {
-		t.Fatalf("detail after apply = %+v", detail)
-	}
-	if _, err := ts.Call("ClearCompanyApplied", created.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	raw, err = ts.Call("CreateCompany", "Acme Labs", "", "", "")
+	raw, err = ts.Call("CreateCompany", "Acme Labs", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

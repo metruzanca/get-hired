@@ -27,7 +27,7 @@ type Settings struct {
 	OpenRouterKey     string
 	OpenRouterModel   string
 	Threshold         int
-	AutoPromote       bool
+	AutoAdd           bool
 	ResumeJSON        string
 	Preferences       string
 	RatingLastError   string
@@ -87,7 +87,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 6 {
+	if version > 7 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -117,6 +117,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 6 {
 		if err := migrateV6(db); err != nil {
+			return err
+		}
+	}
+	if version < 7 {
+		if err := migrateV7(db); err != nil {
 			return err
 		}
 	}
@@ -413,6 +418,133 @@ func migrateV6(db *sql.DB) error {
 	return tx.Commit()
 }
 
+// migrateV7 replaces the browser attempt applications table with tracked
+// applications, their events, meetings, and submissions. Posting workflow
+// columns and the manual company applied date are removed.
+func migrateV7(db *sql.DB) error {
+	statements := []string{
+		`ALTER TABLE applications RENAME TO browser_attempts`,
+		`CREATE TABLE applications (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			posting_id INTEGER NOT NULL REFERENCES postings(id) ON DELETE CASCADE,
+			stage TEXT NOT NULL DEFAULT 'to_apply',
+			outcome TEXT NOT NULL DEFAULT '',
+			applied_at TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX idx_applications_active
+		 ON applications(posting_id) WHERE stage <> 'closed'`,
+		`CREATE TABLE application_events (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+			kind TEXT NOT NULL,
+			from_stage TEXT NOT NULL DEFAULT '',
+			to_stage TEXT NOT NULL DEFAULT '',
+			body TEXT NOT NULL DEFAULT '',
+			occurred_at TEXT NOT NULL,
+			edited_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX idx_application_events_app ON application_events(application_id, occurred_at)`,
+		`CREATE TABLE application_meetings (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+			kind TEXT NOT NULL,
+			starts_at TEXT NOT NULL,
+			duration_minutes INTEGER NOT NULL DEFAULT 0,
+			attendees TEXT NOT NULL DEFAULT '',
+			location TEXT NOT NULL DEFAULT '',
+			link TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'scheduled',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX idx_application_meetings_app ON application_meetings(application_id, starts_at)`,
+		`CREATE TABLE submissions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+			provider TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT '',
+			url TEXT NOT NULL DEFAULT '',
+			confirmation TEXT NOT NULL DEFAULT '',
+			error TEXT NOT NULL DEFAULT '',
+			answers_json TEXT NOT NULL DEFAULT '',
+			started_at TEXT NOT NULL,
+			submitted_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX idx_submissions_application ON submissions(application_id)`,
+
+		// One application per pursued posting, keeping the posting stage.
+		`INSERT INTO applications(posting_id, stage, outcome, applied_at, created_at, updated_at)
+		 SELECT p.id, p.stage, '',
+		        CASE WHEN c.applied_on <> '' THEN c.applied_on || 'T00:00:00Z'
+		             WHEN p.updated_at <> '' THEN p.updated_at
+		             ELSE p.created_at END,
+		        p.created_at, p.updated_at
+		 FROM postings p
+		 LEFT JOIN companies c ON c.id = p.company_id
+		 WHERE p.stage IN ('applied', 'interviewing', 'offer', 'closed')`,
+
+		// Browser attempts always came from a posting that moved to Applied, but
+		// keep any orphan attempts by creating their application first.
+		`INSERT INTO applications(posting_id, stage, outcome, applied_at, created_at, updated_at)
+		 SELECT DISTINCT p.id, 'applied', '',
+		        COALESCE(NULLIF(b.submitted_at, ''), NULLIF(p.updated_at, ''), p.created_at),
+		        p.created_at, p.updated_at
+		 FROM browser_attempts b
+		 JOIN postings p ON p.id = b.posting_id
+		 WHERE NOT EXISTS (
+		   SELECT 1 FROM applications a
+		   WHERE a.posting_id = p.id AND a.stage <> 'closed'
+		 )`,
+
+		`INSERT INTO application_events(application_id, kind, body, occurred_at)
+		 SELECT id, 'created', '', created_at FROM applications`,
+
+		`INSERT INTO application_events(application_id, kind, from_stage, to_stage, occurred_at)
+		 SELECT id, 'stage_changed', 'to_apply', stage,
+		        CASE WHEN applied_at <> '' THEN applied_at ELSE created_at END
+		 FROM applications`,
+
+		`INSERT INTO submissions(application_id, provider, status, url, confirmation, error,
+		   answers_json, started_at, submitted_at)
+		 SELECT a.id, b.provider, b.status, b.url, b.confirmation, b.error,
+		        b.answers_json, b.started_at, b.submitted_at
+		 FROM browser_attempts b
+		 JOIN applications a ON a.posting_id = b.posting_id`,
+
+		`DROP TABLE browser_attempts`,
+
+		`ALTER TABLE postings ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`,
+		`DROP INDEX IF EXISTS idx_postings_stage`,
+		`ALTER TABLE postings DROP COLUMN stage`,
+		`ALTER TABLE postings DROP COLUMN priority`,
+		`ALTER TABLE postings DROP COLUMN priority_locked`,
+
+		`ALTER TABLE companies DROP COLUMN applied_on`,
+
+		`INSERT INTO settings(key, value, updated_at)
+		 SELECT 'auto_add_applications', value, updated_at FROM settings WHERE key = 'auto_promote'
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		`DELETE FROM settings WHERE key = 'auto_promote'`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v7: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 7"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ---- settings ----
 
 func (s *Store) LoadSettings(ctx context.Context) (Settings, error) {
@@ -440,7 +572,7 @@ func (s *Store) LoadSettings(ctx context.Context) (Settings, error) {
 		OpenRouterKey:     values["openrouter_key"],
 		OpenRouterModel:   firstNonEmpty(values["openrouter_model"], defaultModel),
 		Threshold:         threshold,
-		AutoPromote:       values["auto_promote"] != "0",
+		AutoAdd:           values["auto_add_applications"] != "0",
 		ResumeJSON:        values["resume_json"],
 		Preferences:       values["preferences"],
 		RatingLastError:   values["rating_last_error"],
@@ -453,12 +585,12 @@ func (s *Store) SaveSettings(ctx context.Context, cfg Settings) error {
 		cfg.OpenRouterModel = defaultModel
 	}
 	values := map[string]string{
-		"openrouter_key":   cfg.OpenRouterKey,
-		"openrouter_model": cfg.OpenRouterModel,
-		"match_threshold":  strconv.Itoa(cfg.Threshold),
-		"auto_promote":     boolString(cfg.AutoPromote),
-		"resume_json":      cfg.ResumeJSON,
-		"preferences":      cfg.Preferences,
+		"openrouter_key":        cfg.OpenRouterKey,
+		"openrouter_model":      cfg.OpenRouterModel,
+		"match_threshold":       strconv.Itoa(cfg.Threshold),
+		"auto_add_applications": boolString(cfg.AutoAdd),
+		"resume_json":           cfg.ResumeJSON,
+		"preferences":           cfg.Preferences,
 	}
 	now := dbTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
