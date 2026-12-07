@@ -152,6 +152,9 @@ func (a *App) syncLocked(ctx context.Context, id int64) (SyncResult, error) {
 	if err != nil {
 		return SyncResult{}, err
 	}
+	if source.Plugin == domain.ManualPlugin {
+		return SyncResult{}, fmt.Errorf("the manual source has no plugin to sync")
+	}
 	client, ok := a.Registry.Get(source.Plugin)
 	if !ok {
 		msg := fmt.Sprintf("plugin %q is not loaded", source.Plugin)
@@ -363,6 +366,13 @@ func (a *App) ensureSources(ctx context.Context, plugins []pluginhost.Info) erro
 // ---- sources ----
 
 func (a *App) SetSourceEnabled(ctx context.Context, id int64, enabled bool) error {
+	source, err := a.Store.SourceByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if source.Plugin == domain.ManualPlugin {
+		return fmt.Errorf("the manual source cannot be synced or toggled")
+	}
 	return a.Store.SetSourceEnabled(ctx, id, enabled)
 }
 
