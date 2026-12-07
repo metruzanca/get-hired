@@ -158,7 +158,7 @@ func (s *Store) MoveApplication(ctx context.Context, id int64, stage string) err
 		return nil
 	}
 	now := dbTime(time.Now())
-	if appliedAt == "" && stage != domain.StageToApply {
+	if appliedAt == "" && domain.IsOpenStage(stage) {
 		appliedAt = now
 	}
 	if stage == domain.StageClosed {
