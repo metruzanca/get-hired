@@ -578,6 +578,9 @@ func normalizeManualLeadInput(in domain.ManualLeadInput) (domain.ManualLeadInput
 	if len(in.Title) > 300 {
 		return domain.ManualLeadInput{}, fmt.Errorf("lead title is too long")
 	}
+	if len(in.Company) > 300 || len(in.Role) > 300 || len(in.Location) > 300 || len(in.Salary) > 200 {
+		return domain.ManualLeadInput{}, fmt.Errorf("lead details are too long")
+	}
 	if len(in.Body) > 64<<10 {
 		return domain.ManualLeadInput{}, fmt.Errorf("lead notes are larger than 64 KB")
 	}
