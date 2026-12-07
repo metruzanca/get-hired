@@ -121,7 +121,7 @@ concurrency and respect SEC's limit of 10 requests per second.
 ## Open design decision
 
 A Form D is not a job posting. The rating prompt sets `is_job_posting` to
-false, the posting stays in the backlog, and no company is created. That removes
+false, the posting stays in the postings library, and no company is created. That removes
 the main value of the signal.
 
 Two options:
@@ -130,8 +130,8 @@ Two options:
    store it in a schema migration, let a signal rating link the company, and
    show signals in a separate view or with a badge. This matches the goal:
    reach out before the posting exists. It is the larger change.
-2. **Backlog-only postings.** Ship the plugin with no core changes. The user
-   promotes a signal manually and creates the company manually. Cheap, but
+2. **Library-only postings.** Ship the plugin with no core changes. The user
+   starts an application manually and creates the company manually. Cheap, but
    the company is not linked automatically.
 
 Do not force a signal through the job rating path or mark it as a job posting

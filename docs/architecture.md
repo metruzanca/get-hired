@@ -56,7 +56,7 @@ skipped by sync because it is disabled.
 - Raw post: `url`, `title`, `body`, `author`, `posted_at`, `links`
 - Display extraction: `company`, `role`, `location`, `workplace`, `salary`,
   `tech_stack`
-- Workflow: `stage`, `priority`, `priority_locked`
+- Visibility: `hidden`
 - Attribution: `recruiter_id`
 - Rating: `rating_status`, `rating_attempts`, `rating_error`, `score`,
   `rating_summary`, `is_job_posting`, `rating_json`, `rating_raw`,
@@ -69,8 +69,10 @@ skipped by sync because it is disabled.
 `companies` holds one tracked company:
 
 - Identity: `name`, `normalized_name`, unique together
-- Profile: `website`, `notes`, `applied_on` (the company applied date)
+- Profile: `website`, `notes`
 - Timestamps
+
+The company applied date is derived from the earliest application, not stored.
 
 `company_aliases` maps alternative names to a company. `normalized_alias` is
 unique. `postings.company_id` links a rated job posting to a company. A manual posting
@@ -87,23 +89,38 @@ with a company creates or links that company immediately.
 most one recruiter. Deleting a recruiter never deletes a posting.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
-auto-promote, resume JSON, matching preferences, the last worker error, and
+auto-add, resume JSON, matching preferences, the last worker error, and
 per-plugin values under `plugin:<plugin>:<key>`. The Reddit session uses
 `plugin:reddit:session` and reaches the plugin through `Host.Setting`.
 
-Application state lives in three tables:
+Applications live in four tables:
+
+- `applications`: one pursuit of a posting, with `stage`, `outcome`,
+  `applied_at`, and timestamps. A partial unique index allows one open
+  application per posting (`stage <> 'closed'`).
+- `application_events`: the timeline spine. Kinds are `created`,
+  `stage_changed`, `note`, `submission`, and `outcome`. Notes are events with a
+  body and an `edited_at`.
+- `application_meetings`: scheduled conversations with kind, start, duration,
+  attendees, location, link, notes, and status.
+- `submissions`: one browser submission attempt per application, with
+  provider, status, answers, confirmation, and timestamps.
+
+Reusable application state lives in two more tables:
 
 - `application_files`: cached artifacts such as the generated resume PDF,
   keyed by kind.
 - `application_answers`: reusable answers keyed by normalized question text.
-- `applications`: one row per attempt, with provider, status, submitted
-  answers, confirmation text, and timestamps.
 
 Migrations run from `PRAGMA user_version`. Version 1 is the initial schema.
 Version 2 adds companies and company aliases. Version 3 adds linked-job
-columns. Version 4 adds application files, answers, and records. Version 5 adds
-recruiters and `postings.recruiter_id`. When the schema changes, add a new numbered
-migration. Never edit an earlier version after a database exists.
+columns. Version 4 adds application files, answers, and browser attempt records.
+Version 5 adds recruiters and `postings.recruiter_id`. Version 6 renames
+`leads` to `postings`. Version 7 adds applications, events, meetings, and
+submissions, backfills pursued postings into applications, and removes the
+posting stage, priority, and manual company applied date. When the schema
+changes, add a new numbered migration. Never edit an earlier version after a
+database exists.
 
 ## Ingest
 
@@ -115,9 +132,8 @@ postings through `pluginhost.Client.Fetch`. The host loops plugin pages up to
 
 - Existing rows update `url`, `title`, `body`, `author`, `posted_at`, `links`,
   and `updated_at`.
-- New rows insert with `stage=posting`, `priority=backlog`, and
-  `rating_status=pending`.
-- Stage, priority, lock, and an existing rating are never reset by a sync.
+- New rows insert with `hidden=0` and `rating_status=pending`.
+- Hidden state and an existing rating are never reset by a sync.
 
 Each new posting is heuristic-split into company and role from the heading shape
 `Company | Role | ...`. That split is display text only. It never creates a
@@ -149,14 +165,13 @@ remains separate.
 Existing rated job postings are backfilled once after the version 2 migration.
 Unrated postings are linked when their rating finishes.
 
-The company applied date is normally manual and independent of posting stages. A
-successful in-app application fills it when it is empty. A company remains after
-its last posting is deleted or unlinked, so notes and the applied date survive.
+The company applied date is derived from the earliest application. A company
+remains after its last posting is deleted or unlinked, so notes survive.
 
 A company merge occurs when a rename resolves to an existing company name or
-alias. Postings move to the surviving company, notes append, the earliest company
-applied date wins, the surviving website is kept when present, the old name and
-aliases become aliases, and the source company is removed.
+alias. Postings move to the surviving company, notes append, the surviving website is
+kept when present, the old name and aliases become aliases, and the source
+company is removed.
 
 ## Linked jobs
 
@@ -200,8 +215,8 @@ serialized because a person answers one application at a time.
 4. `Submit` clicks the primary submit or continue button. Continue buttons walk
    the wizard. Submit buttons wait for a confirmation phrase. If the page needs
    manual attention, the session enters review and the user can confirm.
-5. A confirmed submission writes an `applications` row, moves the posting to
-   Applied, and sets the company applied date when it is empty.
+5. A confirmed submission writes a `submissions` row, moves the application to
+   Applied, stamps `applied_at`, and writes a submission event.
 
 Greenhouse uses its embed application URL so the form is not hidden behind a
 job-page Apply button. Ashby uses its application URL. Workday uses `/apply`,
@@ -212,9 +227,9 @@ cookies, and the login screen is shown again when the session expires.
 ## Manual postings and recruiters
 
 `store.CreateManualPosting` inserts a posting against the Manual source with a
-generated external ID. It accepts a stage and priority, stores them as chosen,
-and sets `priority_locked=1`. The rating worker can still score the posting and
-fill extracted fields, but the stage and priority stay under user control.
+generated external ID. It is a posting only: the user starts an application
+from the posting page. The rating worker still scores the posting and fills
+extracted fields.
 
 A manual posting with a company creates or links that company in the same
 transaction. If the posting has a URL, the ATS worker checks it like any other
@@ -228,35 +243,37 @@ pair is rejected; there is no merge or alias system. `DeleteRecruiter` relies on
 
 The Recruiters tab lists recruiters with posting and open counts, searches contact
 details and notes, and opens a drawer with editable contact fields and the
-recruiter's posting history. Posting cards show a recruiter chip, and the posting drawer
-can assign or clear a recruiter.
+recruiter's posting history. Posting cards show a recruiter chip, and the posting
+page can assign or clear a recruiter.
 
-## Stages and priorities
+## Applications and stages
 
-Board stages:
+The board shows applications. Application stages, in kanban order:
 
-1. `posting` (New)
-2. `shortlist`
-3. `applied`
-4. `interviewing`
-5. `offer`
-6. `closed`
+1. `to_apply`
+2. `applied`
+3. `interviewing`
+4. `offer`
+5. `closed`
 
-Priority is separate from stage:
+A closed application may carry an outcome: `rejected`, `withdrew`, `ghosted`,
+or `accepted`. Moving out of Closed clears the outcome.
 
-- `backlog`: not on the board.
-- `active`: on the board, grouped by stage.
+Auto-add runs inside `store.CompleteRating`. When the rating is a job posting at
+or above the threshold, the posting is not hidden, and the posting has no open
+application, it inserts a To apply application and a `created` event in the same
+transaction. Below the threshold, or when an application exists, nothing
+changes. Auto-add never deletes an application.
 
-New postings start in the backlog. After a successful rating:
+Stage changes are user drags or recorded events. Submitting the browser form
+moves To apply to Applied. Scheduling a meeting on an Applied application moves
+it to Interviewing. Every move writes a `stage_changed` event with the old and
+new stage. There is no priority or priority lock anymore.
 
-- A job posting at or above the threshold becomes active when it is still in
-  the New stage (`posting`) and the user has not locked it.
-- A non-job or below-threshold posting stays or returns to the backlog under the
-  same conditions.
-
-Moving a posting to any stage other than New (`posting`) sets `priority=active` and
-`priority_locked=1`. The user is pursuing it, so later ratings cannot demote it.
-Promote and demote actions from the UI also lock the priority.
+The application page reads `application_events` and `application_meetings`,
+merges them by time, and renders the timeline newest first. Notes are events and
+can be edited or deleted. Meetings are structured rows and can be rescheduled,
+marked done, or cancelled; rescheduling does not create an event.
 
 ## Rating worker
 
@@ -266,7 +283,7 @@ Promote and demote actions from the UI also lock the priority.
 2. Claims one pending posting with an atomic update to `rating_status=running`.
 3. Calls `openrouter.Client.Rate` with the resume, preferences, and posting.
 4. Stores the result with `store.CompleteRating`, which links the company and
-   applies the promotion rule.
+   creates a To apply application when the score clears the threshold.
 5. Repeats until no pending posting remains.
 
 Rate limits reset the posting to pending, set a shared pause window, and surface
@@ -276,15 +293,15 @@ or a new sync wakes it. Per-posting failures mark only that posting as failed.
 The first model call allows 4096 output tokens. If the response has no content
 or the JSON is truncated, the client retries once with 8192 tokens and reasoning
 disabled. Reasoning models can otherwise spend the entire budget before writing
-any JSON. The raw response of a failure is stored on the posting and shown in the
-drawer, so a provider or prompt problem is visible without reading logs.
+any JSON. The raw response of a failure is stored on the posting and shown on the
+posting page, so a provider or prompt problem is visible without reading logs.
 
 `Wake` clears a fatal or paused state. The store resets rows left `running` by a
 crash on startup.
 
 ## Snapshots and the UI
 
-`app.Snapshot` returns everything one page needs: board columns, backlog cards,
+`app.Snapshot` returns everything one page needs: board columns, posting cards,
 companies, stats, sources, plugins, and a settings view that never contains the
 raw key.
 The gothic `App` view is server rendered from `NewModel` and updated over RPC.
@@ -298,8 +315,8 @@ The UI intentionally avoids two gothic client-subset traps:
   reassigned later, and `append` targets a model field rather than a local
   slice. Filtering writes filtered columns back into `Model.Board`.
 
-Board columns render explicitly (`model.Board[0]` through `model.Board[5]`)
-instead of through a loop. A pure component inside a keyed loop captures its
+Board columns render explicitly (`model.Board[0]` through `model.Board[4]`)
+instead of through a loop. The postings list uses content-keyed rows. A pure component inside a keyed loop captures its
 props in the render closure, so reused nodes can keep stale text. Content-keyed
 cards, company rows, and source rows (`PostingCard.Key`, `CompanyRow.Key`,
 `SourceRow.Key`) force a fresh node when a record changes.
@@ -307,8 +324,9 @@ cards, company rows, and source rows (`PostingCard.Key`, `CompanyRow.Key`,
 ## Plugin host
 
 `pluginhost.Registry` scans `GH_PLUGINS_DIR` for executables. Each executable
-is started with go-plugin, dispensed as a `Postings` service, and checked against
-`pluginapi.APIVersion`. A broken plugin is logged and listed in the Sources
+is started with go-plugin, dispensed as a `Leads` service, and checked against
+`pluginapi.APIVersion`. The wire type keeps the `Lead` name; the domain entity
+is a Posting. A broken plugin is logged and listed in the Sources
 page; it never prevents startup.
 
 Every plugin gets one `Host` service over the gRPC broker. The host owns the

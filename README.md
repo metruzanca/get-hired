@@ -1,31 +1,39 @@
 # get hired
 
-A pluggable personal job board. Source plugins ingest job posts, OpenRouter
-rates each one against a master resume, and the board keeps the strongest
-matches in front of you while everything else waits in a searchable backlog.
+A pluggable personal job search funnel. Source plugins ingest job postings,
+OpenRouter rates each one against a master resume, and qualifying postings
+become applications the board tracks from planning to outcome. Postings and
+applications are separate: the posting holds the job description and AI
+insights, the application holds your stage, meetings, notes, and timeline.
 
 ## What it does
 
-- **Kanban board** with six stages: New, Shortlist, Applied, Interviewing,
-  Offer, Closed.
-- **Backlog** for every ingested post. Low match scores and non-job comments
-  stay here, sorted by score, so nothing is discarded and the board stays
-  focused.
+- **Kanban board** of applications in five stages: To apply, Applied,
+  Interviewing, Offer, Closed.
+- **Postings library** for every ingested post. Low match scores and non-job
+  comments stay here, sorted by score, so nothing is discarded. Hide a posting
+  to keep it out of view without deleting it.
+- **Applications** that link back to their posting and track the stage, outcome,
+  meeting schedule, notes, and a full timeline. One posting can be applied to
+  more than once over time; only one application is open at a time.
+- **Meeting tracking** with kind, start, duration, attendees, location or link,
+  status, and notes. Scheduling on an Applied application moves it to
+  Interviewing.
 - **Companies tab** that groups postings from every source under one company,
-  keeps company notes and a company applied date, and supports search, manual
-  entries, and company merges.
+  keeps company notes, derives the applied date from the earliest application,
+  and supports search, manual entries, and company merges.
 - **Recruiters tab** that tracks the person or agency who supplied a posting, with
   contact details, notes, and the postings attributed to them.
-- **Manual posting entry** from the board, backlog, Sources page, or a recruiter.
-  Choose the stage and whether it belongs on the board; the choice is locked
-  against later rating changes.
+- **Manual posting entry** from the postings library, Sources page, or a
+  recruiter. Start an application from the posting when you decide to pursue
+  it.
 - **AI rating** with one structured OpenRouter call per post. The result
   includes a score, a short summary, strengths, gaps, red flags, and extracted
   company, role, location, salary, workplace, seniority, tech stack, and visa
   details.
-- **Automatic promotion.** A real job post at or above the threshold moves to
-  the board. Moving a posting out of New locks it active so later ratings cannot
-  demote it.
+- **Auto-add.** A real job post at or above the threshold becomes a To apply
+  application if the posting has no open application. Re-rates never duplicate
+  or remove an application.
 - **Pluggable sources** over `hashicorp/go-plugin` and gRPC. Plugins run out of
   process, use a host-mediated HTTP client, declare their API version, and
   declare the sources they read.
@@ -44,7 +52,7 @@ matches in front of you while everything else waits in a searchable backlog.
   description and details.
 - **Application prefill** that opens the application in Chrome, fills the
   resume-derived fields, attaches a generated PDF, and brings employer-specific
-  questions back into the posting drawer.
+  questions back into the apply drawer.
 
 ## Requirements
 
@@ -73,7 +81,7 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 4. Open **Sources** and click **Sync** on the Hacker News source.
 
 On startup, every loaded plugin's declared sources are added to the database.
-New postings start in the backlog and are rated in the background.
+New postings start in the postings library and are rated in the background.
 
 ## Deployment
 
@@ -105,12 +113,12 @@ starts.
    timeout, response cap, and per-host rate-limit cooldown. A plugin may ask for
    a different user agent per request.
 3. New postings are inserted and existing ones have their raw post fields
-   refreshed. Stage, priority, and an existing rating are never reset.
+   refreshed. Hidden state and an existing rating are never reset.
 4. The linked-job worker finds Ashby, Greenhouse, and Workday links, checks
    whether the posting is still open, and stores its verified details.
-5. The rating worker claims pending postings, calls OpenRouter, stores the result,
-   links a job posting to its company, and promotes or keeps the posting according
-   to the threshold.
+5. The rating worker claims pending postings, calls OpenRouter, stores the
+   result, links a job posting to its company, and creates a To apply
+   application when the score clears the threshold.
 6. The UI polls a snapshot while ratings or linked-job checks are in progress.
 
 The HN plugin declares one source, the profile URL
@@ -140,10 +148,12 @@ Tokens and reported cost are stored per posting and totaled in Settings.
 Reasoning models can spend the whole output budget before writing JSON. The
 client starts with 4096 output tokens and retries once with 8192 and reasoning
 disabled when the model returns empty or truncated content. A failed rating
-keeps the raw model output so the posting drawer can show what went wrong.
+keeps the raw model output so the posting page can show what went wrong.
 
 The default threshold is 65. Change it in Settings, then use **Re-rate all** if
-you want the new threshold applied to existing scores.
+you want the new threshold applied to existing scores. Auto-add is on by
+default: a qualifying posting creates a To apply application once. Postings you
+hid are skipped.
 
 ## Companies
 
@@ -153,31 +163,28 @@ name, or when a manual posting includes a company. Unrated ingested postings and
 marked as not a job do not create companies.
 Existing rated postings are backfilled once on the schema 2 migration.
 
-A company carries notes, a website, and a company applied date. The applied date
-is manual, except that a successful in-app application fills it when it is
-empty. If a posting is in Applied, Interviewing, or Offer but the company has no
-applied date, the company detail suggests one. Moving a posting never sets or
-clears the company applied date.
+A company carries notes and a website. Its applied date is derived from the
+earliest application's applied date, so it cannot drift from the applications.
+The company is never edited by hand to mark applied.
 
 The Companies tab searches company names, company aliases, websites, and notes.
-It filters by all companies, companies with a company applied date, companies
-without one, or companies with an open posting. You can add a company manually for
+It filters by all companies, companies with an application, companies without
+one, or companies with an open application. You can add a company manually for
 an application that happened before the app. Renaming a company to an existing
-name performs a company merge: postings, notes, the earliest applied date, and
-aliases move to the surviving company.
+name performs a company merge: postings, notes, and aliases move to the
+surviving company.
 
 See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
 
 ## Manual postings and recruiters
 
-Not every posting comes from a plugin. Use **New posting** on the Board, Backlog, or
-the Manual source row, or from a recruiter's detail drawer. The form accepts a
-title, company, role, location, workplace, salary, job URL, and notes.
-
-Manual postings keep the stage and board choice made at creation. Ratings still
-fill the score, summary, company, and extracted details, but they cannot move a
-manual posting. You can move it by hand at any time. If a job URL is supplied, the
-linked-job checker verifies it like any other posting.
+Not every posting comes from a plugin. Use **New posting** on the Postings page,
+the Manual source row, or a recruiter's detail drawer. The form accepts a title,
+company, role, location, workplace, salary, job URL, and notes. A manual posting
+is a posting only; start an application from its page when you decide to
+pursue it. Ratings still fill the score, summary, company, and extracted
+details. If a job URL is supplied, the linked-job checker verifies it like any
+other posting.
 
 The Manual source is a real row on the Sources page. It is disabled, has no sync
 action, and only exists to group hand-entered postings and offer the New posting
@@ -194,7 +201,7 @@ the postings and clears their recruiter link.
 
 A posting often links to an Ashby, Greenhouse, or Workday posting. The app detects
 that link, fetches the public job data, and records whether the posting is still
-open. The posting drawer shows the provider, the verified status, the verified
+open. The posting page shows the provider, the verified status, the verified
 description, and a direct application link.
 
 - **Greenhouse** uses the public job board API and recognizes embedded
@@ -206,18 +213,19 @@ description, and a direct application link.
 A 404 is treated as closed. Network and login failures are recorded as check
 failures, not as closed jobs. Checks run in the background for new postings and
 re-run after `GH_ATS_RECHECK` (24 hours by default). The Sources page has a
-Check linked jobs button, and the drawer has a per-posting Re-check link action.
-Closed jobs are flagged but not moved automatically, so the user-owned priority
-rule still applies. See [`docs/ats.md`](docs/ats.md) for provider details,
+Check linked jobs button, and the posting page has a per-posting Re-check link
+action. Closed jobs are flagged but no application is changed automatically.
+See [`docs/ats.md`](docs/ats.md) for provider details,
 statuses, and troubleshooting.
 
 ## Applying
 
-When a verified link has a supported application page, the posting drawer shows an
-Apply button. The app opens a real Chrome window, fills the basic fields from
-the master resume, attaches the generated resume PDF, and brings the remaining
-employer questions back into the drawer. Fill those in the app, click Save
-answers and check, then Submit application.
+When a verified link has a supported application page, the posting page shows a
+Start application button. Starting one creates a To apply application if there
+is none, then opens a real Chrome window, fills the basic fields from the master
+resume, attaches the generated resume PDF, and brings the remaining employer
+questions back into the apply drawer. Fill those in the app, click Save answers
+and check, then Submit application.
 
 - The browser uses a persistent profile, so an ATS login survives between
   applications. No passwords are stored. Sign in once in the window, then click
@@ -229,8 +237,9 @@ answers and check, then Submit application.
   and the drawer has Confirm submitted to record the result.
 - Applications always pass through a review and submit step. There is no silent
   auto-submit.
-- A successful submission moves the posting to Applied and sets the company applied
-  date when the company does not already have one.
+- A successful submission records a submission on the application, moves it to
+  Applied, stamps the applied date, and writes a submission event to the
+  timeline.
 
 ### Application resume PDF
 
@@ -378,7 +387,7 @@ the verified data sources, the filter rules, and the open design decision.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` are not passed to them.
 - The app does not delete old postings when a new HN thread appears. Everything
-  stays available in the backlog.
+  stays available in the postings library.
 
 ## Development
 
@@ -439,8 +448,8 @@ GLOSSARY.md              domain vocabulary
   submitted. Application answers and the generated PDF stay local.
 - The resume PDF needs Node.js and `make resume-tools`. Ratings only need the
   JSON Resume, so the rest of the app works without Node.
-- The board and backlog load into memory. Both are fine for the few hundred
-  posts a monthly HN thread produces, not for a large continuous feed.
+- The board and postings library load into memory. Both are fine for the few
+  hundred posts a monthly HN thread produces, not for a large continuous feed.
 - The gothic client subset has some sharp edges with local slice copies and
   reassignments. The update code avoids them, and `docs/architecture.md`
   records the patterns that are safe.

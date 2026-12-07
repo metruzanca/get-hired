@@ -1,7 +1,8 @@
 # Companies
 
 A company groups postings from every source under one normalized employer. It
-carries company aliases, a website, notes, and a company applied date. The
+carries company aliases, a website, and notes. Its applied date is derived from
+its applications. The
 Companies tab is the place to see whether you dealt with a company before and
 to keep your notes in one place.
 
@@ -43,14 +44,10 @@ with the old name links to the surviving company.
 
 ## Company applied date
 
-The company applied date is normally manual. Setting it does not move a posting,
-and moving a posting to the Applied stage does not set it. A successful in-app
-application fills it when it is empty, because the app knows the submission
-happened.
-
-The company detail suggests an applied date when a posting is in the Applied,
-Interviewing, or Offer stage and the company has no applied date, but the user
-decides whether to record it.
+The company applied date is derived: it is the earliest `applied_at` among the
+company's applications. It is not edited by hand. Moving an application or
+submitting one updates the derived date automatically, so it can never drift
+from the applications.
 
 ## Notes and website
 
@@ -58,8 +55,8 @@ Company notes are free text. They are included in company search, so a note
 about a person, a referral, or an interview stays findable. The website is
 optional and must be a full `http://` or `https://` URL.
 
-Sync, re-rating, unlinking, and deleting a posting never reset company notes, the
-company applied date, or aliases.
+Sync, re-rating, unlinking, and deleting a posting never reset company notes or
+aliases.
 
 ## Company merge
 
@@ -68,7 +65,6 @@ normalized name or company alias, the two companies merge:
 
 - all postings move to the surviving company,
 - notes append to the surviving company's notes,
-- the earliest company applied date wins,
 - the surviving website is kept when it has one,
 - the absorbed company's name and aliases become company aliases,
 - the absorbed company is removed.
@@ -79,13 +75,12 @@ a company alias.
 ## Companies tab
 
 - Search by company name, company alias, website, and notes.
-- Filter by all companies, companies with a company applied date, companies
-  without one, or companies with an open posting.
+- Filter by all companies, companies with an application, companies without
+  one, or companies with an open application.
 - Add a company manually for an application that happened before the app. If
   the company already exists, the existing record opens instead.
-- Open a company to edit its notes, website, and company applied date, to rename
-  or merge it, and to see its posting history across sources.
+- Open a company to edit its notes and website, to rename or merge it, and to
+  see its posting history across sources.
 
-An **open posting** is a posting in the Applied, Interviewing, or Offer stage. The
-Open postings filter is based on posting stages, not on the manual company applied
-date.
+An **open application** is an application in the Applied, Interviewing, or Offer
+stage. The open filter uses application stages, not the posted date.

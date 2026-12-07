@@ -23,15 +23,15 @@ Each posting has one linked-job status:
 - `none`: no supported ATS link was found.
 - `checking`: a check is in flight. A restart turns this back into `error`.
 
-A closed job is shown with a warning chip. It is not moved to the Closed stage
-automatically, because the user owns stage and priority changes.
+A closed job is shown with a warning chip. It never changes an application
+automatically.
 
 ## Re-checks
 
 New postings are checked in the background after sync. Results are reused for
 `GH_ATS_RECHECK` (24 hours by default). Failed checks retry after
 `GH_ATS_RETRY` (one hour by default). Use the Sources page button or the posting
-drawer action to force a check.
+page action to force a check.
 
 Ashby board responses are cached in memory for ten minutes so checking many
 postings from the same board does not refetch the full board. All public requests
@@ -42,11 +42,11 @@ go through a shared rate-limited client with per-host pacing and cooldown.
 The Apply action is available when the linked job has an application URL. The
 app opens Chrome, fills the fields it can derive from the master resume, and
 attaches the generated resume PDF. Employer-specific questions are shown in the
-posting drawer. You can also answer them in the browser.
+apply drawer. You can also answer them in the browser.
 
 The flow always stops for a review and submit step. It never submits silently.
-A confirmed submission records the answers, moves the posting to Applied, and sets
-the company applied date if it is empty.
+A confirmed submission records a submission, moves the application to Applied,
+stamps its applied date, and writes a submission event.
 
 ### Greenhouse
 
