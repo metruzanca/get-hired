@@ -39,9 +39,14 @@ view LeadCardView(props LeadCardProps) {
 				}
 			</div>
 		}
-		if props.Lead.ATSHas {
+		if props.Lead.ATSHas || props.Lead.HasRecruiter {
 			<div class="chips">
-				<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
+				if props.Lead.ATSHas {
+					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
+				}
+				if props.Lead.HasRecruiter {
+					<span class="chip">Recruiter: { props.Lead.RecruiterName }</span>
+				}
 			</div>
 		}
 		if props.Lead.HasTech {
@@ -126,6 +131,9 @@ view BacklogRow(props BacklogRowProps) {
 				if props.Lead.ATSHas {
 					<span class="chip { props.Lead.ATSStatusClass }">{ props.Lead.ATSLabel } · { props.Lead.ATSStatusLabel }</span>
 				}
+				if props.Lead.HasRecruiter {
+					<span class="chip">Recruiter: { props.Lead.RecruiterName }</span>
+				}
 			</div>
 			<p class="meta">{ props.Lead.MetaLabel }</p>
 			if props.Lead.HasError {
@@ -167,6 +175,50 @@ view CompanyRowView(props CompanyRowProps) {
 }
 
 view CompanyLeadRowView(props CompanyLeadRowProps) {
+	<button type="button" class="company-lead" onclick={ CardClicked{ID: props.Lead.LeadID} }>
+		<span class="company-lead-stage">{ props.Lead.StageLabel }</span>
+		<span class="company-lead-main">
+			<span class="company-lead-title">{ props.Lead.DisplayTitle }</span>
+			<span class="meta">{ props.Lead.MetaLabel }</span>
+		</span>
+		<ScoreBadge score={ props.Lead.Score } has={ props.Lead.HasScore } class={ props.Lead.ScoreClass } />
+	</button>
+}
+
+view RecruiterRowView(props RecruiterRowProps) {
+	<article class="company-row">
+		<div class="company-main">
+			<div class="company-title-row">
+				<button type="button" class="company-name" onclick={ RecruiterClicked{ID: props.Recruiter.ID} }>{ props.Recruiter.Name }</button>
+				if props.Recruiter.Agency != "" {
+					<span class="chip">{ props.Recruiter.Agency }</span>
+				}
+				if props.Recruiter.HasOpen {
+					<span class="chip chip-warn">{ props.Recruiter.OpenLabel }</span>
+				}
+			</div>
+			<p class="meta">{ props.Recruiter.LeadLabel }</p>
+			<p class="meta">{ props.Recruiter.SeenLabel }</p>
+			if props.Recruiter.Email != "" {
+				<p class="meta">{ props.Recruiter.Email }</p>
+			}
+			if props.Recruiter.Phone != "" {
+				<p class="meta">{ props.Recruiter.Phone }</p>
+			}
+			if props.Recruiter.HasURL {
+				<a class="company-site" href={ props.Recruiter.URL } target="_blank" rel="noreferrer">{ props.Recruiter.URL }<span class="external-mark">↗</span></a>
+			}
+			if props.Recruiter.HasNotes {
+				<p class="company-notes">{ props.Recruiter.NotesPreview }</p>
+			}
+		</div>
+		<div class="company-side">
+			<button type="button" class="btn" onclick={ RecruiterClicked{ID: props.Recruiter.ID} }>Open</button>
+		</div>
+	</article>
+}
+
+view RecruiterLeadRowView(props RecruiterLeadRowProps) {
 	<button type="button" class="company-lead" onclick={ CardClicked{ID: props.Lead.LeadID} }>
 		<span class="company-lead-stage">{ props.Lead.StageLabel }</span>
 		<span class="company-lead-main">

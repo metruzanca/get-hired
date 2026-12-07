@@ -40,6 +40,14 @@ type CompanyLeadRowProps struct {
 	Lead app.CompanyLeadRow
 }
 
+type RecruiterRowProps struct {
+	Recruiter app.RecruiterRow
+}
+
+type RecruiterLeadRowProps struct {
+	Lead app.RecruiterLeadRow
+}
+
 type Model struct {
 	Tab   string
 	ErrorMessage string
@@ -54,6 +62,12 @@ type Model struct {
 	CompanyStats app.CompanyStatsView
 	CompanyQuery string
 	CompanyFilter string
+
+	RecruitersAll  []app.RecruiterRow
+	Recruiters     []app.RecruiterRow
+	RecruiterStats app.RecruiterStatsView
+	RecruiterQuery string
+	RecruiterFilter string
 	Stats        app.StatsView
 	Sources       []app.SourceRow
 	Plugins       []app.PluginRow
@@ -95,6 +109,47 @@ type Model struct {
 	AddCompanyAppliedOn string
 	AddCompanyError     string
 	AddCompanySaving    bool
+
+	RecruiterOpen       bool
+	RecruiterLoading    bool
+	RecruiterDetail     app.RecruiterDetail
+	RecruiterName       string
+	RecruiterAgency     string
+	RecruiterEmail      string
+	RecruiterPhone      string
+	RecruiterURL        string
+	RecruiterNotes      string
+	RecruiterDirty      bool
+	RecruiterSaving     bool
+	RecruiterError      string
+	ConfirmDeleteRecruiterID int64
+
+	ShowAddRecruiter    bool
+	AddRecruiterName    string
+	AddRecruiterAgency  string
+	AddRecruiterEmail   string
+	AddRecruiterPhone   string
+	AddRecruiterURL     string
+	AddRecruiterNotes   string
+	AddRecruiterError   string
+	AddRecruiterSaving  bool
+
+	ShowAddLead         bool
+	AddLeadTitle        string
+	AddLeadCompany      string
+	AddLeadRole         string
+	AddLeadLocation     string
+	AddLeadWorkplace    string
+	AddLeadSalary       string
+	AddLeadURL          string
+	AddLeadBody         string
+	AddLeadRecruiterID  int64
+	AddLeadStage        string
+	AddLeadPriority     string
+	AddLeadError        string
+	AddLeadSaving       bool
+
+	DetailRecruiterID   int64
 
 	Syncing     bool
 	SyncMessage string
@@ -240,6 +295,56 @@ type AddCompanyDone struct {
 }
 type AddCompanyFailed struct{ Message string }
 
+type RecruiterSearchChanged struct{ Text string }
+type RecruiterFilterChanged struct{ Filter string }
+type RecruiterClicked struct{ ID int64 }
+type RecruiterClosed struct{}
+type RecruiterLoaded struct{ Detail app.RecruiterDetail }
+type RecruiterFailed struct {
+	ID      int64
+	Message string
+}
+type RecruiterFieldChanged struct {
+	Field string
+	Text  string
+}
+type RecruiterSaveClicked struct{}
+type RecruiterSaved struct{ Detail app.RecruiterDetail }
+type RecruiterSaveFailed struct{ Message string }
+type RecruiterDeleteClicked struct{ ID int64 }
+type RecruiterDeleteConfirmed struct{ ID int64 }
+type RecruiterDeleteCancelled struct{}
+type RecruiterDeleted struct{}
+type AddRecruiterToggled struct{}
+type AddRecruiterFieldChanged struct {
+	Field string
+	Text  string
+}
+type AddRecruiterSubmitted struct{}
+type AddRecruiterDone struct {
+	Result app.RecruiterCreated
+	Detail app.RecruiterDetail
+}
+type AddRecruiterFailed struct{ Message string }
+
+type AddLeadToggled struct{ RecruiterID int64 }
+type AddLeadCancelled struct{}
+type AddLeadFieldChanged struct {
+	Field string
+	Text  string
+}
+type AddLeadRecruiterChanged struct{ ID int64 }
+type AddLeadStageChanged struct{ Stage string }
+type AddLeadPriorityChanged struct{ Priority string }
+type AddLeadSubmitted struct{}
+type AddLeadDone struct {
+	ID     int64
+	Detail app.LeadDetail
+}
+type AddLeadFailed struct{ Message string }
+type LeadRecruiterChanged struct{ ID int64 }
+type LeadRecruiterSaved struct{}
+
 type Procedures interface {
 	gothic.RPCService
 	Snapshot(ctx context.Context) (app.Snapshot, error)
@@ -259,6 +364,12 @@ type Procedures interface {
 	RateAll(ctx context.Context) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeleteLead(ctx context.Context, id int64) error
+	CreateLead(ctx context.Context, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string, recruiterID int64, stage string, priority string) (int64, error)
+	CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error)
+	SaveRecruiter(ctx context.Context, id int64, name string, agency string, email string, phone string, url string, notes string) error
+	DeleteRecruiter(ctx context.Context, id int64) error
+	GetRecruiter(ctx context.Context, id int64) (app.RecruiterDetail, error)
+	SetLeadRecruiter(ctx context.Context, leadID int64, recruiterID int64) error
 	GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error)
 	CreateCompany(ctx context.Context, name string, website string, notes string, appliedOn string) (app.CompanyCreated, error)
 	SaveCompany(ctx context.Context, id int64, website string, notes string, appliedOn string) error
@@ -274,9 +385,12 @@ type Procedures interface {
 // NewModel loads the initial page from the server.
 func NewModel(a *app.App, path string) Model {
 	m := Model{
-		Tab:           tabForPath(path),
-		StageOptions:  allStageOptions(),
-		CompanyFilter: "all",
+		Tab:             tabForPath(path),
+		StageOptions:    allStageOptions(),
+		CompanyFilter:   "all",
+		RecruiterFilter: "all",
+		AddLeadStage:    "lead",
+		AddLeadPriority: "backlog",
 	}
 	snap, err := a.Snapshot(context.Background())
 	if err != nil {
@@ -290,6 +404,9 @@ func NewModel(a *app.App, path string) Model {
 	m.CompaniesAll = snap.Companies
 	m.Companies = snap.Companies
 	m.CompanyStats = snap.CompanyStats
+	m.RecruitersAll = snap.Recruiters
+	m.Recruiters = snap.Recruiters
+	m.RecruiterStats = snap.RecruiterStats
 	m.Stats = snap.Stats
 	m.Sources = snap.Sources
 	m.Plugins = snap.Plugins
@@ -312,6 +429,8 @@ func tabForPath(path string) string {
 		return "sources"
 	case "/companies":
 		return "companies"
+	case "/recruiters":
+		return "recruiters"
 	case "/settings":
 		return "settings"
 	default:
@@ -354,11 +473,17 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.DetailLoading = false
 		m.CompanyOpen = false
 		m.CompanyLoading = false
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
+		m.ShowAddLead = false
+		m.ShowAddRecruiter = false
 		switch msg.Path {
 		case "/backlog":
 			m.Tab = "backlog"
 		case "/companies":
 			m.Tab = "companies"
+		case "/recruiters":
+			m.Tab = "recruiters"
 		case "/sources":
 			m.Tab = "sources"
 		case "/settings":
@@ -388,6 +513,19 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				},
 			)
 		}
+		if m.RecruiterOpen && !m.RecruiterLoading {
+			id := m.RecruiterDetail.ID
+			return m, gothic.Sequence(
+				loadSnapshot,
+				func() gothic.Msg {
+					detail, err := GetRecruiter(id)
+					if err != nil {
+						return ActionFailed{Message: err.Error()}
+					}
+					return RecruiterLoaded{Detail: detail}
+				},
+			)
+		}
 		if m.DetailOpen && !m.DetailLoading {
 			id := m.Detail.ID
 			return m, gothic.Sequence(
@@ -407,6 +545,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.BacklogAll = msg.Data.Backlog
 		m.CompaniesAll = msg.Data.Companies
 		m.CompanyStats = msg.Data.CompanyStats
+		m.RecruitersAll = msg.Data.Recruiters
+		m.RecruiterStats = msg.Data.RecruiterStats
 		m.Stats = msg.Data.Stats
 		m.Sources = msg.Data.Sources
 		m.Plugins = msg.Data.Plugins
@@ -463,6 +603,23 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 				continue
 			}
 			m.Companies = append(m.Companies, company)
+		}
+		recruiterQ := strings.ToLower(strings.TrimSpace(m.RecruiterQuery))
+		m.Recruiters = nil
+		for _, recruiter := range m.RecruitersAll {
+			if recruiterQ != "" && !strings.Contains(recruiter.SearchText, recruiterQ) {
+				continue
+			}
+			if m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0 {
+				continue
+			}
+			if m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0 {
+				continue
+			}
+			if m.RecruiterFilter == "open" && !recruiter.HasOpen {
+				continue
+			}
+			m.Recruiters = append(m.Recruiters, recruiter)
 		}
 	case SnapshotFailed:
 		m.ErrorMessage = msg.Message
@@ -535,6 +692,368 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			}
 			m.Companies = append(m.Companies, company)
 		}
+	case RecruiterSearchChanged:
+		m.RecruiterQuery = msg.Text
+		recruiterQ := strings.ToLower(strings.TrimSpace(msg.Text))
+		m.Recruiters = nil
+		for _, recruiter := range m.RecruitersAll {
+			if recruiterQ != "" && !strings.Contains(recruiter.SearchText, recruiterQ) {
+				continue
+			}
+			if m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0 {
+				continue
+			}
+			if m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0 {
+				continue
+			}
+			if m.RecruiterFilter == "open" && !recruiter.HasOpen {
+				continue
+			}
+			m.Recruiters = append(m.Recruiters, recruiter)
+		}
+	case RecruiterFilterChanged:
+		m.RecruiterFilter = msg.Filter
+		recruiterQ := strings.ToLower(strings.TrimSpace(m.RecruiterQuery))
+		m.Recruiters = nil
+		for _, recruiter := range m.RecruitersAll {
+			if recruiterQ != "" && !strings.Contains(recruiter.SearchText, recruiterQ) {
+				continue
+			}
+			if m.RecruiterFilter == "with_leads" && recruiter.LeadCount == 0 {
+				continue
+			}
+			if m.RecruiterFilter == "without_leads" && recruiter.LeadCount > 0 {
+				continue
+			}
+			if m.RecruiterFilter == "open" && !recruiter.HasOpen {
+				continue
+			}
+			m.Recruiters = append(m.Recruiters, recruiter)
+		}
+	case RecruiterClicked:
+		id := msg.ID
+		m.CompanyOpen = false
+		m.CompanyLoading = false
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.RecruiterOpen = true
+		m.RecruiterLoading = true
+		m.RecruiterDetail.ID = id
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			detail, err := GetRecruiter(id)
+			if err != nil {
+				return RecruiterFailed{ID: id, Message: err.Error()}
+			}
+			return RecruiterLoaded{Detail: detail}
+		}
+	case RecruiterClosed:
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
+		m.ConfirmDeleteRecruiterID = 0
+		m.RecruiterError = ""
+	case RecruiterLoaded:
+		m.RecruiterOpen = true
+		m.RecruiterLoading = false
+		m.RecruiterDetail = msg.Detail
+		m.RecruiterName = msg.Detail.Name
+		m.RecruiterAgency = msg.Detail.Agency
+		m.RecruiterEmail = msg.Detail.Email
+		m.RecruiterPhone = msg.Detail.Phone
+		m.RecruiterURL = msg.Detail.URL
+		m.RecruiterNotes = msg.Detail.Notes
+		m.RecruiterDirty = false
+		m.RecruiterSaving = false
+		m.RecruiterError = ""
+		m.ConfirmDeleteRecruiterID = 0
+	case RecruiterFailed:
+		if msg.ID == m.RecruiterDetail.ID {
+			m.RecruiterOpen = false
+			m.RecruiterLoading = false
+			m.ErrorMessage = msg.Message
+		}
+	case RecruiterFieldChanged:
+		switch msg.Field {
+		case "name":
+			m.RecruiterName = msg.Text
+		case "agency":
+			m.RecruiterAgency = msg.Text
+		case "email":
+			m.RecruiterEmail = msg.Text
+		case "phone":
+			m.RecruiterPhone = msg.Text
+		case "url":
+			m.RecruiterURL = msg.Text
+		case "notes":
+			m.RecruiterNotes = msg.Text
+		}
+		m.RecruiterDirty = true
+		m.RecruiterError = ""
+	case RecruiterSaveClicked:
+		id := m.RecruiterDetail.ID
+		name := m.RecruiterName
+		agency := m.RecruiterAgency
+		email := m.RecruiterEmail
+		phone := m.RecruiterPhone
+		url := m.RecruiterURL
+		notes := m.RecruiterNotes
+		m.RecruiterSaving = true
+		m.RecruiterError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SaveRecruiter(id, name, agency, email, phone, url, notes); err != nil {
+					return RecruiterSaveFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetRecruiter(id)
+				if detailErr != nil {
+					return RecruiterSaveFailed{Message: detailErr.Error()}
+				}
+				return RecruiterSaved{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case RecruiterSaved:
+		m.RecruiterSaving = false
+		m.RecruiterDirty = false
+		m.RecruiterDetail = msg.Detail
+		m.RecruiterName = msg.Detail.Name
+		m.RecruiterAgency = msg.Detail.Agency
+		m.RecruiterEmail = msg.Detail.Email
+		m.RecruiterPhone = msg.Detail.Phone
+		m.RecruiterURL = msg.Detail.URL
+		m.RecruiterNotes = msg.Detail.Notes
+		m.Flash = "Recruiter saved."
+		m.ErrorMessage = ""
+	case RecruiterSaveFailed:
+		m.RecruiterSaving = false
+		m.RecruiterError = msg.Message
+	case RecruiterDeleteClicked:
+		m.ConfirmDeleteRecruiterID = msg.ID
+	case RecruiterDeleteCancelled:
+		m.ConfirmDeleteRecruiterID = 0
+	case RecruiterDeleteConfirmed:
+		id := msg.ID
+		m.RecruiterSaving = true
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := DeleteRecruiter(id); err != nil {
+					return RecruiterSaveFailed{Message: err.Error()}
+				}
+				return RecruiterDeleted{}
+			},
+			loadSnapshot,
+		)
+	case RecruiterDeleted:
+		m.RecruiterSaving = false
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
+		m.ConfirmDeleteRecruiterID = 0
+		m.RecruiterDetail = app.RecruiterDetail{}
+		m.Flash = "Recruiter deleted. Their leads are still in the board."
+		m.ErrorMessage = ""
+	case AddRecruiterToggled:
+		m.ShowAddRecruiter = !m.ShowAddRecruiter
+		m.AddRecruiterError = ""
+		if m.ShowAddRecruiter {
+			m.AddRecruiterName = ""
+			m.AddRecruiterAgency = ""
+			m.AddRecruiterEmail = ""
+			m.AddRecruiterPhone = ""
+			m.AddRecruiterURL = ""
+			m.AddRecruiterNotes = ""
+		}
+	case AddRecruiterFieldChanged:
+		switch msg.Field {
+		case "name":
+			m.AddRecruiterName = msg.Text
+		case "agency":
+			m.AddRecruiterAgency = msg.Text
+		case "email":
+			m.AddRecruiterEmail = msg.Text
+		case "phone":
+			m.AddRecruiterPhone = msg.Text
+		case "url":
+			m.AddRecruiterURL = msg.Text
+		case "notes":
+			m.AddRecruiterNotes = msg.Text
+		}
+		m.AddRecruiterError = ""
+	case AddRecruiterSubmitted:
+		name := m.AddRecruiterName
+		agency := m.AddRecruiterAgency
+		email := m.AddRecruiterEmail
+		phone := m.AddRecruiterPhone
+		url := m.AddRecruiterURL
+		notes := m.AddRecruiterNotes
+		m.AddRecruiterSaving = true
+		m.AddRecruiterError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				result, err := CreateRecruiter(name, agency, email, phone, url, notes)
+				if err != nil {
+					return AddRecruiterFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetRecruiter(result.ID)
+				if detailErr != nil {
+					return AddRecruiterFailed{Message: detailErr.Error()}
+				}
+				return AddRecruiterDone{Result: result, Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case AddRecruiterDone:
+		m.AddRecruiterSaving = false
+		m.ShowAddRecruiter = false
+		m.AddRecruiterName = ""
+		m.AddRecruiterAgency = ""
+		m.AddRecruiterEmail = ""
+		m.AddRecruiterPhone = ""
+		m.AddRecruiterURL = ""
+		m.AddRecruiterNotes = ""
+		m.DetailOpen = false
+		m.DetailLoading = false
+		m.CompanyOpen = false
+		m.CompanyLoading = false
+		m.RecruiterOpen = true
+		m.RecruiterLoading = false
+		m.RecruiterDetail = msg.Detail
+		m.RecruiterName = msg.Detail.Name
+		m.RecruiterAgency = msg.Detail.Agency
+		m.RecruiterEmail = msg.Detail.Email
+		m.RecruiterPhone = msg.Detail.Phone
+		m.RecruiterURL = msg.Detail.URL
+		m.RecruiterNotes = msg.Detail.Notes
+		m.RecruiterDirty = false
+		if msg.Result.Created {
+			m.Flash = "Recruiter added."
+		} else {
+			m.Flash = "Recruiter already existed."
+		}
+		m.ErrorMessage = ""
+	case AddRecruiterFailed:
+		m.AddRecruiterSaving = false
+		m.AddRecruiterError = msg.Message
+	case AddLeadToggled:
+		opening := !m.ShowAddLead
+		m.ShowAddLead = opening
+		m.AddLeadError = ""
+		if opening {
+			m.AddLeadTitle = ""
+			m.AddLeadCompany = ""
+			m.AddLeadRole = ""
+			m.AddLeadLocation = ""
+			m.AddLeadWorkplace = ""
+			m.AddLeadSalary = ""
+			m.AddLeadURL = ""
+			m.AddLeadBody = ""
+			m.AddLeadStage = "lead"
+			m.AddLeadPriority = "backlog"
+			m.AddLeadRecruiterID = msg.RecruiterID
+			m.RecruiterOpen = false
+			m.RecruiterLoading = false
+		}
+	case AddLeadCancelled:
+		m.ShowAddLead = false
+		m.AddLeadError = ""
+	case AddLeadFieldChanged:
+		switch msg.Field {
+		case "title":
+			m.AddLeadTitle = msg.Text
+		case "company":
+			m.AddLeadCompany = msg.Text
+		case "role":
+			m.AddLeadRole = msg.Text
+		case "location":
+			m.AddLeadLocation = msg.Text
+		case "workplace":
+			m.AddLeadWorkplace = msg.Text
+		case "salary":
+			m.AddLeadSalary = msg.Text
+		case "url":
+			m.AddLeadURL = msg.Text
+		case "body":
+			m.AddLeadBody = msg.Text
+		}
+		m.AddLeadError = ""
+	case AddLeadRecruiterChanged:
+		m.AddLeadRecruiterID = msg.ID
+	case AddLeadStageChanged:
+		m.AddLeadStage = msg.Stage
+	case AddLeadPriorityChanged:
+		m.AddLeadPriority = msg.Priority
+	case AddLeadSubmitted:
+		title := m.AddLeadTitle
+		company := m.AddLeadCompany
+		role := m.AddLeadRole
+		location := m.AddLeadLocation
+		workplace := m.AddLeadWorkplace
+		salary := m.AddLeadSalary
+		url := m.AddLeadURL
+		body := m.AddLeadBody
+		recruiterID := m.AddLeadRecruiterID
+		stage := m.AddLeadStage
+		priority := m.AddLeadPriority
+		m.AddLeadSaving = true
+		m.AddLeadError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				id, err := CreateLead(title, company, role, location, workplace, salary, url, body, recruiterID, stage, priority)
+				if err != nil {
+					return AddLeadFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetLead(id)
+				if detailErr != nil {
+					return AddLeadFailed{Message: detailErr.Error()}
+				}
+				return AddLeadDone{ID: id, Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case AddLeadDone:
+		m.AddLeadSaving = false
+		m.ShowAddLead = false
+		m.AddLeadTitle = ""
+		m.AddLeadCompany = ""
+		m.AddLeadRole = ""
+		m.AddLeadLocation = ""
+		m.AddLeadWorkplace = ""
+		m.AddLeadSalary = ""
+		m.AddLeadURL = ""
+		m.AddLeadBody = ""
+		m.AddLeadRecruiterID = 0
+		m.AddLeadStage = "lead"
+		m.AddLeadPriority = "backlog"
+		m.CompanyOpen = false
+		m.CompanyLoading = false
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
+		m.DetailOpen = true
+		m.DetailLoading = false
+		m.Detail = msg.Detail
+		m.DetailRecruiterID = msg.Detail.RecruiterID
+		m.Flash = "Lead added."
+		m.ErrorMessage = ""
+	case AddLeadFailed:
+		m.AddLeadSaving = false
+		m.AddLeadError = msg.Message
+	case LeadRecruiterChanged:
+		m.DetailRecruiterID = msg.ID
+	case LeadRecruiterSaved:
+		id := m.Detail.ID
+		recruiterID := m.DetailRecruiterID
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				if err := SetLeadRecruiter(id, recruiterID); err != nil {
+					return ActionFailed{Message: err.Error()}
+				}
+				detail, detailErr := GetLead(id)
+				if detailErr != nil {
+					return ActionFailed{Message: detailErr.Error()}
+				}
+				return DetailLoaded{Detail: detail}
+			},
+			loadSnapshot,
+		)
 
 	case SyncAllClicked:
 		m.Syncing = true
@@ -584,6 +1103,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		id := msg.ID
 		m.CompanyOpen = false
 		m.CompanyLoading = false
+		m.RecruiterOpen = false
+		m.RecruiterLoading = false
 		m.DetailOpen = true
 		m.DetailLoading = true
 		m.Detail.ID = id
@@ -615,6 +1136,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case DetailLoaded:
 		if msg.Detail.ID == m.Detail.ID {
 			m.Detail = msg.Detail
+			m.DetailRecruiterID = msg.Detail.RecruiterID
 			m.DetailLoading = false
 		}
 	case DetailFailed:
@@ -1288,6 +1810,7 @@ view App(model Model) {
 				<a href="/" route class:active={ model.Tab == "board" }>Board</a>
 				<a href="/backlog" route class:active={ model.Tab == "backlog" }>Backlog <span class="nav-count">{ model.Stats.Backlog }</span></a>
 				<a href="/companies" route class:active={ model.Tab == "companies" }>Companies <span class="nav-count">{ model.CompanyStats.Total }</span></a>
+				<a href="/recruiters" route class:active={ model.Tab == "recruiters" }>Recruiters <span class="nav-count">{ model.RecruiterStats.Total }</span></a>
 				<a href="/sources" route class:active={ model.Tab == "sources" }>Sources</a>
 				<a href="/settings" route class:active={ model.Tab == "settings" }>Settings</a>
 			</nav>
@@ -1330,6 +1853,98 @@ view App(model Model) {
 			<div class="banner banner-ok">{ model.Stats.ProgressLabel }</div>
 		}
 
+		if model.ShowAddLead {
+			<section class="page">
+				<div class="panel">
+					<h2>New lead</h2>
+					<p class="meta">Add a lead you found yourself. Manual leads keep the stage and board you choose here.</p>
+					<div class="form-row">
+						<label>
+							<span>Title</span>
+							<input type="text" value={ model.AddLeadTitle } oninput={ AddLeadFieldChanged{Field: "title", Text: event.target.value} } placeholder="Staff Backend Engineer" />
+						</label>
+						<label>
+							<span>Company</span>
+							<input type="text" value={ model.AddLeadCompany } oninput={ AddLeadFieldChanged{Field: "company", Text: event.target.value} } placeholder="Acme" />
+						</label>
+						<label>
+							<span>Role</span>
+							<input type="text" value={ model.AddLeadRole } oninput={ AddLeadFieldChanged{Field: "role", Text: event.target.value} } placeholder="Backend Engineer" />
+						</label>
+					</div>
+					<div class="form-row">
+						<label>
+							<span>Location</span>
+							<input type="text" value={ model.AddLeadLocation } oninput={ AddLeadFieldChanged{Field: "location", Text: event.target.value} } placeholder="Remote - US" />
+						</label>
+						<label>
+							<span>Workplace</span>
+							<select onchange={ AddLeadFieldChanged{Field: "workplace", Text: event.target.value} }>
+								<option value="" selected={ model.AddLeadWorkplace == "" }>Unknown</option>
+								<option value="remote" selected={ model.AddLeadWorkplace == "remote" }>Remote</option>
+								<option value="hybrid" selected={ model.AddLeadWorkplace == "hybrid" }>Hybrid</option>
+								<option value="onsite" selected={ model.AddLeadWorkplace == "onsite" }>Onsite</option>
+							</select>
+						</label>
+						<label>
+							<span>Salary</span>
+							<input type="text" value={ model.AddLeadSalary } oninput={ AddLeadFieldChanged{Field: "salary", Text: event.target.value} } placeholder="$150k - $180k" />
+						</label>
+					</div>
+					<label>
+						<span>Job URL</span>
+						<input type="url" value={ model.AddLeadURL } oninput={ AddLeadFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://jobs.ashbyhq.com/acme/..." />
+					</label>
+					<label>
+						<span>Description or notes</span>
+						<textarea rows="5" value={ model.AddLeadBody } oninput={ AddLeadFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the posting or add why this lead is interesting."></textarea>
+					</label>
+					<div class="form-row">
+						<label>
+							<span>Stage</span>
+							<div class="filter-chips">
+								for _, option := range model.StageOptions {
+									<button type="button" class:active={ model.AddLeadStage == option.ID } onclick={ AddLeadStageChanged{Stage: option.ID} }>{ option.Label }</button>
+								}
+							</div>
+						</label>
+						<label>
+							<span>Board</span>
+							<div class="filter-chips">
+								<button type="button" class:active={ model.AddLeadPriority == "backlog" } onclick={ AddLeadPriorityChanged{Priority: "backlog"} }>Backlog</button>
+								<button type="button" class:active={ model.AddLeadPriority == "active" } onclick={ AddLeadPriorityChanged{Priority: "active"} }>Board</button>
+							</div>
+						</label>
+					</div>
+					<label>
+						<span>Recruiter</span>
+						<div class="filter-chips">
+							<button type="button" class:active={ model.AddLeadRecruiterID == 0 } onclick={ AddLeadRecruiterChanged{ID: 0} }>No recruiter</button>
+							for _, recruiter := range model.RecruitersAll {
+								<button type="button" class:active={ model.AddLeadRecruiterID == recruiter.ID } onclick={ AddLeadRecruiterChanged{ID: recruiter.ID} }>{ recruiter.Name }</button>
+							}
+						</div>
+					</label>
+					if len(model.RecruitersAll) == 0 {
+						<p class="hint">Add a recruiter in the Recruiters tab to attribute this lead.</p>
+					}
+					if model.AddLeadError != "" {
+						<p class="error-text">{ model.AddLeadError }</p>
+					}
+					<div class="row-actions">
+						<button type="button" class="btn primary" onclick={ AddLeadSubmitted{} } disabled={ model.AddLeadSaving }>
+							if model.AddLeadSaving {
+								<span>Adding...</span>
+							} else {
+								<span>Add lead</span>
+							}
+						</button>
+						<button type="button" class="btn" onclick={ AddLeadCancelled{} }>Cancel</button>
+					</div>
+				</div>
+			</section>
+		}
+
 		if model.Tab == "board" {
 			<section class="page board-page">
 				<div class="page-head">
@@ -1338,6 +1953,7 @@ view App(model Model) {
 						<p class="meta">{ model.Stats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
+						<button type="button" class="btn" onclick={ AddLeadToggled{RecruiterID: 0} }>New lead</button>
 						<input class="search" type="search" placeholder="Filter the board" value={ model.BoardQuery } oninput={ BoardSearchChanged{Text: event.target.value} } />
 						if model.Stats.HasProgress {
 							<span class="pill">{ model.Stats.ProgressLabel }</span>
@@ -1368,6 +1984,7 @@ view App(model Model) {
 						<p class="meta">Everything ingested from your sources. Low matches wait here so the board stays focused.</p>
 					</div>
 					<div class="page-tools">
+						<button type="button" class="btn" onclick={ AddLeadToggled{RecruiterID: 0} }>New lead</button>
 						<input class="search" type="search" placeholder="Filter the backlog" value={ model.BacklogQuery } oninput={ BacklogSearchChanged{Text: event.target.value} } />
 						<span class="pill">{ model.Stats.BacklogLabel }</span>
 					</div>
@@ -1454,12 +2071,96 @@ view App(model Model) {
 					}
 				</div>
 			</section>
+		} else if model.Tab == "recruiters" {
+			<section class="page">
+				<div class="page-head">
+					<div>
+						<h1>Recruiters</h1>
+						<p class="meta">{ model.RecruiterStats.SummaryLabel }</p>
+					</div>
+					<div class="page-tools">
+						<button type="button" class="btn primary" onclick={ AddLeadToggled{RecruiterID: 0} }>New lead</button>
+						<button type="button" class="btn" onclick={ AddRecruiterToggled{} }>Add recruiter</button>
+					</div>
+				</div>
+
+				if model.ShowAddRecruiter {
+					<div class="panel">
+						<h2>Add a recruiter</h2>
+						<p class="meta">Track the person or agency that supplied a lead. Leads can be linked to them without changing their company.</p>
+						<div class="form-row">
+							<label>
+								<span>Name</span>
+								<input type="text" value={ model.AddRecruiterName } oninput={ AddRecruiterFieldChanged{Field: "name", Text: event.target.value} } placeholder="Jane Doe" />
+							</label>
+							<label>
+								<span>Agency</span>
+								<input type="text" value={ model.AddRecruiterAgency } oninput={ AddRecruiterFieldChanged{Field: "agency", Text: event.target.value} } placeholder="Acme Staffing" />
+							</label>
+							<label>
+								<span>Email</span>
+								<input type="email" value={ model.AddRecruiterEmail } oninput={ AddRecruiterFieldChanged{Field: "email", Text: event.target.value} } placeholder="jane@example.com" />
+							</label>
+						</div>
+						<div class="form-row">
+							<label>
+								<span>Phone</span>
+								<input type="text" value={ model.AddRecruiterPhone } oninput={ AddRecruiterFieldChanged{Field: "phone", Text: event.target.value} } placeholder="+1 555 0100" />
+							</label>
+							<label>
+								<span>Profile URL</span>
+								<input type="url" value={ model.AddRecruiterURL } oninput={ AddRecruiterFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://linkedin.com/in/jane" />
+							</label>
+						</div>
+						<label>
+							<span>Notes</span>
+							<textarea rows="4" value={ model.AddRecruiterNotes } oninput={ AddRecruiterFieldChanged{Field: "notes", Text: event.target.value} } placeholder="How you met, what they recruit for, anything to remember."></textarea>
+						</label>
+						if model.AddRecruiterError != "" {
+							<p class="error-text">{ model.AddRecruiterError }</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ AddRecruiterSubmitted{} } disabled={ model.AddRecruiterSaving }>
+								if model.AddRecruiterSaving {
+									<span>Adding...</span>
+								} else {
+									<span>Add recruiter</span>
+								}
+							</button>
+							<button type="button" class="btn" onclick={ AddRecruiterToggled{} }>Cancel</button>
+						</div>
+					</div>
+				}
+
+				<div class="company-tools">
+					<input class="search" type="search" placeholder="Search recruiters, agencies, notes" value={ model.RecruiterQuery } oninput={ RecruiterSearchChanged{Text: event.target.value} } />
+					<div class="filter-chips">
+						<button type="button" class:active={ model.RecruiterFilter == "all" } onclick={ RecruiterFilterChanged{Filter: "all"} }>All</button>
+						<button type="button" class:active={ model.RecruiterFilter == "with_leads" } onclick={ RecruiterFilterChanged{Filter: "with_leads"} }>With leads</button>
+						<button type="button" class:active={ model.RecruiterFilter == "without_leads" } onclick={ RecruiterFilterChanged{Filter: "without_leads"} }>Without leads</button>
+						<button type="button" class:active={ model.RecruiterFilter == "open" } onclick={ RecruiterFilterChanged{Filter: "open"} }>Open leads</button>
+					</div>
+				</div>
+
+				if len(model.Recruiters) == 0 {
+					if model.RecruiterStats.Total == 0 {
+						<p class="empty">No recruiters yet. Add one to track who supplied your leads.</p>
+					} else {
+						<p class="empty">No recruiters match this search or filter.</p>
+					}
+				}
+				<div class="company-list">
+					for _, recruiter := range model.Recruiters {
+						<RecruiterRowView key={ recruiter.Key } recruiter={ recruiter } />
+					}
+				</div>
+			</section>
 		} else if model.Tab == "sources" {
 			<section class="page">
 				<div class="page-head">
 					<div>
 						<h1>Sources</h1>
-						<p class="meta">Each loaded plugin declares the sources it reads. Sync is manual unless you add your own scheduler.</p>
+						<p class="meta">Plugin sources and the built-in Manual source. Sync is manual unless you add your own scheduler.</p>
 					</div>
 					<div class="page-tools">
 						<button type="button" class="btn" onclick={ ATSRecheckAllClicked{} }>Check linked jobs</button>
@@ -1481,14 +2182,22 @@ view App(model Model) {
 							<div class="source-main">
 								<div class="source-title">
 									<span class="source-label">{ source.Label }</span>
-									<span class="chip">{ source.Plugin }</span>
-									if !source.PluginLoaded {
-										<span class="chip chip-warn">plugin not loaded</span>
+									if source.Manual {
+										<span class="chip chip-ok">hand entered</span>
+									} else {
+										<span class="chip">{ source.Plugin }</span>
+										if !source.PluginLoaded {
+											<span class="chip chip-warn">plugin not loaded</span>
+										}
 									}
 								</div>
-								<a class="source-url" href={ source.URL } target="_blank" rel="noreferrer">{ source.URL } ↗</a>
-								if source.LastTitle != "" {
-									<p class="meta">{ source.LastTitle }</p>
+								if source.Manual {
+									<p class="meta">Leads you add by hand appear here.</p>
+								} else {
+									<a class="source-url" href={ source.URL } target="_blank" rel="noreferrer">{ source.URL } ↗</a>
+									if source.LastTitle != "" {
+										<p class="meta">{ source.LastTitle }</p>
+									}
 								}
 								<p class="meta">{ source.SyncLabel }</p>
 								if source.HasError {
@@ -1496,11 +2205,15 @@ view App(model Model) {
 								}
 							</div>
 							<div class="source-actions">
-								<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
-								if source.Enabled {
-									<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: false} }>Disable</button>
+								if source.Manual {
+									<button type="button" class="btn primary" onclick={ AddLeadToggled{RecruiterID: 0} }>New lead</button>
 								} else {
-									<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: true} }>Enable</button>
+									<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
+									if source.Enabled {
+										<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: false} }>Disable</button>
+									} else {
+										<button type="button" class="btn" onclick={ SourceToggleClicked{ID: source.ID, Enabled: true} }>Enable</button>
+									}
 								}
 							</div>
 						</div>
@@ -1886,6 +2599,27 @@ view App(model Model) {
 						</div>
 					}
 
+					<div class="section">
+						<h3>Recruiter</h3>
+						if model.Detail.HasRecruiter {
+							<p>{ model.Detail.RecruiterName }</p>
+						} else {
+							<p class="meta">No recruiter assigned.</p>
+						}
+						<div class="filter-chips">
+							<button type="button" class:active={ model.DetailRecruiterID == 0 } onclick={ LeadRecruiterChanged{ID: 0} }>None</button>
+							for _, recruiter := range model.RecruitersAll {
+								<button type="button" class:active={ model.DetailRecruiterID == recruiter.ID } onclick={ LeadRecruiterChanged{ID: recruiter.ID} }>{ recruiter.Name }</button>
+							}
+						</div>
+						if len(model.RecruitersAll) == 0 {
+							<p class="hint">Add a recruiter in the Recruiters tab to attribute this lead.</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn" onclick={ LeadRecruiterSaved{} }>Save recruiter</button>
+						</div>
+					</div>
+
 					<div class="stage-picker">
 						for _, option := range model.StageOptions {
 							<button type="button" class:active={ option.ID == model.Detail.Stage } onclick={ MoveClicked{ID: model.Detail.ID, Stage: option.ID} }>{ option.Label }</button>
@@ -2108,6 +2842,104 @@ view App(model Model) {
 						}
 						for _, lead := range model.CompanyDetail.Leads {
 							<CompanyLeadRowView key={ lead.LeadID } lead={ lead } />
+						}
+					</div>
+				}
+			</aside>
+		}
+
+		if model.RecruiterOpen {
+			<div class="drawer-backdrop" onclick={ RecruiterClosed{} }></div>
+			<aside class="drawer">
+				<div class="drawer-head">
+					<span class="drawer-kicker">Recruiter detail</span>
+					<button type="button" class="btn ghost" onclick={ RecruiterClosed{} }>Close</button>
+				</div>
+				if model.RecruiterLoading {
+					<p class="empty">Loading the recruiter...</p>
+				} else {
+					<div class="drawer-title-row">
+						<div>
+							<h2>{ model.RecruiterDetail.Name }</h2>
+							if model.RecruiterDetail.Agency != "" {
+								<span class="chip">{ model.RecruiterDetail.Agency }</span>
+							}
+							if model.RecruiterDetail.HasOpen {
+								<span class="chip chip-warn">{ model.RecruiterDetail.OpenLabel }</span>
+							}
+						</div>
+					</div>
+					<p class="meta">{ model.RecruiterDetail.LeadLabel }</p>
+					<p class="meta">{ model.RecruiterDetail.SeenLabel }</p>
+					if model.RecruiterDetail.HasURL {
+						<a href={ model.RecruiterDetail.URL } target="_blank" rel="noreferrer">{ model.RecruiterDetail.URL }<span class="external-mark">↗</span></a>
+					}
+					<div class="row-actions">
+						<button type="button" class="btn primary" onclick={ AddLeadToggled{RecruiterID: model.RecruiterDetail.ID} }>New lead from this recruiter</button>
+					</div>
+
+					<div class="section">
+						<h3>Contact</h3>
+						<div class="form-row">
+							<label>
+								<span>Name</span>
+								<input type="text" value={ model.RecruiterName } oninput={ RecruiterFieldChanged{Field: "name", Text: event.target.value} } />
+							</label>
+							<label>
+								<span>Agency</span>
+								<input type="text" value={ model.RecruiterAgency } oninput={ RecruiterFieldChanged{Field: "agency", Text: event.target.value} } />
+							</label>
+						</div>
+						<div class="form-row">
+							<label>
+								<span>Email</span>
+								<input type="email" value={ model.RecruiterEmail } oninput={ RecruiterFieldChanged{Field: "email", Text: event.target.value} } />
+							</label>
+							<label>
+								<span>Phone</span>
+								<input type="text" value={ model.RecruiterPhone } oninput={ RecruiterFieldChanged{Field: "phone", Text: event.target.value} } />
+							</label>
+						</div>
+						<label>
+							<span>Profile URL</span>
+							<input type="url" value={ model.RecruiterURL } oninput={ RecruiterFieldChanged{Field: "url", Text: event.target.value} } />
+						</label>
+						<label>
+							<span>Notes</span>
+							<textarea rows="4" value={ model.RecruiterNotes } oninput={ RecruiterFieldChanged{Field: "notes", Text: event.target.value} }></textarea>
+						</label>
+						if model.RecruiterError != "" {
+							<p class="error-text">{ model.RecruiterError }</p>
+						}
+						if model.RecruiterDirty {
+							<p class="hint">Unsaved changes.</p>
+						}
+						<div class="row-actions">
+							<button type="button" class="btn primary" onclick={ RecruiterSaveClicked{} } disabled={ model.RecruiterSaving }>
+								if model.RecruiterSaving {
+									<span>Saving...</span>
+								} else {
+									<span>Save recruiter</span>
+								}
+							</button>
+							<button type="button" class="btn danger" onclick={ RecruiterDeleteClicked{ID: model.RecruiterDetail.ID} }>Delete</button>
+						</div>
+						if model.ConfirmDeleteRecruiterID == model.RecruiterDetail.ID {
+							<div class="confirm">
+								<span>Delete this recruiter? Their leads stay in the board and lose the recruiter link.</span>
+								<button type="button" class="btn danger" onclick={ RecruiterDeleteConfirmed{ID: model.RecruiterDetail.ID} }>Delete</button>
+								<button type="button" class="btn" onclick={ RecruiterDeleteCancelled{} }>Cancel</button>
+							</div>
+						}
+					</div>
+
+					<div class="section">
+						<h3>Leads from this recruiter</h3>
+						if len(model.RecruiterDetail.Leads) == 0 {
+							<p class="empty">No leads linked yet.</p>
+						}
+						for _, lead := range model.RecruiterDetail.Leads {
+							<RecruiterLeadRowView key={ lead.LeadID } lead={ lead } />
 						}
 					</div>
 				}
