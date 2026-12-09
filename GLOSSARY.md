@@ -46,6 +46,16 @@ A person or agency that supplied a posting. Recruiters are tracked separately
 from companies and can be linked to many postings.
 _Avoid_: Referrer, agency contact
 
+**Recruiter message import**:
+Reading one pasted LinkedIn or email recruiter message with AI to create or
+reuse the recruiter and create the posting.
+_Avoid_: Email parser, paste flow
+
+**Unknown company**:
+A posting whose employer is not named, common in recruiter outreach. The company
+stays empty and is shown as unknown until a rating or an edit fills it in.
+_Avoid_: Confidential company, missing company
+
 ## Linked jobs and posting checks
 
 **ATS**:

@@ -190,6 +190,19 @@ The Manual source is a real row on the Sources page. It is disabled, has no sync
 action, and only exists to group hand-entered postings and offer the New posting
 action.
 
+**Paste message** on the Postings page, the Recruiters page, or the Manual source
+row imports a recruiter message from LinkedIn or email. AI reads the sender and
+the role, creates or reuses the recruiter, and creates the posting. The original
+message becomes the posting description, so the rating sees the real text.
+Recruiters often withhold the employer at first, so the company is allowed to be
+empty and shows as **Unknown company** until it is filled in. Pasting the same
+message again opens the existing posting instead of creating a duplicate.
+
+An imported or hand-entered posting can be corrected with **Edit** on its page.
+Title, company, role, location, workplace, salary, job URL, and description are
+editable. Saving a content change queues a fresh rating. Changing the job URL
+also discards the linked-job check so it runs again.
+
 **Recruiters** are tracked separately from companies. A recruiter has a name,
 agency, email, phone, profile URL, and notes. One posting can be linked to one
 recruiter. Recruiters are matched by normalized name and agency, so the same

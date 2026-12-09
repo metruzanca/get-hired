@@ -235,6 +235,20 @@ A manual posting with a company creates or links that company in the same
 transaction. If the posting has a URL, the ATS worker checks it like any other
 linked job. The app wakes both workers after creation.
 
+`app.ImportRecruiterMessage` reads a pasted LinkedIn or email message with
+`openrouter.ExtractMessage`. The extraction returns the sender, the agency, the
+role, and an optional employer. The app creates or finds the recruiter by name
+and agency, then creates a manual posting whose body is the original message and
+whose author is the sender. The company may be empty for recruiter outreach that
+withholds the employer. The import uses a hash of the normalized message as the
+posting's external ID, so the same paste returns the existing posting without a
+second AI call. A message that is not a job post creates nothing.
+
+`store.UpdatePosting` edits a posting in place. A blank company clears the
+company link. A changed URL discards the `ats_*` columns so the linked-job
+checker runs again. Any content change resets `rating_status` to pending, so the
+rating worker refreshes the score. `app.UpdatePosting` wakes the workers.
+
 `recruiters` is a separate entity from companies. Each posting can point at one
 recruiter. `CreateRecruiter` matches on normalized name and agency and returns
 the existing record when the pair is already present. Renaming into an existing
