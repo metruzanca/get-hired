@@ -316,6 +316,10 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 		postedAt = now
 	}
 	company := strings.TrimSpace(in.Company)
+	externalID := strings.TrimSpace(in.ExternalID)
+	if externalID == "" {
+		externalID = manualExternalID()
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -340,15 +344,24 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 			source_id, external_id, url, title, company, company_id, role,
 			location, workplace, salary, body, author, posted_at, links,
 			rating_status, recruiter_id, created_at, updated_at
-		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '[]', ?, ?, ?, ?)`,
-		sourceID, manualExternalID(), strings.TrimSpace(in.URL), title, company, companyValue,
+		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+		sourceID, externalID, strings.TrimSpace(in.URL), title, company, companyValue,
 		strings.TrimSpace(in.Role), strings.TrimSpace(in.Location),
 		strings.TrimSpace(in.Workplace), strings.TrimSpace(in.Salary),
-		strings.TrimSpace(in.Body), dbTime(postedAt),
+		strings.TrimSpace(in.Body), strings.TrimSpace(in.Author), dbTime(postedAt),
 		domain.RatingPending, recruiterValue,
 		dbTime(now), dbTime(now),
 	)
 	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			var existingID int64
+			if scanErr := tx.QueryRowContext(ctx,
+				`SELECT id FROM postings WHERE source_id = ? AND external_id = ?`,
+				sourceID, externalID,
+			).Scan(&existingID); scanErr == nil {
+				return existingID, nil
+			}
+		}
 		return 0, err
 	}
 	id, err := res.LastInsertId()
@@ -359,6 +372,29 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 		return 0, err
 	}
 	return id, nil
+}
+
+// FindManualPostingByExternalID returns the hand-entered posting with this
+// external ID. It lets repeated pastes reuse the existing posting.
+func (s *Store) FindManualPostingByExternalID(ctx context.Context, externalID string) (int64, bool, error) {
+	externalID = strings.TrimSpace(externalID)
+	if externalID == "" {
+		return 0, false, nil
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT p.id FROM postings p
+		 JOIN sources s ON s.id = p.source_id
+		 WHERE s.plugin = ? AND p.external_id = ?`,
+		domain.ManualPlugin, externalID,
+	).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return id, true, nil
 }
 
 func manualExternalID() string {

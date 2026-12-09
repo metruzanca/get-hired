@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -228,6 +229,89 @@ func (ps *postingScan) finish() {
 	l.TechStack = unmarshalStrings(ps.tech)
 	l.CreatedAt = parseTime(ps.created)
 	l.UpdatedAt = parseTime(ps.updated)
+}
+
+// UpdatePosting saves the editable content of a posting. A blank company clears
+// the company link. A changed URL discards the verified linked-job data, and a
+// content change queues a fresh rating.
+func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUpdate) (bool, error) {
+	url := strings.TrimSpace(in.URL)
+	title := strings.TrimSpace(in.Title)
+	company := strings.TrimSpace(in.Company)
+	role := strings.TrimSpace(in.Role)
+	location := strings.TrimSpace(in.Location)
+	workplace := strings.TrimSpace(in.Workplace)
+	salary := strings.TrimSpace(in.Salary)
+	body := strings.TrimSpace(in.Body)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+
+	var oldURL, oldTitle, oldCompany, oldRole, oldLocation, oldWorkplace, oldSalary, oldBody string
+	err = tx.QueryRowContext(ctx,
+		`SELECT url, title, company, role, location, workplace, salary, body
+		 FROM postings WHERE id = ?`, id,
+	).Scan(&oldURL, &oldTitle, &oldCompany, &oldRole, &oldLocation, &oldWorkplace, &oldSalary, &oldBody)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("posting %d not found", id)
+	}
+	if err != nil {
+		return false, err
+	}
+
+	companyID, err := ensureCompanyTx(ctx, tx, company)
+	if err != nil {
+		return false, err
+	}
+	var companyValue any
+	if companyID > 0 {
+		companyValue = companyID
+	}
+
+	now := dbTime(time.Now())
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE postings SET url = ?, title = ?, company = ?, company_id = ?,
+			role = ?, location = ?, workplace = ?, salary = ?, body = ?, updated_at = ?
+		 WHERE id = ?`,
+		url, title, company, companyValue, role, location, workplace, salary, body, now, id,
+	); err != nil {
+		return false, err
+	}
+
+	urlChanged := url != oldURL
+	if urlChanged {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE postings SET
+				ats_provider = '', ats_job_id = '', ats_url = '', ats_apply_url = '',
+				ats_status = '', ats_title = '', ats_company = '', ats_location = '',
+				ats_workplace = '', ats_salary = '', ats_description = '',
+				ats_error = '', ats_checked_at = '', ats_details_json = ''
+			 WHERE id = ?`, id,
+		); err != nil {
+			return false, err
+		}
+	}
+
+	contentChanged := url != oldURL || title != oldTitle || company != oldCompany ||
+		role != oldRole || location != oldLocation || workplace != oldWorkplace ||
+		salary != oldSalary || body != oldBody
+	if contentChanged {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE postings SET rating_status = ?, rating_attempts = 0,
+				rating_error = '', updated_at = ?
+			 WHERE id = ?`,
+			domain.RatingPending, now, id,
+		); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return urlChanged, nil
 }
 
 // SetPostingHidden hides or restores a posting in the library.
