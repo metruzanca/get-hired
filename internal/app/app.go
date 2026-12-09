@@ -3,7 +3,9 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -673,6 +675,201 @@ func (a *App) CreateManualPosting(ctx context.Context, in domain.ManualPostingIn
 		a.ATS.Wake()
 	}
 	return id, nil
+}
+
+// ImportRecruiterMessage reads a pasted LinkedIn or email recruiter message,
+// extracts the sender and role, and creates the recruiter and posting. The
+// same message pasted again returns the existing posting.
+func (a *App) ImportRecruiterMessage(ctx context.Context, text string) (ImportResult, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ImportResult{}, fmt.Errorf("paste a recruiter message first")
+	}
+	if len(text) > 64<<10 {
+		return ImportResult{}, fmt.Errorf("message is larger than 64 KB")
+	}
+	externalID := "import-" + messageHash(text)
+	if id, ok, err := a.Store.FindManualPostingByExternalID(ctx, externalID); err != nil {
+		return ImportResult{}, err
+	} else if ok {
+		posting, err := a.Store.GetPosting(ctx, id)
+		if err != nil {
+			return ImportResult{}, err
+		}
+		return ImportResult{
+			PostingID:       posting.ID,
+			PostingHref:     fmt.Sprintf("/postings/%d", posting.ID),
+			PostingTitle:    posting.Title,
+			Company:         posting.Company,
+			RecruiterID:     posting.RecruiterID,
+			RecruiterName:   posting.RecruiterName,
+			RecruiterAgency: posting.RecruiterAgency,
+			PostingCreated:  false,
+		}, nil
+	}
+
+	cfg, err := a.CurrentSettings(ctx)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if strings.TrimSpace(cfg.OpenRouterKey) == "" {
+		return ImportResult{}, fmt.Errorf("add an OpenRouter API key in Settings to import recruiter messages")
+	}
+	client := a.openRouterClient(cfg)
+	extraction, err := client.ExtractMessage(ctx, text)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if !extraction.IsJobPost {
+		reason := strings.TrimSpace(extraction.Reason)
+		if reason == "" {
+			reason = "the message does not describe a role"
+		}
+		return ImportResult{}, fmt.Errorf("not a job posting: %s", reason)
+	}
+	recruiterName := strings.TrimSpace(extraction.Recruiter.Name)
+	if recruiterName == "" {
+		return ImportResult{}, fmt.Errorf("could not identify the recruiter in this message")
+	}
+	title := firstNonEmpty(extraction.Posting.Title, extraction.Posting.Role)
+	if title == "" {
+		return ImportResult{}, fmt.Errorf("could not identify the role in this message")
+	}
+
+	recruiter, err := a.Store.CreateRecruiter(ctx, domain.RecruiterInput{
+		Name:   recruiterName,
+		Agency: extraction.Recruiter.Agency,
+		Email:  extraction.Recruiter.Email,
+		Phone:  extraction.Recruiter.Phone,
+		URL:    cleanOptionalURL(extraction.Recruiter.URL),
+		Notes:  extraction.Recruiter.Notes,
+	})
+	if err != nil {
+		return ImportResult{}, err
+	}
+
+	company := cleanCompanyName(extraction.Posting.Company)
+	if strings.EqualFold(company, strings.TrimSpace(extraction.Recruiter.Agency)) {
+		company = ""
+	}
+	in := domain.ManualPostingInput{
+		ExternalID:  externalID,
+		Title:       title,
+		Company:     company,
+		Role:        extraction.Posting.Role,
+		Location:    extraction.Posting.Location,
+		Workplace:   extraction.Posting.Workplace,
+		Salary:      extraction.Posting.Salary,
+		URL:         cleanOptionalURL(extraction.Posting.URL),
+		Body:        text,
+		Author:      recruiterName,
+		RecruiterID: recruiter.ID,
+	}
+	in, err = normalizeManualPostingInput(in)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	id, err := a.Store.CreateManualPosting(ctx, in)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	if a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return ImportResult{
+		PostingID:        id,
+		PostingHref:      fmt.Sprintf("/postings/%d", id),
+		PostingTitle:     in.Title,
+		Company:          in.Company,
+		RecruiterID:      recruiter.ID,
+		RecruiterName:    recruiterName,
+		RecruiterAgency:  extraction.Recruiter.Agency,
+		RecruiterCreated: recruiter.Created,
+		PostingCreated:   true,
+	}, nil
+}
+
+// UpdatePosting saves the editable fields of a posting and queues a fresh
+// rating when the content changed.
+func (a *App) UpdatePosting(ctx context.Context, id int64, in domain.PostingUpdate) (PostingDetail, error) {
+	normalized, err := normalizePostingUpdate(in)
+	if err != nil {
+		return PostingDetail{}, err
+	}
+	urlChanged, err := a.Store.UpdatePosting(ctx, id, normalized)
+	if err != nil {
+		return PostingDetail{}, err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	if urlChanged && a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return a.GetPosting(ctx, id)
+}
+
+func normalizePostingUpdate(in domain.PostingUpdate) (domain.PostingUpdate, error) {
+	normalized, err := normalizeManualPostingInput(domain.ManualPostingInput{
+		Title:     in.Title,
+		Company:   in.Company,
+		Role:      in.Role,
+		Location:  in.Location,
+		Workplace: in.Workplace,
+		Salary:    in.Salary,
+		URL:       in.URL,
+		Body:      in.Body,
+	})
+	if err != nil {
+		return domain.PostingUpdate{}, err
+	}
+	return domain.PostingUpdate{
+		Title:     normalized.Title,
+		Company:   normalized.Company,
+		Role:      normalized.Role,
+		Location:  normalized.Location,
+		Workplace: normalized.Workplace,
+		Salary:    normalized.Salary,
+		URL:       normalized.URL,
+		Body:      normalized.Body,
+	}, nil
+}
+
+func (a *App) openRouterClient(cfg store.Settings) *openrouter.Client {
+	client := openrouter.New(cfg.OpenRouterKey, cfg.OpenRouterModel)
+	if base := strings.TrimSpace(os.Getenv("GH_OPENROUTER_BASE_URL")); base != "" {
+		client.BaseURL = base
+	}
+	return client
+}
+
+// cleanCompanyName drops placeholders a recruiter may use when the employer is
+// withheld, so the posting keeps an honest unknown company.
+func cleanCompanyName(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "", "confidential", "confidential company", "unknown", "undisclosed",
+		"n/a", "na", "tbd", "not specified", "a startup", "stealth",
+		"stealth startup", "unnamed":
+		return ""
+	}
+	return strings.TrimSpace(name)
+}
+
+func cleanOptionalURL(raw string) string {
+	u, err := normalizeWebsite(raw)
+	if err != nil {
+		return ""
+	}
+	return u
+}
+
+func messageHash(text string) string {
+	normalized := strings.Join(strings.Fields(strings.ToLower(text)), " ")
+	sum := sha256.Sum256([]byte(normalized))
+	return hex.EncodeToString(sum[:])
 }
 
 func normalizeRecruiterInput(in domain.RecruiterInput) (domain.RecruiterInput, error) {

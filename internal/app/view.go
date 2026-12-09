@@ -441,6 +441,19 @@ type RecruiterCreated struct {
 	Created bool
 }
 
+// ImportResult reports what one pasted recruiter message created.
+type ImportResult struct {
+	PostingID        int64
+	PostingHref      string
+	PostingTitle     string
+	Company          string
+	RecruiterID      int64
+	RecruiterName    string
+	RecruiterAgency  string
+	RecruiterCreated bool
+	PostingCreated   bool
+}
+
 // SettingsInput is the settings form payload.
 type SettingsInput struct {
 	APIKey             string

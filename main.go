@@ -191,6 +191,23 @@ func (p procedures) CreatePosting(
 	})
 }
 
+func (p procedures) ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error) {
+	return p.app.ImportRecruiterMessage(ctx, text)
+}
+
+func (p procedures) UpdatePosting(ctx context.Context, id int64, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string) (app.PostingDetail, error) {
+	return p.app.UpdatePosting(ctx, id, domain.PostingUpdate{
+		Title:     title,
+		Company:   company,
+		Role:      role,
+		Location:  location,
+		Workplace: workplace,
+		Salary:    salary,
+		URL:       jobURL,
+		Body:      body,
+	})
+}
+
 func (p procedures) CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error) {
 	return p.app.CreateRecruiter(ctx, domain.RecruiterInput{
 		Name: name, Agency: agency, Email: email, Phone: phone, URL: url, Notes: notes,
