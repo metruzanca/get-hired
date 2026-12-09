@@ -42,6 +42,13 @@ Rules:
 
 	b.WriteString("\nJOB POSTING:\n")
 	fmt.Fprintf(&b, "Source: %s\n", in.Posting.SourcePlugin)
+	if name := strings.TrimSpace(in.Posting.RecruiterName); name != "" {
+		fmt.Fprintf(&b, "Recruiter: %s", name)
+		if agency := strings.TrimSpace(in.Posting.RecruiterAgency); agency != "" {
+			fmt.Fprintf(&b, " at agency %s", agency)
+		}
+		b.WriteString("\nThe recruiter and the agency are not the employer. Leave company empty unless the message names the employer.\n")
+	}
 	if !in.Posting.PostedAt.IsZero() {
 		fmt.Fprintf(&b, "Posted: %s\n", in.Posting.PostedAt.Format("2006-01-02"))
 	}
