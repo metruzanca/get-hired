@@ -411,6 +411,7 @@ type CreateRecruiterResult struct {
 
 // ManualPostingInput is a posting entered by hand.
 type ManualPostingInput struct {
+	ExternalID  string
 	Title       string
 	Company     string
 	Role        string
@@ -419,8 +420,52 @@ type ManualPostingInput struct {
 	Salary      string
 	URL         string
 	Body        string
+	Author      string
 	RecruiterID int64
 	PostedAt    time.Time
+}
+
+// PostingUpdate is the editable content of an existing posting.
+type PostingUpdate struct {
+	Title     string
+	Company   string
+	Role      string
+	Location  string
+	Workplace string
+	Salary    string
+	URL       string
+	Body      string
+}
+
+// MessageExtraction is the recruiter and posting data read from one pasted
+// recruiter message.
+type MessageExtraction struct {
+	IsJobPost bool                `json:"is_job_post"`
+	Reason    string              `json:"reason"`
+	Recruiter ExtractedRecruiter  `json:"recruiter"`
+	Posting   ExtractedMessageJob `json:"posting"`
+}
+
+// ExtractedRecruiter is the sender of a recruiter message.
+type ExtractedRecruiter struct {
+	Name   string `json:"name"`
+	Agency string `json:"agency"`
+	Email  string `json:"email"`
+	Phone  string `json:"phone"`
+	URL    string `json:"url"`
+	Notes  string `json:"notes"`
+}
+
+// ExtractedMessageJob is the role described by a recruiter message. Company is
+// empty when the employer is withheld.
+type ExtractedMessageJob struct {
+	Title     string `json:"title"`
+	Company   string `json:"company"`
+	Role      string `json:"role"`
+	Location  string `json:"location"`
+	Workplace string `json:"workplace"`
+	Salary    string `json:"salary"`
+	URL       string `json:"url"`
 }
 
 // Application is one pursuit of a posting.

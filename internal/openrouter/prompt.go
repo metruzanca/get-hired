@@ -15,8 +15,9 @@ func buildPrompt(in RateInput) (string, string) {
 
 Rules:
 - Use only evidence from the resume and the posting. Do not invent experience.
-- Treat the posting as a real job when it describes a role and enough detail to apply or pursue it.
+- Treat the posting as a real job when it describes a role and enough detail to apply or pursue it. Recruiter outreach about a specific role counts even when the employer is withheld.
 - Recruiter spam, pure discussion, and posts that only ask questions are not job postings.
+- When the posting is a recruiter message, never use the recruiting agency as the company. Leave extracted.company empty when the employer is not named.
 - Calibrate the score: 0-20 is not a job or unrelated, 21-40 is poor, 41-60 is a stretch, 61-80 is a good match, 81-100 is an excellent match.
 - Weigh role and seniority fit, required skills, location, remote or onsite constraints, work authorization, compensation against the preferences, domain experience, and red flags.
 - Keep the summary under 240 characters. Use at most 4 strengths, 4 gaps, and 3 red flags.
