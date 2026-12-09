@@ -7,6 +7,7 @@ import (
 
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/browser"
 )
 
 type ScoreBadgeProps struct {
@@ -153,6 +154,26 @@ type Model struct {
 	AddPostingError        string
 	AddPostingSaving       bool
 	AddPostingDirty        bool
+
+	ShowImportMessage    bool
+	ImportMessageText    string
+	ImportMessageError   string
+	ImportMessageSaving  bool
+	ImportMessageDirty   bool
+
+	ShowEditPosting      bool
+	EditPostingID        int64
+	EditPostingTitle     string
+	EditPostingCompany   string
+	EditPostingRole      string
+	EditPostingLocation  string
+	EditPostingWorkplace string
+	EditPostingSalary    string
+	EditPostingURL       string
+	EditPostingBody      string
+	EditPostingError     string
+	EditPostingSaving    bool
+	EditPostingDirty     bool
 
 	DetailRecruiterID int64
 
@@ -398,6 +419,27 @@ type AddPostingDone struct {
 	Detail app.PostingDetail
 }
 type AddPostingFailed struct{ Message string }
+
+type ImportMessageToggled struct{}
+type ImportMessageBackdropClicked struct{}
+type ImportMessageCancelled struct{}
+type ImportMessageChanged struct{ Text string }
+type ImportMessageSubmitted struct{}
+type ImportMessageDone struct{ Result app.ImportResult }
+type ImportMessageNavigated struct{}
+type ImportMessageFailed struct{ Message string }
+
+type EditPostingToggled struct{}
+type EditPostingBackdropClicked struct{}
+type EditPostingCancelled struct{}
+type EditPostingFieldChanged struct {
+	Field string
+	Text  string
+}
+type EditPostingSubmitted struct{}
+type EditPostingSaved struct{ Detail app.PostingDetail }
+type EditPostingFailed struct{ Message string }
+
 type PostingRecruiterChanged struct{ ID int64 }
 type PostingRecruiterSaved struct{}
 
@@ -430,6 +472,8 @@ type Procedures interface {
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
 	CreatePosting(ctx context.Context, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string, recruiterID int64) (int64, error)
+	ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error)
+	UpdatePosting(ctx context.Context, id int64, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string) (app.PostingDetail, error)
 	CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error)
 	SaveRecruiter(ctx context.Context, id int64, name string, agency string, email string, phone string, url string, notes string) error
 	DeleteRecruiter(ctx context.Context, id int64) error
@@ -522,9 +566,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ShowAddPosting = false
 		m.ShowAddCompany = false
 		m.ShowAddRecruiter = false
+		m.ShowImportMessage = false
+		m.ShowEditPosting = false
 		m.AddPostingDirty = false
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
+		m.ImportMessageDirty = false
+		m.EditPostingDirty = false
 		path := msg.Path
 		loadRoute := func() gothic.Msg {
 			view, err := Route(path)
@@ -958,6 +1006,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddRecruiterPhone = ""
 			m.AddRecruiterURL = ""
 			m.AddRecruiterNotes = ""
+			m.ShowImportMessage = false
+			m.ShowEditPosting = false
 		}
 	case AddRecruiterBackdropClicked:
 		if !m.AddRecruiterDirty {
@@ -1053,6 +1103,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddPostingURL = ""
 			m.AddPostingBody = ""
 			m.AddPostingRecruiterID = msg.RecruiterID
+			m.ShowImportMessage = false
+			m.ShowEditPosting = false
 			m.RecruiterOpen = false
 			m.RecruiterLoading = false
 		}
@@ -1141,6 +1193,150 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddPostingFailed:
 		m.AddPostingSaving = false
 		m.AddPostingError = msg.Message
+
+	case ImportMessageToggled:
+		opening := !m.ShowImportMessage
+		m.ShowImportMessage = opening
+		m.ImportMessageError = ""
+		m.ImportMessageDirty = false
+		if opening {
+			m.ImportMessageText = ""
+			m.ShowAddPosting = false
+			m.ShowAddCompany = false
+			m.ShowAddRecruiter = false
+			m.ShowEditPosting = false
+		}
+	case ImportMessageBackdropClicked:
+		if !m.ImportMessageDirty {
+			m.ShowImportMessage = false
+			m.ImportMessageError = ""
+		}
+	case ImportMessageCancelled:
+		m.ShowImportMessage = false
+		m.ImportMessageDirty = false
+		m.ImportMessageError = ""
+	case ImportMessageChanged:
+		m.ImportMessageText = msg.Text
+		m.ImportMessageDirty = true
+		m.ImportMessageError = ""
+	case ImportMessageSubmitted:
+		text := m.ImportMessageText
+		m.ImportMessageSaving = true
+		m.ImportMessageError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				result, err := ImportRecruiterMessage(text)
+				if err != nil {
+					return ImportMessageFailed{Message: err.Error()}
+				}
+				return ImportMessageDone{Result: result}
+			},
+			loadSnapshot,
+		)
+	case ImportMessageDone:
+		m.ImportMessageSaving = false
+		m.ShowImportMessage = false
+		m.ImportMessageDirty = false
+		m.ImportMessageText = ""
+		if msg.Result.PostingCreated {
+			m.Flash = "Imported " + msg.Result.PostingTitle + " from " + msg.Result.RecruiterName + "."
+		} else {
+			m.Flash = "Already imported: " + msg.Result.PostingTitle + "."
+		}
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			browser.Navigate(msg.Result.PostingHref)
+			return ImportMessageNavigated{}
+		}
+	case ImportMessageNavigated:
+	case ImportMessageFailed:
+		m.ImportMessageSaving = false
+		m.ImportMessageError = msg.Message
+
+	case EditPostingToggled:
+		opening := !m.ShowEditPosting
+		m.ShowEditPosting = opening
+		m.EditPostingError = ""
+		m.EditPostingDirty = false
+		if opening {
+			m.EditPostingID = m.PostingDetail.ID
+			m.EditPostingTitle = m.PostingDetail.Title
+			m.EditPostingCompany = m.PostingDetail.Company
+			m.EditPostingRole = m.PostingDetail.Role
+			m.EditPostingLocation = m.PostingDetail.Location
+			m.EditPostingWorkplace = m.PostingDetail.Workplace
+			m.EditPostingSalary = m.PostingDetail.Salary
+			m.EditPostingURL = m.PostingDetail.URL
+			m.EditPostingBody = m.PostingDetail.Body
+			m.ShowAddPosting = false
+			m.ShowAddCompany = false
+			m.ShowAddRecruiter = false
+			m.ShowImportMessage = false
+		}
+	case EditPostingBackdropClicked:
+		if !m.EditPostingDirty {
+			m.ShowEditPosting = false
+			m.EditPostingError = ""
+		}
+	case EditPostingCancelled:
+		m.ShowEditPosting = false
+		m.EditPostingDirty = false
+		m.EditPostingError = ""
+	case EditPostingFieldChanged:
+		switch msg.Field {
+		case "title":
+			m.EditPostingTitle = msg.Text
+		case "company":
+			m.EditPostingCompany = msg.Text
+		case "role":
+			m.EditPostingRole = msg.Text
+		case "location":
+			m.EditPostingLocation = msg.Text
+		case "workplace":
+			m.EditPostingWorkplace = msg.Text
+		case "salary":
+			m.EditPostingSalary = msg.Text
+		case "url":
+			m.EditPostingURL = msg.Text
+		case "body":
+			m.EditPostingBody = msg.Text
+		}
+		m.EditPostingDirty = true
+		m.EditPostingError = ""
+	case EditPostingSubmitted:
+		id := m.EditPostingID
+		title := m.EditPostingTitle
+		company := m.EditPostingCompany
+		role := m.EditPostingRole
+		location := m.EditPostingLocation
+		workplace := m.EditPostingWorkplace
+		salary := m.EditPostingSalary
+		url := m.EditPostingURL
+		body := m.EditPostingBody
+		m.EditPostingSaving = true
+		m.EditPostingError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, err := UpdatePosting(id, title, company, role, location, workplace, salary, url, body)
+				if err != nil {
+					return EditPostingFailed{Message: err.Error()}
+				}
+				return EditPostingSaved{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case EditPostingSaved:
+		m.EditPostingSaving = false
+		m.ShowEditPosting = false
+		m.EditPostingDirty = false
+		m.PostingDetail = msg.Detail
+		m.DetailRecruiterID = msg.Detail.RecruiterID
+		m.Flash = "Posting saved."
+		m.ErrorMessage = ""
+	case EditPostingFailed:
+		m.EditPostingSaving = false
+		m.EditPostingError = msg.Message
+
 	case PostingRecruiterChanged:
 		m.DetailRecruiterID = msg.ID
 	case PostingRecruiterSaved:
@@ -1862,6 +2058,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddCompanyName = ""
 			m.AddCompanyWebsite = ""
 			m.AddCompanyNotes = ""
+			m.ShowImportMessage = false
+			m.ShowEditPosting = false
 		}
 	case AddCompanyBackdropClicked:
 		if !m.AddCompanyDirty {
@@ -2204,6 +2402,89 @@ view App(model Model) {
 			</Modal>
 		}
 
+		if model.ShowImportMessage {
+			<Modal title="Import from a message" description="Paste a recruiter message from LinkedIn or email. AI reads the sender and the role, then creates the recruiter and posting. The company may stay unknown." onclose={ ImportMessageCancelled{} } onbackdrop={ ImportMessageBackdropClicked{} }>
+				<label>
+					<span>Recruiter message</span>
+					<textarea rows="10" value={ model.ImportMessageText } oninput={ ImportMessageChanged{Text: event.target.value} } placeholder="Paste the whole message, including the signature."></textarea>
+				</label>
+				<p class="hint">The original message is stored as the posting description, so a rating can use it. Pasting the same message again opens the existing posting.</p>
+				if model.ImportMessageError != "" {
+					<p class="error-text">{ model.ImportMessageError }</p>
+				}
+				<div class="row-actions">
+					<button type="button" class="btn primary" onclick={ ImportMessageSubmitted{} } disabled={ model.ImportMessageSaving || len(model.ImportMessageText) == 0 }>
+						if model.ImportMessageSaving {
+							<span>Reading message...</span>
+						} else {
+							<span>Import message</span>
+						}
+					</button>
+					<button type="button" class="btn" onclick={ ImportMessageCancelled{} }>Cancel</button>
+				</div>
+			</Modal>
+		}
+
+		if model.ShowEditPosting {
+			<Modal title="Edit posting" description="Fix the posting details. Saving a content change queues a fresh rating, and a changed URL re-checks the linked job." onclose={ EditPostingCancelled{} } onbackdrop={ EditPostingBackdropClicked{} }>
+				<div class="form-row">
+					<label>
+						<span>Title</span>
+						<input type="text" value={ model.EditPostingTitle } oninput={ EditPostingFieldChanged{Field: "title", Text: event.target.value} } placeholder="Staff Backend Engineer" />
+					</label>
+					<label>
+						<span>Company</span>
+						<input type="text" value={ model.EditPostingCompany } oninput={ EditPostingFieldChanged{Field: "company", Text: event.target.value} } placeholder="Leave empty when the company is unknown" />
+					</label>
+					<label>
+						<span>Role</span>
+						<input type="text" value={ model.EditPostingRole } oninput={ EditPostingFieldChanged{Field: "role", Text: event.target.value} } placeholder="Backend Engineer" />
+					</label>
+				</div>
+				<div class="form-row">
+					<label>
+						<span>Location</span>
+						<input type="text" value={ model.EditPostingLocation } oninput={ EditPostingFieldChanged{Field: "location", Text: event.target.value} } placeholder="Remote - US" />
+					</label>
+					<label>
+						<span>Workplace</span>
+						<select onchange={ EditPostingFieldChanged{Field: "workplace", Text: event.target.value} }>
+							<option value="" selected={ model.EditPostingWorkplace == "" }>Unknown</option>
+							<option value="remote" selected={ model.EditPostingWorkplace == "remote" }>Remote</option>
+							<option value="hybrid" selected={ model.EditPostingWorkplace == "hybrid" }>Hybrid</option>
+							<option value="onsite" selected={ model.EditPostingWorkplace == "onsite" }>Onsite</option>
+						</select>
+					</label>
+					<label>
+						<span>Salary</span>
+						<input type="text" value={ model.EditPostingSalary } oninput={ EditPostingFieldChanged{Field: "salary", Text: event.target.value} } placeholder="$150k - $180k" />
+					</label>
+				</div>
+				<label>
+					<span>Job URL</span>
+					<input type="url" value={ model.EditPostingURL } oninput={ EditPostingFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://jobs.ashbyhq.com/acme/..." />
+				</label>
+				<label>
+					<span>Description or notes</span>
+					<textarea rows="6" value={ model.EditPostingBody } oninput={ EditPostingFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the job description or add notes."></textarea>
+				</label>
+				<p class="hint">A plugin sync can overwrite title, URL, and description for ingested postings. Verified ATS details take precedence for display.</p>
+				if model.EditPostingError != "" {
+					<p class="error-text">{ model.EditPostingError }</p>
+				}
+				<div class="row-actions">
+					<button type="button" class="btn primary" onclick={ EditPostingSubmitted{} } disabled={ model.EditPostingSaving }>
+						if model.EditPostingSaving {
+							<span>Saving...</span>
+						} else {
+							<span>Save posting</span>
+						}
+					</button>
+					<button type="button" class="btn" onclick={ EditPostingCancelled{} }>Cancel</button>
+				</div>
+			</Modal>
+		}
+
 		if model.Tab == "board" {
 			<section class="page board-page">
 				<div class="page-head">
@@ -2241,6 +2522,7 @@ view App(model Model) {
 						<p class="meta">{ model.Stats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
+						<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
 						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
 						<input class="search" type="search" placeholder="Filter postings" value={ model.PostingsQuery } oninput={ PostingsSearchChanged{Text: event.target.value} } />
 					</div>
@@ -2271,6 +2553,8 @@ view App(model Model) {
 							<h1>{ model.PostingDetail.DisplayTitle }</h1>
 							if model.PostingDetail.Company != "" {
 								<p class="meta">{ model.PostingDetail.Company }</p>
+							} else {
+								<p class="meta">Unknown company</p>
 							}
 						</div>
 						<div class="page-tools">
@@ -2283,6 +2567,7 @@ view App(model Model) {
 							if model.PostingDetail.URL != "" {
 								<a class="btn" href={ model.PostingDetail.URL } target="_blank" rel="noreferrer">Original post ↗</a>
 							}
+							<button type="button" class="btn" onclick={ EditPostingToggled{} }>Edit</button>
 							<button type="button" class="btn" onclick={ RatePostingClicked{ID: model.PostingDetail.ID} }>Re-rate</button>
 							<button type="button" class="btn" onclick={ ATSRecheckClicked{ID: model.PostingDetail.ID} }>Re-check link</button>
 							<button type="button" class="btn" onclick={ SetHiddenClicked{ID: model.PostingDetail.ID, Hidden: !model.PostingDetail.Hidden} }>
@@ -2758,7 +3043,8 @@ view App(model Model) {
 						<p class="meta">{ model.RecruiterStats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
-						<button type="button" class="btn primary" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
+						<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
+						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
 						<button type="button" class="btn" onclick={ AddRecruiterToggled{} }>Add recruiter</button>
 					</div>
 				</div>
@@ -2883,7 +3169,8 @@ view App(model Model) {
 							</div>
 							<div class="source-actions">
 								if source.Manual {
-									<button type="button" class="btn primary" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
+									<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
+									<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
 								} else {
 									<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
 									if source.Enabled {

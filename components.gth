@@ -18,6 +18,8 @@ view ApplicationCardView(props ApplicationCardProps) {
 		</div>
 		if props.Card.Posting.Company != "" {
 			<p class="company">{ props.Card.Posting.Company }</p>
+		} else {
+			<p class="company unknown">Unknown company</p>
 		}
 		<a class="card-title" href={ props.Card.Href } route>
 			if props.Card.Posting.Role != "" {
@@ -103,6 +105,8 @@ view PostingRow(props PostingRowProps) {
 			<a class="backlog-title" href={ props.Posting.Href } route>
 				if props.Posting.Company != "" {
 					<span class="company">{ props.Posting.Company }</span>
+				} else {
+					<span class="company unknown">Unknown company</span>
 				}
 				if props.Posting.Role != "" {
 					<span class="role">{ props.Posting.Role }</span>

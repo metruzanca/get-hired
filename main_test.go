@@ -91,8 +91,11 @@ func TestPagesRender(t *testing.T) {
 	if !strings.Contains(body, "Acme") || !strings.Contains(body, "Backend Engineer") {
 		t.Errorf("postings page missing the posting")
 	}
+	if !strings.Contains(body, "Paste message") {
+		t.Errorf("postings page missing the import action")
+	}
 	body = ts.Body(ts.Get("/postings/1"))
-	for _, want := range []string{"Backend Engineer", "Start application", "Postings"} {
+	for _, want := range []string{"Backend Engineer", "Start application", "Postings", "Edit"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("posting page missing %q", want)
 		}

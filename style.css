@@ -588,6 +588,13 @@ label.check {
 	text-transform: uppercase;
 }
 
+.company.unknown {
+	font-weight: 600;
+	font-style: italic;
+	text-transform: none;
+	opacity: 0.75;
+}
+
 .card-title {
 	display: block;
 	width: 100%;
