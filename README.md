@@ -6,6 +6,9 @@ become applications the board tracks from planning to outcome. Postings and
 applications are separate: the posting holds the job description and AI
 insights, the application holds your stage, meetings, notes, and timeline.
 
+<img width="1712" height="1113" alt="image" src="https://github.com/user-attachments/assets/e20b0854-7c12-4d1f-a006-b5e0b7ec1980" />
+
+
 ## What it does
 
 - **Kanban board** of applications in five stages: To apply, Applied,
