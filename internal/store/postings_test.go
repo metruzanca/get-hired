@@ -114,3 +114,184 @@ func TestUpdatePostingClearsCompanyAndATS(t *testing.T) {
 		t.Fatalf("posting = %+v", posting)
 	}
 }
+
+func createPastedPosting(t *testing.T, st *Store, title string) int64 {
+	t.Helper()
+	id, err := st.CreateManualPosting(context.Background(), domain.ManualPostingInput{
+		ExternalID:       "paste-test",
+		Title:            title,
+		TitlePlaceholder: true,
+		Body:             "Acme is hiring a Senior Backend Engineer. Remote. $180k. https://jobs.ashbyhq.com/acme/one",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func TestPasteRatingFillsFieldsAndNamesTitle(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	id := createPastedPosting(t, st, "Pasted posting - amber-heron")
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: true,
+		Score:        88,
+		Verdict:      "strong_match",
+		Summary:      "Great fit.",
+		Extracted: domain.Extracted{
+			Company:   "Acme",
+			Role:      "Senior Backend Engineer",
+			Location:  "Remote - US",
+			Workplace: "remote",
+			Salary:    "$180k",
+			URL:       "https://jobs.ashbyhq.com/acme/one",
+			TechStack: []string{"Go"},
+		},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetPosting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Acme - Senior Backend Engineer" {
+		t.Fatalf("title = %q", got.Title)
+	}
+	if got.TitlePlaceholder {
+		t.Fatal("title is still a placeholder")
+	}
+	if got.Company != "Acme" || got.Role != "Senior Backend Engineer" ||
+		got.Location != "Remote - US" || got.Workplace != "remote" ||
+		got.Salary != "$180k" || got.URL != "https://jobs.ashbyhq.com/acme/one" {
+		t.Fatalf("fields not filled: %+v", got)
+	}
+	if got.CompanyID == 0 {
+		t.Fatal("company was not linked")
+	}
+}
+
+func TestPasteRatingUsesRoleWhenCompanyUnknown(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	id := createPastedPosting(t, st, "Pasted posting - calm-otter")
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: true,
+		Score:        70,
+		Verdict:      "good_match",
+		Extracted:    domain.Extracted{Role: "Founding Engineer"},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetPosting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Founding Engineer" || got.TitlePlaceholder {
+		t.Fatalf("title = %q placeholder=%t", got.Title, got.TitlePlaceholder)
+	}
+}
+
+func TestPasteRatingKeepsPlaceholderForNonJob(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	id := createPastedPosting(t, st, "Pasted posting - swift-wren")
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: false,
+		Score:        0,
+		Verdict:      "not_a_job",
+		Extracted:    domain.Extracted{Company: "Noise", Role: "Noise"},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetPosting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Pasted posting - swift-wren" || !got.TitlePlaceholder {
+		t.Fatalf("title = %q placeholder=%t", got.Title, got.TitlePlaceholder)
+	}
+	if got.Company != "" || got.Role != "" {
+		t.Fatalf("non-job fields were filled: %+v", got)
+	}
+}
+
+func TestRatingKeepsManualFieldsAndTitle(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	id := createPastedPosting(t, st, "Pasted posting - lucky-lark")
+	if _, err := st.UpdatePosting(ctx, id, domain.PostingUpdate{
+		Title:   "My own title",
+		Company: "Correct Co",
+		Body:    "Acme is hiring a Senior Backend Engineer. Remote. $180k.",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: true,
+		Score:        75,
+		Verdict:      "good_match",
+		Extracted: domain.Extracted{
+			Company:   "Wrong Co",
+			Role:      "Senior Backend Engineer",
+			Location:  "Remote",
+			Workplace: "remote",
+			Salary:    "$180k",
+			URL:       "https://jobs.ashbyhq.com/acme/one",
+		},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetPosting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "My own title" || got.TitlePlaceholder {
+		t.Fatalf("title = %q placeholder=%t", got.Title, got.TitlePlaceholder)
+	}
+	if got.Company != "Correct Co" {
+		t.Fatalf("company = %q", got.Company)
+	}
+	if got.Role != "Senior Backend Engineer" || got.Location != "Remote" ||
+		got.Workplace != "remote" || got.Salary != "$180k" ||
+		got.URL != "https://jobs.ashbyhq.com/acme/one" {
+		t.Fatalf("ai fields not filled: %+v", got)
+	}
+	if got.CompanyID == 0 {
+		t.Fatal("manual company was not linked")
+	}
+}
+
+func TestClearedManualFieldIsNotRefilledByRating(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	id := createPastedPosting(t, st, "Pasted posting - warm-finch")
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: true,
+		Score:        70,
+		Verdict:      "good_match",
+		Extracted:    domain.Extracted{Role: "Engineer", Salary: "$100k"},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetPosting(ctx, id)
+	if _, err := st.UpdatePosting(ctx, id, domain.PostingUpdate{
+		Title:  got.Title,
+		Role:   got.Role,
+		Salary: "",
+		Body:   got.Body,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CompleteRating(ctx, id, domain.Rating{
+		IsJobPosting: true,
+		Score:        70,
+		Verdict:      "good_match",
+		Extracted:    domain.Extracted{Role: "Engineer", Salary: "$100k"},
+	}, "raw", "test/model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.GetPosting(ctx, id)
+	if got.Salary != "" {
+		t.Fatalf("cleared salary was refilled: %q", got.Salary)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,12 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	if err := st.SaveSettings(context.Background(), store.Settings{
+		OpenRouterKey: "test-key", OpenRouterModel: "test/model",
+		ResumeJSON: `{"basics":{"name":"Ada"}}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	reg := pluginhost.Load(t.TempDir(), http.DefaultClient, pluginhost.NewCooldown())
 	defer reg.Close()
 	worker := rating.New(st, func(context.Context) (store.Settings, error) {
@@ -79,25 +86,20 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 	if err := ui.WaitForSelector(`text=Recruiter detail`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("New posting from this recruiter")`); err != nil {
+	if err := ui.Click(`button:has-text("Paste job for this recruiter")`); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`input[placeholder="Staff Backend Engineer"]`, 30000); err != nil {
+	paste := `textarea[placeholder^="Paste the whole job post"]`
+	if err := ui.WaitForSelector(paste, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.Fill(`input[placeholder="Staff Backend Engineer"]`, "Staff Engineer"); err != nil {
+	if err := page.Fill(paste, "Acme is hiring a Staff Engineer. Remote."); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.Fill(`input[placeholder="Acme"]`, "Acme"); err != nil {
+	if err := ui.Click(`button.btn.primary:has-text("Create posting")`); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.Fill(`input[placeholder="Backend Engineer"]`, "Staff Engineer"); err != nil {
-		t.Fatal(err)
-	}
-	if err := ui.Click(`button.btn.primary:has-text("Add posting")`); err != nil {
-		t.Fatal(err)
-	}
-	if err := ui.WaitForSelector(`text=Posting added.`, 30000); err != nil {
+	if err := ui.WaitForSelector(`text=AI is filling in the fields.`, 30000); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,16 +109,16 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 	}
 	var postingID int64
 	for _, posting := range backlog {
-		if posting.Title != "Staff Engineer" {
+		if posting.RecruiterID == 0 {
 			continue
 		}
 		postingID = posting.ID
-		if posting.RecruiterName != "Jane Doe" || posting.RecruiterID == 0 {
+		if posting.RecruiterName != "Jane Doe" || !posting.TitlePlaceholder || !strings.HasPrefix(posting.Title, "Pasted posting - ") {
 			t.Fatalf("posting recruiter = %+v", posting)
 		}
 	}
 	if postingID == 0 {
-		t.Fatal("manual posting was not created")
+		t.Fatal("pasted posting was not created")
 	}
 	if _, err := page.Goto(ts.URL + fmt.Sprintf("/postings/%d", postingID)); err != nil {
 		t.Fatal(err)

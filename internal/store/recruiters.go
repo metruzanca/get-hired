@@ -341,11 +341,11 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 	}
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO postings(
-			source_id, external_id, url, title, company, company_id, role,
+			source_id, external_id, url, title, title_placeholder, company, company_id, role,
 			location, workplace, salary, body, author, posted_at, links,
 			rating_status, recruiter_id, created_at, updated_at
-		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
-		sourceID, externalID, strings.TrimSpace(in.URL), title, company, companyValue,
+		 ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+		sourceID, externalID, strings.TrimSpace(in.URL), title, boolInt(in.TitlePlaceholder), company, companyValue,
 		strings.TrimSpace(in.Role), strings.TrimSpace(in.Location),
 		strings.TrimSpace(in.Workplace), strings.TrimSpace(in.Salary),
 		strings.TrimSpace(in.Body), strings.TrimSpace(in.Author), dbTime(postedAt),

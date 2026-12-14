@@ -33,8 +33,15 @@ auto-added and stay hidden until unhidden.
 _Avoid_: archived, dismissed, deleted
 
 **Manual posting**:
-A posting entered by hand rather than ingested from a plugin.
+A posting entered by hand rather than ingested from a plugin, usually by
+pasting job text for AI to extract.
 _Avoid_: Custom posting, manual lead
+
+**Paste job**:
+The primary manual creation flow. Pasted job text becomes a posting with a
+temporary title and a pending rating, which fills the fields and names the
+posting.
+_Avoid_: New posting, quick add, import job
 
 **Manual source**:
 The disabled source row that groups hand-entered postings and exposes the New

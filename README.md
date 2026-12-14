@@ -27,13 +27,14 @@ insights, the application holds your stage, meetings, notes, and timeline.
   and supports search, manual entries, and company merges.
 - **Recruiters tab** that tracks the person or agency who supplied a posting, with
   contact details, notes, and the postings attributed to them.
-- **Manual posting entry** from the postings library, Sources page, or a
-  recruiter. Start an application from the posting when you decide to pursue
-  it.
+- **Paste job entry** from the postings library, Sources page, or a recruiter.
+  Paste text from a job board, company site, or message. AI fills in the fields
+  and rates the match. Start an application from the posting when you decide to
+  pursue it.
 - **AI rating** with one structured OpenRouter call per post. The result
   includes a score, a short summary, strengths, gaps, red flags, and extracted
-  company, role, location, salary, workplace, seniority, tech stack, and visa
-  details.
+  company, role, location, salary, workplace, job URL, seniority, tech stack,
+  and visa details.
 - **Auto-add.** A real job post at or above the threshold becomes a To apply
   application if the posting has no open application. Re-rates never duplicate
   or remove an application.
@@ -181,30 +182,39 @@ See [`docs/companies.md`](docs/companies.md) for the identity and merge rules.
 
 ## Manual postings and recruiters
 
-Not every posting comes from a plugin. Use **New posting** on the Postings page,
-the Manual source row, or a recruiter's detail drawer. The form accepts a title,
-company, role, location, workplace, salary, job URL, and notes. A manual posting
-is a posting only; start an application from its page when you decide to
-pursue it. Ratings still fill the score, summary, company, and extracted
-details. If a job URL is supplied, the linked-job checker verifies it like any
-other posting.
+Not every posting comes from a plugin. **Paste job** on the Postings page, the
+Manual source row, or a recruiter's detail drawer is the main way to add one.
+Paste the job text from a job board, company site, or message. The posting is
+created immediately against the Manual source with the pasted text as its
+description, a temporary title such as `Pasted posting - amber-heron`, and a
+pending rating. Pasting the same text again opens the existing posting.
+
+The rating AI fills company, role, location, workplace, salary, and job URL
+from the pasted text. It also rates the match and replaces the temporary title
+with `Company - Role`, or just `Role` when the company is unknown. A non-job
+keeps the temporary title and does not fill fields. Links in the paste are not
+fetched by this flow; the rating records a job link only when the text includes
+one. A URL supplied later still gets the normal linked-job check.
+
+Use **Edit** on the posting page after AI has filled the fields, or while it is
+still reading the paste. Title, company, role, location, workplace, salary, job
+URL, and description are editable. Fields you change become user-owned, and a
+fresh rating fills only the fields you have not changed. Clearing a field keeps
+it cleared. Saving a content change queues a fresh rating. Changing the job URL
+also discards the linked-job check so it runs again. Pasting a job requires an
+OpenRouter API key and a master resume in Settings.
 
 The Manual source is a real row on the Sources page. It is disabled, has no sync
-action, and only exists to group hand-entered postings and offer the New posting
-action.
+action, and only exists to group pasted postings and offer the Paste job and
+Paste message actions.
 
-**Paste message** on the Postings page, the Recruiters page, or the Manual source
-row imports a recruiter message from LinkedIn or email. AI reads the sender and
-the role, creates or reuses the recruiter, and creates the posting. The original
-message becomes the posting description, so the rating sees the real text.
-Recruiters often withhold the employer at first, so the company is allowed to be
-empty and shows as **Unknown company** until it is filled in. Pasting the same
-message again opens the existing posting instead of creating a duplicate.
-
-An imported or hand-entered posting can be corrected with **Edit** on its page.
-Title, company, role, location, workplace, salary, job URL, and description are
-editable. Saving a content change queues a fresh rating. Changing the job URL
-also discards the linked-job check so it runs again.
+**Paste message** is the secondary flow for recruiter outreach from LinkedIn or
+email. AI reads the sender and the role, creates or reuses the recruiter, and
+creates the posting. The original message becomes the posting description, so
+the rating sees the real text. Recruiters often withhold the employer at first,
+so the company is allowed to be empty and shows as **Unknown company** until it
+is filled in. Pasting the same message again opens the existing posting instead
+of creating a duplicate.
 
 **Recruiters** are tracked separately from companies. A recruiter has a name,
 agency, email, phone, profile URL, and notes. One posting can be linked to one

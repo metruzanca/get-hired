@@ -17,25 +17,25 @@ func updateModel(t *testing.T, m Model, msg gothic.Msg) Model {
 }
 
 func TestAddFormBackdropGuard(t *testing.T) {
-	t.Run("posting", func(t *testing.T) {
-		m := updateModel(t, Model{ShowAddPosting: true, AddPostingDirty: true}, AddPostingBackdropClicked{})
-		if !m.ShowAddPosting {
-			t.Fatal("backdrop closed a dirty posting form")
+	t.Run("paste posting", func(t *testing.T) {
+		m := updateModel(t, Model{ShowPastePosting: true, PastePostingDirty: true}, PastePostingBackdropClicked{})
+		if !m.ShowPastePosting {
+			t.Fatal("backdrop closed a dirty paste posting form")
 		}
 
-		m = updateModel(t, m, AddPostingCancelled{})
-		if m.ShowAddPosting {
-			t.Fatal("cancel did not close the posting form")
+		m = updateModel(t, m, PastePostingCancelled{})
+		if m.ShowPastePosting {
+			t.Fatal("cancel did not close the paste posting form")
 		}
 
-		m = updateModel(t, Model{ShowAddPosting: true}, AddPostingBackdropClicked{})
-		if m.ShowAddPosting {
-			t.Fatal("backdrop did not close a clean posting form")
+		m = updateModel(t, Model{ShowPastePosting: true}, PastePostingBackdropClicked{})
+		if m.ShowPastePosting {
+			t.Fatal("backdrop did not close a clean paste posting form")
 		}
 
-		m = updateModel(t, Model{ShowAddPosting: true}, AddPostingFieldChanged{Field: "title", Text: "Staff Engineer"})
-		if !m.AddPostingDirty {
-			t.Fatal("editing the posting form did not mark it dirty")
+		m = updateModel(t, Model{ShowPastePosting: true}, PastePostingChanged{Text: "A job post"})
+		if !m.PastePostingDirty {
+			t.Fatal("editing the paste posting form did not mark it dirty")
 		}
 	})
 
@@ -86,18 +86,18 @@ func TestAddFormBackdropGuard(t *testing.T) {
 
 func TestLocationChangedClosesAddForms(t *testing.T) {
 	m := Model{
-		ShowAddPosting:    true,
+		ShowPastePosting:  true,
 		ShowAddCompany:    true,
 		ShowAddRecruiter:  true,
-		AddPostingDirty:   true,
+		PastePostingDirty: true,
 		AddCompanyDirty:   true,
 		AddRecruiterDirty: true,
 	}
 	m = updateModel(t, m, LocationChanged{Path: "/board"})
-	if m.ShowAddPosting || m.ShowAddCompany || m.ShowAddRecruiter {
+	if m.ShowPastePosting || m.ShowAddCompany || m.ShowAddRecruiter {
 		t.Fatalf("add forms still open after navigation: %+v", m)
 	}
-	if m.AddPostingDirty || m.AddCompanyDirty || m.AddRecruiterDirty {
+	if m.PastePostingDirty || m.AddCompanyDirty || m.AddRecruiterDirty {
 		t.Fatalf("add forms still dirty after navigation: %+v", m)
 	}
 }

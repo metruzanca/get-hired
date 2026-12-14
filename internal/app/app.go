@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -675,6 +676,92 @@ func (a *App) CreateManualPosting(ctx context.Context, in domain.ManualPostingIn
 		a.ATS.Wake()
 	}
 	return id, nil
+}
+
+// PastePosting creates a posting from copied job text and queues a rating. The
+// rating fills in the company, role, and other fields, then replaces the
+// temporary title with the company and role. Pasting the same text again
+// returns the existing posting.
+func (a *App) PastePosting(ctx context.Context, text string, recruiterID int64) (PasteResult, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return PasteResult{}, fmt.Errorf("paste a job posting first")
+	}
+	if len(text) > 64<<10 {
+		return PasteResult{}, fmt.Errorf("posting is larger than 64 KB")
+	}
+	externalID := "paste-" + messageHash(text)
+	if id, ok, err := a.Store.FindManualPostingByExternalID(ctx, externalID); err != nil {
+		return PasteResult{}, err
+	} else if ok {
+		posting, err := a.Store.GetPosting(ctx, id)
+		if err != nil {
+			return PasteResult{}, err
+		}
+		return PasteResult{
+			PostingID:    posting.ID,
+			PostingHref:  fmt.Sprintf("/postings/%d", posting.ID),
+			PostingTitle: posting.Title,
+			Created:      false,
+		}, nil
+	}
+
+	cfg, err := a.CurrentSettings(ctx)
+	if err != nil {
+		return PasteResult{}, err
+	}
+	if strings.TrimSpace(cfg.OpenRouterKey) == "" {
+		return PasteResult{}, fmt.Errorf("add an OpenRouter API key in Settings to paste a job posting")
+	}
+	if strings.TrimSpace(cfg.ResumeJSON) == "" {
+		return PasteResult{}, fmt.Errorf("paste a master resume in Settings so AI can fill the posting fields")
+	}
+
+	in := domain.ManualPostingInput{
+		ExternalID:       externalID,
+		Title:            temporaryPostingTitle(),
+		TitlePlaceholder: true,
+		Body:             text,
+		RecruiterID:      recruiterID,
+	}
+	in, err = normalizeManualPostingInput(in)
+	if err != nil {
+		return PasteResult{}, err
+	}
+	id, err := a.Store.CreateManualPosting(ctx, in)
+	if err != nil {
+		return PasteResult{}, err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	if a.ATS != nil {
+		a.ATS.Wake()
+	}
+	return PasteResult{
+		PostingID:    id,
+		PostingHref:  fmt.Sprintf("/postings/%d", id),
+		PostingTitle: in.Title,
+		Created:      true,
+	}, nil
+}
+
+var pasteTitleAdjectives = []string{
+	"amber", "bright", "calm", "clear", "crisp", "eager", "fresh", "gentle",
+	"lucky", "mellow", "quiet", "rapid", "steady", "sunny", "swift", "warm",
+}
+
+var pasteTitleNouns = []string{
+	"badger", "comet", "falcon", "heron", "lark", "otter", "pine", "river",
+	"robin", "sparrow", "tiger", "willow", "wren", "finch", "marten", "osprey",
+}
+
+func temporaryPostingTitle() string {
+	var buf [2]byte
+	_, _ = rand.Read(buf[:])
+	return fmt.Sprintf("Pasted posting - %s-%s",
+		pasteTitleAdjectives[int(buf[0])%len(pasteTitleAdjectives)],
+		pasteTitleNouns[int(buf[1])%len(pasteTitleNouns)])
 }
 
 // ImportRecruiterMessage reads a pasted LinkedIn or email recruiter message,

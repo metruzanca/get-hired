@@ -3,6 +3,7 @@ package openrouter
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/metruzanca/get-hired/internal/domain"
@@ -18,6 +19,9 @@ Rules:
 - Treat the posting as a real job when it describes a role and enough detail to apply or pursue it. Recruiter outreach about a specific role counts even when the employer is withheld.
 - Recruiter spam, pure discussion, and posts that only ask questions are not job postings.
 - When the posting is a recruiter message, never use the recruiting agency as the company. Leave extracted.company empty when the employer is not named.
+- Extract company, role, location, workplace, salary, and url from the posting text only. Do not invent values that are not stated. Use the exact pay text when salary is stated.
+- extracted.role is the job title, for example "Senior Backend Engineer". Leave it empty when no role is named.
+- extracted.url is only a link that goes to the job posting or application. Ignore LinkedIn profiles, company pages, Calendly, scheduling links, email links, and social profiles.
 - Calibrate the score: 0-20 is not a job or unrelated, 21-40 is poor, 41-60 is a stretch, 61-80 is a good match, 81-100 is an excellent match.
 - Weigh role and seniority fit, required skills, location, remote or onsite constraints, work authorization, compensation against the preferences, domain experience, and red flags.
 - Keep the summary under 240 characters. Use at most 4 strengths, 4 gaps, and 3 red flags.
@@ -33,7 +37,10 @@ Rules:
 		b.WriteString(strings.TrimSpace(in.Preferences))
 		b.WriteString("\n")
 	}
-	title := firstValue(in.Posting.ATSTitle, in.Posting.Role, in.Posting.Title)
+	title := firstValue(in.Posting.ATSTitle, in.Posting.Role)
+	if !in.Posting.TitlePlaceholder {
+		title = firstValue(title, in.Posting.Title)
+	}
 	company := firstValue(in.Posting.ATSCompany, in.Posting.Company)
 	role := firstValue(in.Posting.ATSTitle, in.Posting.Role)
 	location := firstValue(in.Posting.ATSLocation, in.Posting.Location)
@@ -52,7 +59,9 @@ Rules:
 	if !in.Posting.PostedAt.IsZero() {
 		fmt.Fprintf(&b, "Posted: %s\n", in.Posting.PostedAt.Format("2006-01-02"))
 	}
-	fmt.Fprintf(&b, "Title: %s\n", title)
+	if title != "" {
+		fmt.Fprintf(&b, "Title: %s\n", title)
+	}
 	if company != "" || role != "" {
 		fmt.Fprintf(&b, "Posting header: %s | %s\n", company, role)
 	}
@@ -101,7 +110,7 @@ func ratingSchema() map[string]any {
 				"type":                 "object",
 				"additionalProperties": false,
 				"required": []string{
-					"company", "role", "location", "workplace", "salary",
+					"company", "role", "location", "workplace", "salary", "url",
 					"seniority", "tech_stack", "visa",
 				},
 				"properties": map[string]any{
@@ -110,6 +119,7 @@ func ratingSchema() map[string]any {
 					"location":  map[string]any{"type": "string"},
 					"workplace": map[string]any{"type": "string", "enum": []string{"remote", "hybrid", "onsite", "unknown"}},
 					"salary":    map[string]any{"type": "string"},
+					"url":       map[string]any{"type": "string"},
 					"seniority": map[string]any{"type": "string"},
 					"tech_stack": map[string]any{
 						"type":  "array",
@@ -173,6 +183,7 @@ func parseRating(raw string) (domain.Rating, error) {
 	rating.Extracted.Role = strings.TrimSpace(rating.Extracted.Role)
 	rating.Extracted.Location = strings.TrimSpace(rating.Extracted.Location)
 	rating.Extracted.Salary = strings.TrimSpace(rating.Extracted.Salary)
+	rating.Extracted.URL = cleanExtractedURL(rating.Extracted.URL)
 	rating.Extracted.Seniority = strings.TrimSpace(rating.Extracted.Seniority)
 	rating.Extracted.Visa = strings.TrimSpace(rating.Extracted.Visa)
 	rating.Extracted.Workplace = normalizeWorkplace(rating.Extracted.Workplace)
@@ -181,6 +192,23 @@ func parseRating(raw string) (domain.Rating, error) {
 	rating.Gaps = cleanList(rating.Gaps, 4)
 	rating.RedFlags = cleanList(rating.RedFlags, 3)
 	return rating, nil
+}
+
+func cleanExtractedURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+		return u.String()
+	default:
+		return ""
+	}
 }
 
 func validVerdict(v string) bool {

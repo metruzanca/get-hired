@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -77,34 +78,55 @@ func (s *Store) CompleteRating(
 	}
 	defer tx.Rollback()
 
+	var title, company, role, location, workplace, salary, jobURL, manualRaw string
+	var titlePlaceholder int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT title, company, role, location, workplace, salary, url,
+		        title_placeholder, manual_fields
+		 FROM postings WHERE id = ?`, id,
+	).Scan(&title, &company, &role, &location, &workplace, &salary, &jobURL,
+		&titlePlaceholder, &manualRaw); err != nil {
+		return err
+	}
+	manual := fieldSet(unmarshalStrings(manualRaw))
+
+	if rating.IsJobPosting {
+		extracted := rating.Extracted
+		company = mergeExtractedField(company, extracted.Company, manual["company"])
+		role = mergeExtractedField(role, extracted.Role, manual["role"])
+		location = mergeExtractedField(location, extracted.Location, manual["location"])
+		workplace = mergeExtractedField(workplace, cleanExtractedWorkplace(extracted.Workplace), manual["workplace"])
+		salary = mergeExtractedField(salary, extracted.Salary, manual["salary"])
+		jobURL = mergeExtractedField(jobURL, cleanExtractedURL(extracted.URL), manual["url"])
+		if titlePlaceholder != 0 && strings.TrimSpace(role) != "" {
+			if strings.TrimSpace(company) != "" {
+				title = strings.TrimSpace(company) + " - " + strings.TrimSpace(role)
+			} else {
+				title = strings.TrimSpace(role)
+			}
+			titlePlaceholder = 0
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE postings SET
 			rating_status = ?, rating_error = '', score = ?, rating_summary = ?,
 			is_job_posting = ?, rating_json = ?, rating_raw = ?, rating_model = ?,
 			rated_at = ?, prompt_tokens = ?, completion_tokens = ?, cost_usd = ?,
-			company = CASE WHEN ? <> '' THEN ? ELSE company END,
-			role = CASE WHEN ? <> '' THEN ? ELSE role END,
-			location = CASE WHEN ? <> '' THEN ? ELSE location END,
-			workplace = CASE WHEN ? <> '' THEN ? ELSE workplace END,
-			salary = CASE WHEN ? <> '' THEN ? ELSE salary END,
-			tech_stack = ?,
-			updated_at = ?
+			title = ?, title_placeholder = ?, company = ?, role = ?, location = ?,
+			workplace = ?, salary = ?, url = ?, tech_stack = ?, updated_at = ?
 		 WHERE id = ?`,
 		domain.RatingDone, rating.Score, rating.Summary,
 		boolInt(rating.IsJobPosting), string(data), raw, model,
 		now, usage.PromptTokens, usage.CompletionTokens, usage.CostUSD,
-		rating.Extracted.Company, rating.Extracted.Company,
-		rating.Extracted.Role, rating.Extracted.Role,
-		rating.Extracted.Location, rating.Extracted.Location,
-		rating.Extracted.Workplace, rating.Extracted.Workplace,
-		rating.Extracted.Salary, rating.Extracted.Salary,
+		title, titlePlaceholder, company, role, location, workplace, salary, jobURL,
 		tech, now, id,
 	); err != nil {
 		return err
 	}
 
 	if rating.IsJobPosting {
-		if company := strings.TrimSpace(rating.Extracted.Company); company != "" {
+		if company != "" {
 			companyID, err := ensureCompanyTx(ctx, tx, company)
 			if err != nil {
 				return err
@@ -117,7 +139,7 @@ func (s *Store) CompleteRating(
 				}
 			}
 		}
-	} else {
+	} else if !manual["company"] {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE postings SET company_id = NULL WHERE id = ?`, id,
 		); err != nil {
@@ -150,6 +172,40 @@ func (s *Store) CompleteRating(
 		}
 	}
 	return tx.Commit()
+}
+
+func mergeExtractedField(current, extracted string, manual bool) string {
+	if manual {
+		return current
+	}
+	if extracted = strings.TrimSpace(extracted); extracted != "" {
+		return extracted
+	}
+	return current
+}
+
+func cleanExtractedWorkplace(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), "unknown") {
+		return ""
+	}
+	return strings.TrimSpace(raw)
+}
+
+func cleanExtractedURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+		return u.String()
+	default:
+		return ""
+	}
 }
 
 // FailRating records a rating failure on the posting. Raw is the model output

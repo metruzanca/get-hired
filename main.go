@@ -166,29 +166,8 @@ func (p procedures) DeletePosting(ctx context.Context, id int64) error {
 	return p.app.DeletePosting(ctx, id)
 }
 
-func (p procedures) CreatePosting(
-	ctx context.Context,
-	title string,
-	company string,
-	role string,
-	location string,
-	workplace string,
-	salary string,
-	jobURL string,
-	body string,
-	recruiterID int64,
-) (int64, error) {
-	return p.app.CreateManualPosting(ctx, domain.ManualPostingInput{
-		Title:       title,
-		Company:     company,
-		Role:        role,
-		Location:    location,
-		Workplace:   workplace,
-		Salary:      salary,
-		URL:         jobURL,
-		Body:        body,
-		RecruiterID: recruiterID,
-	})
+func (p procedures) PastePosting(ctx context.Context, text string, recruiterID int64) (app.PasteResult, error) {
+	return p.app.PastePosting(ctx, text, recruiterID)
 }
 
 func (p procedures) ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error) {

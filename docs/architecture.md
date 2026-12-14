@@ -56,6 +56,7 @@ skipped by sync because it is disabled.
 - Raw post: `url`, `title`, `body`, `author`, `posted_at`, `links`
 - Display extraction: `company`, `role`, `location`, `workplace`, `salary`,
   `tech_stack`
+- Ownership: `title_placeholder`, `manual_fields`
 - Visibility: `hidden`
 - Attribution: `recruiter_id`
 - Rating: `rating_status`, `rating_attempts`, `rating_error`, `score`,
@@ -226,28 +227,39 @@ cookies, and the login screen is shown again when the session expires.
 
 ## Manual postings and recruiters
 
-`store.CreateManualPosting` inserts a posting against the Manual source with a
-generated external ID. It is a posting only: the user starts an application
-from the posting page. The rating worker still scores the posting and fills
-extracted fields.
+`app.PastePosting` is the primary manual creation flow. It checks that an
+OpenRouter key and master resume are set, hashes the trimmed paste for an
+external ID, and inserts a manual posting with the pasted text as its body, no
+extracted fields, a random temporary title, and `title_placeholder=1`. It wakes
+the rating worker. The same text pasted again returns the existing posting.
 
-A manual posting with a company creates or links that company in the same
-transaction. If the posting has a URL, the ATS worker checks it like any other
-linked job. The app wakes both workers after creation.
+The rating call extracts company, role, location, workplace, salary, and URL.
+`store.CompleteRating` fills only fields not listed in `manual_fields`. For a
+job posting with a placeholder title, it sets the title to `Company - Role`, or
+`Role` when the company is empty, then clears `title_placeholder`. A non-job
+keeps the placeholder and does not fill fields. The rating prompt omits a
+placeholder title so the model does not copy it as the role.
 
-`app.ImportRecruiterMessage` reads a pasted LinkedIn or email message with
-`openrouter.ExtractMessage`. The extraction returns the sender, the agency, the
-role, and an optional employer. The app creates or finds the recruiter by name
-and agency, then creates a manual posting whose body is the original message and
-whose author is the sender. The company may be empty for recruiter outreach that
-withholds the employer. The import uses a hash of the normalized message as the
-posting's external ID, so the same paste returns the existing posting without a
-second AI call. A message that is not a job post creates nothing.
+`store.UpdatePosting` edits a posting in place and records every changed field
+in `manual_fields`. Changing the title also clears `title_placeholder`. A blank
+company clears the company link. A changed URL discards the `ats_*` columns so
+the linked-job checker runs again. Any content change resets `rating_status` to
+pending, so the rating worker refreshes the score without overwriting user-owned
+fields. `app.UpdatePosting` wakes the workers.
 
-`store.UpdatePosting` edits a posting in place. A blank company clears the
-company link. A changed URL discards the `ats_*` columns so the linked-job
-checker runs again. Any content change resets `rating_status` to pending, so the
-rating worker refreshes the score. `app.UpdatePosting` wakes the workers.
+`app.ImportRecruiterMessage` is the separate recruiter outreach flow. It reads a
+pasted LinkedIn or email message with `openrouter.ExtractMessage`. The
+extraction returns the sender, the agency, the role, and an optional employer.
+The app creates or finds the recruiter by name and agency, then creates a manual
+posting whose body is the original message and whose author is the sender. The
+company may be empty for recruiter outreach that withholds the employer. The
+import uses a hash of the normalized message as the posting's external ID, so
+the same paste returns the existing posting without a second AI call. A message
+that is not a job post creates nothing.
+
+`store.CreateManualPosting` is the shared insert behind both flows. A manual
+posting with a company creates or links that company in the same transaction. If
+the posting has a URL, the ATS worker checks it like any other linked job.
 
 `recruiters` is a separate entity from companies. Each posting can point at one
 recruiter. `CreateRecruiter` matches on normalized name and agency and returns

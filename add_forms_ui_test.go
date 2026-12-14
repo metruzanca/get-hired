@@ -121,16 +121,17 @@ func TestAddFormModalBackdrop(t *testing.T) {
 	if _, err := page.Goto(ts.URL + "/postings"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`button:has-text("New posting")`, 30000); err != nil {
+	if err := ui.WaitForSelector(`button:has-text("Paste job")`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("New posting")`); err != nil {
+	if err := ui.Click(`button:has-text("Paste job")`); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`input[placeholder="Staff Backend Engineer"]`, 30000); err != nil {
+	paste := `textarea[placeholder^="Paste the whole job post"]`
+	if err := ui.WaitForSelector(paste, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := page.Fill(`input[placeholder="Staff Backend Engineer"]`, "Staff Engineer"); err != nil {
+	if err := page.Fill(paste, "A job post"); err != nil {
 		t.Fatal(err)
 	}
 	if err := clickBackdrop(); err != nil {
@@ -139,10 +140,10 @@ func TestAddFormModalBackdrop(t *testing.T) {
 	if visible, err := page.IsVisible(`[role="dialog"]`); err != nil {
 		t.Fatal(err)
 	} else if !visible {
-		t.Fatal("backdrop closed a dirty posting modal")
+		t.Fatal("backdrop closed a dirty paste job modal")
 	}
-	if got := value(`input[placeholder="Staff Backend Engineer"]`); got != "Staff Engineer" {
-		t.Fatalf("posting title = %q, want Staff Engineer", got)
+	if got := value(paste); got != "A job post" {
+		t.Fatalf("pasted text = %q, want A job post", got)
 	}
 	if err := ui.Click(`button.btn.ghost:has-text("Close")`); err != nil {
 		t.Fatal(err)

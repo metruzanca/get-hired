@@ -91,8 +91,8 @@ func TestPagesRender(t *testing.T) {
 	if !strings.Contains(body, "Acme") || !strings.Contains(body, "Backend Engineer") {
 		t.Errorf("postings page missing the posting")
 	}
-	if !strings.Contains(body, "Paste message") {
-		t.Errorf("postings page missing the import action")
+	if !strings.Contains(body, "Paste job") {
+		t.Errorf("postings page missing the paste job action")
 	}
 	body = ts.Body(ts.Get("/postings/1"))
 	for _, want := range []string{"Backend Engineer", "Start application", "Postings", "Edit"} {
@@ -126,7 +126,7 @@ func TestPagesRender(t *testing.T) {
 		}
 	}
 	body = ts.Body(ts.Get("/sources"))
-	for _, want := range []string{"Manual", "hand entered", "New posting"} {
+	for _, want := range []string{"Manual", "hand entered", "Paste job"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("sources page missing %q", want)
 		}
@@ -255,17 +255,24 @@ func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 		t.Fatalf("recruiter = %+v", recruiter)
 	}
 
-	raw, err = live.Call("CreatePosting", "Staff Engineer", "Acme", "Staff Engineer", "Remote", "remote", "$180k", "https://jobs.ashbyhq.com/acme/abc", "Build the platform.", recruiter.ID)
+	if err := st.SaveSettings(context.Background(), store.Settings{
+		OpenRouterKey: "test-key", OpenRouterModel: "test/model",
+		ResumeJSON: `{"basics":{"name":"Ada"}}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = live.Call("PastePosting", "Acme is hiring a Staff Engineer. Remote. $180k. https://jobs.ashbyhq.com/acme/abc", recruiter.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var postingID int64
-	if err := json.Unmarshal(raw, &postingID); err != nil {
+	var pasted app.PasteResult
+	if err := json.Unmarshal(raw, &pasted); err != nil {
 		t.Fatal(err)
 	}
-	if postingID == 0 {
-		t.Fatal("posting id is zero")
+	if !pasted.Created || pasted.PostingID == 0 {
+		t.Fatalf("paste result = %+v", pasted)
 	}
+	postingID := pasted.PostingID
 
 	raw, err = live.Call("Snapshot")
 	if err != nil {

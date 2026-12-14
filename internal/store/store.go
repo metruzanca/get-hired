@@ -87,7 +87,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 7 {
+	if version > 8 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -122,6 +122,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 7 {
 		if err := migrateV7(db); err != nil {
+			return err
+		}
+	}
+	if version < 8 {
+		if err := migrateV8(db); err != nil {
 			return err
 		}
 	}
@@ -540,6 +545,27 @@ func migrateV7(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 7"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV8(db *sql.DB) error {
+	statements := []string{
+		`ALTER TABLE postings ADD COLUMN title_placeholder INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE postings ADD COLUMN manual_fields TEXT NOT NULL DEFAULT '[]'`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v8: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 8"); err != nil {
 		return err
 	}
 	return tx.Commit()

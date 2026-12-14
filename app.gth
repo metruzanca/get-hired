@@ -141,19 +141,12 @@ type Model struct {
 	AddRecruiterSaving  bool
 	AddRecruiterDirty   bool
 
-	ShowAddPosting         bool
-	AddPostingTitle        string
-	AddPostingCompany      string
-	AddPostingRole         string
-	AddPostingLocation     string
-	AddPostingWorkplace    string
-	AddPostingSalary       string
-	AddPostingURL          string
-	AddPostingBody         string
-	AddPostingRecruiterID  int64
-	AddPostingError        string
-	AddPostingSaving       bool
-	AddPostingDirty        bool
+	ShowPastePosting       bool
+	PastePostingText       string
+	PastePostingRecruiterID int64
+	PastePostingError      string
+	PastePostingSaving     bool
+	PastePostingDirty      bool
 
 	ShowImportMessage    bool
 	ImportMessageText    string
@@ -405,20 +398,14 @@ type AddRecruiterDone struct {
 }
 type AddRecruiterFailed struct{ Message string }
 
-type AddPostingToggled struct{ RecruiterID int64 }
-type AddPostingBackdropClicked struct{}
-type AddPostingCancelled struct{}
-type AddPostingFieldChanged struct {
-	Field string
-	Text  string
-}
-type AddPostingRecruiterChanged struct{ ID int64 }
-type AddPostingSubmitted struct{}
-type AddPostingDone struct {
-	ID     int64
-	Detail app.PostingDetail
-}
-type AddPostingFailed struct{ Message string }
+type PastePostingToggled struct{ RecruiterID int64 }
+type PastePostingBackdropClicked struct{}
+type PastePostingCancelled struct{}
+type PastePostingChanged struct{ Text string }
+type PastePostingSubmitted struct{}
+type PastePostingDone struct{ Result app.PasteResult }
+type PastePostingNavigated struct{}
+type PastePostingFailed struct{ Message string }
 
 type ImportMessageToggled struct{}
 type ImportMessageBackdropClicked struct{}
@@ -471,7 +458,7 @@ type Procedures interface {
 	RateAll(ctx context.Context) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
-	CreatePosting(ctx context.Context, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string, recruiterID int64) (int64, error)
+	PastePosting(ctx context.Context, text string, recruiterID int64) (app.PasteResult, error)
 	ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error)
 	UpdatePosting(ctx context.Context, id int64, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string) (app.PostingDetail, error)
 	CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error)
@@ -563,12 +550,12 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
-		m.ShowAddPosting = false
+		m.ShowPastePosting = false
 		m.ShowAddCompany = false
 		m.ShowAddRecruiter = false
 		m.ShowImportMessage = false
 		m.ShowEditPosting = false
-		m.AddPostingDirty = false
+		m.PastePostingDirty = false
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
 		m.ImportMessageDirty = false
@@ -1088,111 +1075,71 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case AddRecruiterFailed:
 		m.AddRecruiterSaving = false
 		m.AddRecruiterError = msg.Message
-	case AddPostingToggled:
-		opening := !m.ShowAddPosting
-		m.ShowAddPosting = opening
-		m.AddPostingError = ""
-		m.AddPostingDirty = false
+	case PastePostingToggled:
+		opening := !m.ShowPastePosting
+		m.ShowPastePosting = opening
+		m.PastePostingError = ""
+		m.PastePostingDirty = false
 		if opening {
-			m.AddPostingTitle = ""
-			m.AddPostingCompany = ""
-			m.AddPostingRole = ""
-			m.AddPostingLocation = ""
-			m.AddPostingWorkplace = ""
-			m.AddPostingSalary = ""
-			m.AddPostingURL = ""
-			m.AddPostingBody = ""
-			m.AddPostingRecruiterID = msg.RecruiterID
+			m.PastePostingText = ""
+			m.PastePostingRecruiterID = msg.RecruiterID
 			m.ShowImportMessage = false
 			m.ShowEditPosting = false
 			m.RecruiterOpen = false
 			m.RecruiterLoading = false
 		}
-	case AddPostingBackdropClicked:
-		if !m.AddPostingDirty {
-			m.ShowAddPosting = false
-			m.AddPostingError = ""
+	case PastePostingBackdropClicked:
+		if !m.PastePostingDirty {
+			m.ShowPastePosting = false
+			m.PastePostingError = ""
 		}
-	case AddPostingCancelled:
-		m.ShowAddPosting = false
-		m.AddPostingDirty = false
-		m.AddPostingError = ""
-	case AddPostingFieldChanged:
-		switch msg.Field {
-		case "title":
-			m.AddPostingTitle = msg.Text
-		case "company":
-			m.AddPostingCompany = msg.Text
-		case "role":
-			m.AddPostingRole = msg.Text
-		case "location":
-			m.AddPostingLocation = msg.Text
-		case "workplace":
-			m.AddPostingWorkplace = msg.Text
-		case "salary":
-			m.AddPostingSalary = msg.Text
-		case "url":
-			m.AddPostingURL = msg.Text
-		case "body":
-			m.AddPostingBody = msg.Text
-		}
-		m.AddPostingDirty = true
-		m.AddPostingError = ""
-	case AddPostingRecruiterChanged:
-		m.AddPostingRecruiterID = msg.ID
-		m.AddPostingDirty = true
-	case AddPostingSubmitted:
-		title := m.AddPostingTitle
-		company := m.AddPostingCompany
-		role := m.AddPostingRole
-		location := m.AddPostingLocation
-		workplace := m.AddPostingWorkplace
-		salary := m.AddPostingSalary
-		url := m.AddPostingURL
-		body := m.AddPostingBody
-		recruiterID := m.AddPostingRecruiterID
-		m.AddPostingSaving = true
-		m.AddPostingError = ""
+	case PastePostingCancelled:
+		m.ShowPastePosting = false
+		m.PastePostingDirty = false
+		m.PastePostingError = ""
+	case PastePostingChanged:
+		m.PastePostingText = msg.Text
+		m.PastePostingDirty = true
+		m.PastePostingError = ""
+	case PastePostingSubmitted:
+		text := m.PastePostingText
+		recruiterID := m.PastePostingRecruiterID
+		m.PastePostingSaving = true
+		m.PastePostingError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				id, err := CreatePosting(title, company, role, location, workplace, salary, url, body, recruiterID)
+				result, err := PastePosting(text, recruiterID)
 				if err != nil {
-					return AddPostingFailed{Message: err.Error()}
+					return PastePostingFailed{Message: err.Error()}
 				}
-				detail, detailErr := GetPosting(id)
-				if detailErr != nil {
-					return AddPostingFailed{Message: detailErr.Error()}
-				}
-				return AddPostingDone{ID: id, Detail: detail}
+				return PastePostingDone{Result: result}
 			},
 			loadSnapshot,
 		)
-	case AddPostingDone:
-		m.AddPostingSaving = false
-		m.ShowAddPosting = false
-		m.AddPostingDirty = false
-		m.AddPostingTitle = ""
-		m.AddPostingCompany = ""
-		m.AddPostingRole = ""
-		m.AddPostingLocation = ""
-		m.AddPostingWorkplace = ""
-		m.AddPostingSalary = ""
-		m.AddPostingURL = ""
-		m.AddPostingBody = ""
-		m.AddPostingRecruiterID = 0
+	case PastePostingDone:
+		m.PastePostingSaving = false
+		m.ShowPastePosting = false
+		m.PastePostingDirty = false
+		m.PastePostingText = ""
+		m.PastePostingRecruiterID = 0
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
-		m.ApplyOpen = false
-		m.ApplySaving = false
-		m.Tab = "postings"
-		m.ConfirmDeletePostingID = 0
-		m.Flash = "Posting added."
+		if msg.Result.Created {
+			m.Flash = "Posting created. AI is filling in the fields."
+		} else {
+			m.Flash = "Opened the existing posting."
+		}
 		m.ErrorMessage = ""
-	case AddPostingFailed:
-		m.AddPostingSaving = false
-		m.AddPostingError = msg.Message
+		return m, func() gothic.Msg {
+			browser.Navigate(msg.Result.PostingHref)
+			return PastePostingNavigated{}
+		}
+	case PastePostingNavigated:
+	case PastePostingFailed:
+		m.PastePostingSaving = false
+		m.PastePostingError = msg.Message
 
 	case ImportMessageToggled:
 		opening := !m.ShowImportMessage
@@ -1201,7 +1148,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ImportMessageDirty = false
 		if opening {
 			m.ImportMessageText = ""
-			m.ShowAddPosting = false
+			m.ShowPastePosting = false
 			m.ShowAddCompany = false
 			m.ShowAddRecruiter = false
 			m.ShowEditPosting = false
@@ -1268,7 +1215,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.EditPostingSalary = m.PostingDetail.Salary
 			m.EditPostingURL = m.PostingDetail.URL
 			m.EditPostingBody = m.PostingDetail.Body
-			m.ShowAddPosting = false
+			m.ShowPastePosting = false
 			m.ShowAddCompany = false
 			m.ShowAddRecruiter = false
 			m.ShowImportMessage = false
@@ -1405,14 +1352,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
-		m.ShowAddPosting = false
+		m.ShowPastePosting = false
 		m.PostingDetailErr = ""
 	case ApplicationClicked:
 		m.CompanyOpen = false
 		m.CompanyLoading = false
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
-		m.ShowAddPosting = false
+		m.ShowPastePosting = false
 		m.ApplicationErr = ""
 	case PostingLoaded:
 		m.PostingDetail = msg.Detail
@@ -2326,82 +2273,28 @@ view App(model Model) {
 			<div class="banner banner-ok">{ model.Stats.ProgressLabel }</div>
 		}
 
-		if model.ShowAddPosting {
-			<Modal title="New posting" description="Add a posting you found yourself. Start an application from the postings page when you are ready to pursue it." onclose={ AddPostingCancelled{} } onbackdrop={ AddPostingBackdropClicked{} }>
-				<div class="form-row">
-					<label>
-						<span>Title</span>
-						<input type="text" value={ model.AddPostingTitle } oninput={ AddPostingFieldChanged{Field: "title", Text: event.target.value} } placeholder="Staff Backend Engineer" />
-					</label>
-					<label>
-						<span>Company</span>
-						<input type="text" value={ model.AddPostingCompany } oninput={ AddPostingFieldChanged{Field: "company", Text: event.target.value} } placeholder="Acme" />
-					</label>
-					<label>
-						<span>Role</span>
-						<input type="text" value={ model.AddPostingRole } oninput={ AddPostingFieldChanged{Field: "role", Text: event.target.value} } placeholder="Backend Engineer" />
-					</label>
-				</div>
-				<div class="form-row">
-					<label>
-						<span>Location</span>
-						<input type="text" value={ model.AddPostingLocation } oninput={ AddPostingFieldChanged{Field: "location", Text: event.target.value} } placeholder="Remote - US" />
-					</label>
-					<label>
-						<span>Workplace</span>
-						<select onchange={ AddPostingFieldChanged{Field: "workplace", Text: event.target.value} }>
-							<option value="" selected={ model.AddPostingWorkplace == "" }>Unknown</option>
-							<option value="remote" selected={ model.AddPostingWorkplace == "remote" }>Remote</option>
-							<option value="hybrid" selected={ model.AddPostingWorkplace == "hybrid" }>Hybrid</option>
-							<option value="onsite" selected={ model.AddPostingWorkplace == "onsite" }>Onsite</option>
-						</select>
-					</label>
-					<label>
-						<span>Salary</span>
-						<input type="text" value={ model.AddPostingSalary } oninput={ AddPostingFieldChanged{Field: "salary", Text: event.target.value} } placeholder="$150k - $180k" />
-					</label>
-				</div>
+		if model.ShowPastePosting {
+			<Modal title="Paste job" description="Paste a job post from a job board, company site, or recruiter email. AI reads it, fills in the posting fields, and rates the match. You can edit everything afterwards." onclose={ PastePostingCancelled{} } onbackdrop={ PastePostingBackdropClicked{} }>
 				<label>
-					<span>Job URL</span>
-					<input type="url" value={ model.AddPostingURL } oninput={ AddPostingFieldChanged{Field: "url", Text: event.target.value} } placeholder="https://jobs.ashbyhq.com/acme/..." />
+					<span>Job post</span>
+					<textarea rows="14" value={ model.PastePostingText } oninput={ PastePostingChanged{Text: event.target.value} } placeholder="Paste the whole job post, including the title, description, location, pay, and a link if it includes one."></textarea>
 				</label>
-				<label>
-					<span>Description or notes</span>
-					<textarea rows="5" value={ model.AddPostingBody } oninput={ AddPostingFieldChanged{Field: "body", Text: event.target.value} } placeholder="Paste the posting or add why this posting is interesting."></textarea>
-				</label>
-				<label>
-					<span>Recruiter</span>
-					<div class="filter-chips">
-						<button type="button" class:active={ model.AddPostingRecruiterID == 0 } onclick={ AddPostingRecruiterChanged{ID: 0} }>No recruiter</button>
-						for _, recruiter := range model.RecruitersAll {
-							<button type="button" class:active={ model.AddPostingRecruiterID == recruiter.ID } onclick={ AddPostingRecruiterChanged{ID: recruiter.ID} }>
-								{ recruiter.Name }
-								if recruiter.Agency != "" {
-									<span> · { recruiter.Agency }</span>
-								}
-							</button>
-						}
-					</div>
-				</label>
-				if len(model.RecruitersAll) == 0 {
-					<p class="hint">Add a recruiter in the Recruiters tab to attribute this posting.</p>
-				}
-				if model.AddPostingError != "" {
-					<p class="error-text">{ model.AddPostingError }</p>
+				<p class="hint">Paste the text itself. Links are not fetched. The posting is created right away with a temporary title while AI reads it.</p>
+				if model.PastePostingError != "" {
+					<p class="error-text">{ model.PastePostingError }</p>
 				}
 				<div class="row-actions">
-					<button type="button" class="btn primary" onclick={ AddPostingSubmitted{} } disabled={ model.AddPostingSaving }>
-						if model.AddPostingSaving {
-							<span>Adding...</span>
+					<button type="button" class="btn primary" onclick={ PastePostingSubmitted{} } disabled={ model.PastePostingSaving || len(model.PastePostingText) == 0 }>
+						if model.PastePostingSaving {
+							<span>Creating...</span>
 						} else {
-							<span>Add posting</span>
+							<span>Create posting</span>
 						}
 					</button>
-					<button type="button" class="btn" onclick={ AddPostingCancelled{} }>Cancel</button>
+					<button type="button" class="btn" onclick={ PastePostingCancelled{} }>Cancel</button>
 				</div>
 			</Modal>
 		}
-
 		if model.ShowImportMessage {
 			<Modal title="Import from a message" description="Paste a recruiter message from LinkedIn or email. AI reads the sender and the role, then creates the recruiter and posting. The company may stay unknown." onclose={ ImportMessageCancelled{} } onbackdrop={ ImportMessageBackdropClicked{} }>
 				<label>
@@ -2522,8 +2415,8 @@ view App(model Model) {
 						<p class="meta">{ model.Stats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
-						<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
-						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
+						<button type="button" class="btn primary" onclick={ PastePostingToggled{RecruiterID: 0} }>Paste job</button>
+						<button type="button" class="btn" onclick={ ImportMessageToggled{} }>Paste message</button>
 						<input class="search" type="search" placeholder="Filter postings" value={ model.PostingsQuery } oninput={ PostingsSearchChanged{Text: event.target.value} } />
 					</div>
 				</div>
@@ -2555,6 +2448,13 @@ view App(model Model) {
 								<p class="meta">{ model.PostingDetail.Company }</p>
 							} else {
 								<p class="meta">Unknown company</p>
+							}
+							if model.PostingDetail.TitlePlaceholder {
+								if model.PostingDetail.RatingStatus == "error" {
+									<p class="hint">AI could not fill the posting fields. Edit them manually or re-rate.</p>
+								} else {
+									<p class="hint">AI is reading the pasted job post. The title and fields will fill in when the rating finishes.</p>
+								}
 							}
 						</div>
 						<div class="page-tools">
@@ -3043,8 +2943,8 @@ view App(model Model) {
 						<p class="meta">{ model.RecruiterStats.SummaryLabel }</p>
 					</div>
 					<div class="page-tools">
-						<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
-						<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
+						<button type="button" class="btn primary" onclick={ PastePostingToggled{RecruiterID: 0} }>Paste job</button>
+						<button type="button" class="btn" onclick={ ImportMessageToggled{} }>Paste message</button>
 						<button type="button" class="btn" onclick={ AddRecruiterToggled{} }>Add recruiter</button>
 					</div>
 				</div>
@@ -3169,8 +3069,8 @@ view App(model Model) {
 							</div>
 							<div class="source-actions">
 								if source.Manual {
-									<button type="button" class="btn primary" onclick={ ImportMessageToggled{} }>Paste message</button>
-									<button type="button" class="btn" onclick={ AddPostingToggled{RecruiterID: 0} }>New posting</button>
+									<button type="button" class="btn primary" onclick={ PastePostingToggled{RecruiterID: 0} }>Paste job</button>
+									<button type="button" class="btn" onclick={ ImportMessageToggled{} }>Paste message</button>
 								} else {
 									<button type="button" class="btn" onclick={ SyncOneClicked{ID: source.ID} } disabled={ model.Syncing }>Sync</button>
 									if source.Enabled {
@@ -3624,7 +3524,7 @@ view App(model Model) {
 						<a href={ model.RecruiterDetail.URL } target="_blank" rel="noreferrer">{ model.RecruiterDetail.URL }<span class="external-mark">↗</span></a>
 					}
 					<div class="row-actions">
-						<button type="button" class="btn primary" onclick={ AddPostingToggled{RecruiterID: model.RecruiterDetail.ID} }>New posting from this recruiter</button>
+						<button type="button" class="btn primary" onclick={ PastePostingToggled{RecruiterID: model.RecruiterDetail.ID} }>Paste job for this recruiter</button>
 					</div>
 
 					<div class="section">

@@ -236,6 +236,8 @@ type Posting struct {
 	Author           string
 	PostedAt         time.Time
 	Links            []string
+	TitlePlaceholder bool
+	ManualFields     []string
 	Hidden           bool
 	RatingStatus     string
 	RatingAttempts   int
@@ -301,6 +303,7 @@ type Extracted struct {
 	Location  string   `json:"location"`
 	Workplace string   `json:"workplace"`
 	Salary    string   `json:"salary"`
+	URL       string   `json:"url"`
 	Seniority string   `json:"seniority"`
 	TechStack []string `json:"tech_stack"`
 	Visa      string   `json:"visa"`
@@ -411,18 +414,19 @@ type CreateRecruiterResult struct {
 
 // ManualPostingInput is a posting entered by hand.
 type ManualPostingInput struct {
-	ExternalID  string
-	Title       string
-	Company     string
-	Role        string
-	Location    string
-	Workplace   string
-	Salary      string
-	URL         string
-	Body        string
-	Author      string
-	RecruiterID int64
-	PostedAt    time.Time
+	ExternalID       string
+	Title            string
+	TitlePlaceholder bool
+	Company          string
+	Role             string
+	Location         string
+	Workplace        string
+	Salary           string
+	URL              string
+	Body             string
+	Author           string
+	RecruiterID      int64
+	PostedAt         time.Time
 }
 
 // PostingUpdate is the editable content of an existing posting.

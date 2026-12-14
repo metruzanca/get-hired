@@ -207,6 +207,7 @@ type DetailLink struct {
 type PostingDetail struct {
 	ID                    int64
 	Title                 string
+	TitlePlaceholder      bool
 	DisplayTitle          string
 	Company               string
 	Role                  string
@@ -439,6 +440,14 @@ type RecruiterDetail struct {
 type RecruiterCreated struct {
 	ID      int64
 	Created bool
+}
+
+// PasteResult reports the posting created from pasted job text.
+type PasteResult struct {
+	PostingID    int64
+	PostingHref  string
+	PostingTitle string
+	Created      bool
 }
 
 // ImportResult reports what one pasted recruiter message created.
@@ -787,51 +796,52 @@ func buildDetail(posting domain.Posting) PostingDetail {
 	workplace := firstNonEmpty(posting.ATSWorkplace, posting.Workplace)
 	salary := firstNonEmpty(posting.ATSSalary, posting.Salary)
 	d := PostingDetail{
-		ID:              posting.ID,
-		Title:           posting.Title,
-		DisplayTitle:    firstNonEmpty(role, posting.Title),
-		Company:         company,
-		Role:            role,
-		Location:        location,
-		Workplace:       workplace,
-		WorkplaceLabel:  workplaceLabel(workplace),
-		Salary:          salary,
-		Body:            posting.Body,
-		Author:          posting.Author,
-		URL:             posting.URL,
-		Source:          posting.SourcePlugin,
-		SourceLabel:     firstNonEmpty(posting.SourceLabel, posting.SourcePlugin),
-		PostedLabel:     ageLabel(posting.PostedAt),
-		Hidden:          posting.Hidden,
-		Score:           prev.Score,
-		HasScore:        prev.HasScore,
-		ScoreClass:      prev.ScoreClass,
-		Verdict:         verdictLabel(posting),
-		RatingStatus:    posting.RatingStatus,
-		RatingLabel:     prev.RatingLabel,
-		RatingError:     posting.RatingError,
-		RatingRaw:       truncate(posting.RatingRaw, 4000),
-		RatingModel:     posting.RatingModel,
-		RatedAtLabel:    syncedLabel(posting.RatedAt),
-		Tokens:          posting.PromptTokens + posting.CompletionTokens,
-		MetaLabel:       strings.Join(nonEmpty(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), ageLabel(posting.PostedAt), prev.RatingLabel), " · "),
-		IsJobPosting:    posting.IsJobPosting != nil && *posting.IsJobPosting,
-		ATSHas:          posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
-		ATSProvider:     posting.ATSProvider,
-		ATSLabel:        atsLabel(posting.ATSProvider),
-		ATSStatus:       posting.ATSStatus,
-		ATSStatusLabel:  atsStatusLabel(posting.ATSStatus),
-		ATSStatusClass:  atsStatusClass(posting.ATSStatus),
-		ATSApplyURL:     posting.ATSApplyURL,
-		ATSDescription:  posting.ATSDescription,
-		ATSError:        posting.ATSError,
-		ATSCheckedLabel: syncedLabel(posting.ATSCheckedAt),
-		ATSClosed:       posting.ATSStatus == domain.ATSClosed,
-		RecruiterID:     posting.RecruiterID,
-		RecruiterName:   posting.RecruiterName,
-		RecruiterAgency: posting.RecruiterAgency,
-		RecruiterLabel:  recruiterLabel(posting.RecruiterName, posting.RecruiterAgency),
-		HasRecruiter:    strings.TrimSpace(posting.RecruiterName) != "",
+		ID:               posting.ID,
+		Title:            posting.Title,
+		TitlePlaceholder: posting.TitlePlaceholder,
+		DisplayTitle:     firstNonEmpty(role, posting.Title),
+		Company:          company,
+		Role:             role,
+		Location:         location,
+		Workplace:        workplace,
+		WorkplaceLabel:   workplaceLabel(workplace),
+		Salary:           salary,
+		Body:             posting.Body,
+		Author:           posting.Author,
+		URL:              posting.URL,
+		Source:           posting.SourcePlugin,
+		SourceLabel:      firstNonEmpty(posting.SourceLabel, posting.SourcePlugin),
+		PostedLabel:      ageLabel(posting.PostedAt),
+		Hidden:           posting.Hidden,
+		Score:            prev.Score,
+		HasScore:         prev.HasScore,
+		ScoreClass:       prev.ScoreClass,
+		Verdict:          verdictLabel(posting),
+		RatingStatus:     posting.RatingStatus,
+		RatingLabel:      prev.RatingLabel,
+		RatingError:      posting.RatingError,
+		RatingRaw:        truncate(posting.RatingRaw, 4000),
+		RatingModel:      posting.RatingModel,
+		RatedAtLabel:     syncedLabel(posting.RatedAt),
+		Tokens:           posting.PromptTokens + posting.CompletionTokens,
+		MetaLabel:        strings.Join(nonEmpty(firstNonEmpty(posting.SourceLabel, posting.SourcePlugin), ageLabel(posting.PostedAt), prev.RatingLabel), " · "),
+		IsJobPosting:     posting.IsJobPosting != nil && *posting.IsJobPosting,
+		ATSHas:           posting.ATSProvider != "" && posting.ATSStatus != domain.ATSNone,
+		ATSProvider:      posting.ATSProvider,
+		ATSLabel:         atsLabel(posting.ATSProvider),
+		ATSStatus:        posting.ATSStatus,
+		ATSStatusLabel:   atsStatusLabel(posting.ATSStatus),
+		ATSStatusClass:   atsStatusClass(posting.ATSStatus),
+		ATSApplyURL:      posting.ATSApplyURL,
+		ATSDescription:   posting.ATSDescription,
+		ATSError:         posting.ATSError,
+		ATSCheckedLabel:  syncedLabel(posting.ATSCheckedAt),
+		ATSClosed:        posting.ATSStatus == domain.ATSClosed,
+		RecruiterID:      posting.RecruiterID,
+		RecruiterName:    posting.RecruiterName,
+		RecruiterAgency:  posting.RecruiterAgency,
+		RecruiterLabel:   recruiterLabel(posting.RecruiterName, posting.RecruiterAgency),
+		HasRecruiter:     strings.TrimSpace(posting.RecruiterName) != "",
 	}
 	if posting.CostUSD > 0 {
 		d.CostLabel = fmt.Sprintf("$%.4f", posting.CostUSD)

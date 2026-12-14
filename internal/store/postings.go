@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ const postingColumns = `
 	p.id, p.source_id, p.company_id, p.recruiter_id,
 	COALESCE(r.name, ''), COALESCE(r.agency, ''),
 	s.plugin, s.label, p.external_id, p.url, p.title,
+	p.title_placeholder, p.manual_fields,
 	p.company, p.role, p.location, p.workplace, p.salary, p.body, p.author,
 	p.posted_at, p.links, p.hidden,
 	p.rating_status, p.rating_attempts, p.rating_error, p.score,
@@ -185,6 +187,8 @@ type postingScan struct {
 	created, updated       string
 	links, tech            string
 	hidden                 int
+	titlePlaceholder       int
+	manualFields           string
 	score, isJob           sql.NullInt64
 	companyID, recruiterID sql.NullInt64
 }
@@ -196,6 +200,7 @@ func (ps *postingScan) dest() []any {
 	return []any{
 		&l.ID, &l.SourceID, &ps.companyID, &ps.recruiterID, &l.RecruiterName, &l.RecruiterAgency,
 		&l.SourcePlugin, &l.SourceLabel, &l.ExternalID, &l.URL, &l.Title,
+		&ps.titlePlaceholder, &ps.manualFields,
 		&l.Company, &l.Role, &l.Location, &l.Workplace, &l.Salary, &l.Body, &l.Author,
 		&ps.posted, &ps.links, &ps.hidden,
 		&l.RatingStatus, &l.RatingAttempts, &l.RatingError, &ps.score,
@@ -222,6 +227,8 @@ func (ps *postingScan) finish() {
 		l.RecruiterID = ps.recruiterID.Int64
 	}
 	l.Links = unmarshalStrings(ps.links)
+	l.TitlePlaceholder = ps.titlePlaceholder != 0
+	l.ManualFields = unmarshalStrings(ps.manualFields)
 	l.Hidden = ps.hidden != 0
 	l.Score = scanInt(ps.score)
 	l.IsJobPosting = scanBool(ps.isJob)
@@ -251,16 +258,39 @@ func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUp
 	defer tx.Rollback()
 
 	var oldURL, oldTitle, oldCompany, oldRole, oldLocation, oldWorkplace, oldSalary, oldBody string
+	var manualRaw string
+	var titlePlaceholder int
 	err = tx.QueryRowContext(ctx,
-		`SELECT url, title, company, role, location, workplace, salary, body
+		`SELECT url, title, company, role, location, workplace, salary, body,
+		        title_placeholder, manual_fields
 		 FROM postings WHERE id = ?`, id,
-	).Scan(&oldURL, &oldTitle, &oldCompany, &oldRole, &oldLocation, &oldWorkplace, &oldSalary, &oldBody)
+	).Scan(&oldURL, &oldTitle, &oldCompany, &oldRole, &oldLocation, &oldWorkplace, &oldSalary, &oldBody,
+		&titlePlaceholder, &manualRaw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, fmt.Errorf("posting %d not found", id)
 	}
 	if err != nil {
 		return false, err
 	}
+
+	manual := fieldSet(unmarshalStrings(manualRaw))
+	for field, changed := range map[string]bool{
+		"title":     title != oldTitle,
+		"company":   company != oldCompany,
+		"role":      role != oldRole,
+		"location":  location != oldLocation,
+		"workplace": workplace != oldWorkplace,
+		"salary":    salary != oldSalary,
+		"url":       url != oldURL,
+	} {
+		if changed {
+			manual[field] = true
+		}
+	}
+	if title != oldTitle {
+		titlePlaceholder = 0
+	}
+	manualFields := marshalStrings(sortedFields(manual))
 
 	companyID, err := ensureCompanyTx(ctx, tx, company)
 	if err != nil {
@@ -273,10 +303,12 @@ func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUp
 
 	now := dbTime(time.Now())
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE postings SET url = ?, title = ?, company = ?, company_id = ?,
-			role = ?, location = ?, workplace = ?, salary = ?, body = ?, updated_at = ?
+		`UPDATE postings SET url = ?, title = ?, title_placeholder = ?,
+			company = ?, company_id = ?, role = ?, location = ?, workplace = ?,
+			salary = ?, body = ?, manual_fields = ?, updated_at = ?
 		 WHERE id = ?`,
-		url, title, company, companyValue, role, location, workplace, salary, body, now, id,
+		url, title, titlePlaceholder, company, companyValue, role, location, workplace,
+		salary, body, manualFields, now, id,
 	); err != nil {
 		return false, err
 	}
@@ -289,8 +321,7 @@ func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUp
 				ats_status = '', ats_title = '', ats_company = '', ats_location = '',
 				ats_workplace = '', ats_salary = '', ats_description = '',
 				ats_error = '', ats_checked_at = '', ats_details_json = ''
-			 WHERE id = ?`, id,
-		); err != nil {
+			 WHERE id = ?`, id); err != nil {
 			return false, err
 		}
 	}
@@ -312,6 +343,27 @@ func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUp
 		return false, err
 	}
 	return urlChanged, nil
+}
+
+func fieldSet(fields []string) map[string]bool {
+	out := make(map[string]bool, len(fields))
+	for _, field := range fields {
+		if field = strings.TrimSpace(field); field != "" {
+			out[field] = true
+		}
+	}
+	return out
+}
+
+func sortedFields(fields map[string]bool) []string {
+	out := make([]string, 0, len(fields))
+	for field, ok := range fields {
+		if ok {
+			out = append(out, field)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // SetPostingHidden hides or restores a posting in the library.
