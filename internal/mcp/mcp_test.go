@@ -153,7 +153,7 @@ func TestMCPToolList(t *testing.T) {
 		"get_recruiter", "add_posting", "create_application", "move_application",
 		"close_application", "add_application_note", "schedule_meeting",
 		"set_posting_hidden", "get_matching_notes", "set_matching_notes",
-		"append_matching_notes",
+		"append_matching_notes", "preview_rerate_postings", "rerate_postings",
 	} {
 		if !got[name] {
 			t.Errorf("missing tool %s", name)
@@ -484,6 +484,85 @@ func TestMCPMatchingNotes(t *testing.T) {
 	callTool(t, session, "set_matching_notes", map[string]any{"notes": ""}, &notes)
 	if notes.IsSet || notes.MatchingNotes != "" {
 		t.Fatalf("cleared notes = %+v", notes)
+	}
+}
+
+func TestMCPReratePostings(t *testing.T) {
+	application, st, first, _ := testApp(t)
+	ctx := context.Background()
+	sources, err := st.ListSources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sourceID int64
+	for _, source := range sources {
+		if source.Plugin == "hn-whoishiring" {
+			sourceID = source.ID
+		}
+	}
+	if sourceID == 0 {
+		t.Fatal("hn source not found")
+	}
+	if _, err := st.UpsertPostings(ctx, sourceID, []domain.PostingInput{{
+		ExternalID: "p1", Title: "Acme | Backend Engineer", Company: "Acme",
+		Role: "Backend Engineer", URL: "https://acme.example/jobs/1",
+		Body: "Build Go services.", Author: "alice", PostedAt: time.Now(),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	session := testSession(t, application, "secret-token")
+	var preview reratePreviewResult
+	callTool(t, session, "preview_rerate_postings", map[string]any{
+		"source": "hn-whoishiring",
+	}, &preview)
+	if preview.Total != 1 || preview.WillQueue != 1 || preview.Pending != 0 || len(preview.Sample) != 1 {
+		t.Fatalf("preview = %+v", preview)
+	}
+	if preview.Filter.PostedFrom == "" || !preview.Filter.OnlyJobPostings {
+		t.Fatalf("resolved filter = %+v", preview.Filter)
+	}
+
+	var queued reratePostingsResult
+	callTool(t, session, "rerate_postings", map[string]any{
+		"source": "hn-whoishiring",
+	}, &queued)
+	if queued.Queued != 1 {
+		t.Fatalf("queued = %+v", queued)
+	}
+	var posting postingDetail
+	callTool(t, session, "get_posting", map[string]any{"posting_id": first}, &posting)
+	if posting.Rating.Status != domain.RatingPending {
+		t.Fatalf("posting rating status = %q", posting.Rating.Status)
+	}
+
+	callTool(t, session, "preview_rerate_postings", map[string]any{
+		"source": "hn-whoishiring",
+	}, &preview)
+	if preview.Total != 1 || preview.WillQueue != 0 || preview.Pending != 1 {
+		t.Fatalf("preview after queue = %+v", preview)
+	}
+
+	var includePending reratePreviewResult
+	callTool(t, session, "preview_rerate_postings", map[string]any{
+		"source": "hn-whoishiring", "only_job_postings": false,
+	}, &includePending)
+	if includePending.Total != 2 || includePending.Pending != 2 {
+		t.Fatalf("preview including non-jobs = %+v", includePending)
+	}
+
+	if message := callToolError(t, session, "preview_rerate_postings", map[string]any{
+		"posted_from": "not-a-date",
+	}); !strings.Contains(message, "posted_from") {
+		t.Fatalf("bad date error = %q", message)
+	}
+
+	var future searchPostingsResult
+	callTool(t, session, "search_postings", map[string]any{
+		"posted_from": "2999-01-01", "visibility": "include",
+	}, &future)
+	if len(future.Postings) != 0 {
+		t.Fatalf("future date search returned %+v", future.Postings)
 	}
 }
 

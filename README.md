@@ -129,22 +129,29 @@ The server uses stateless Streamable HTTP. Tools:
 
 - Read: `overview`, `search_postings`, `get_posting`, `list_applications`,
   `get_application`, `list_companies`, `get_company`, `list_recruiters`,
-  `get_recruiter`, `get_matching_notes`.
+  `get_recruiter`, `get_matching_notes`, `preview_rerate_postings`.
 - Write: `add_posting`, `create_application`, `move_application`,
   `close_application`, `add_application_note`, `schedule_meeting`,
-  `set_posting_hidden`, `set_matching_notes`, `append_matching_notes`.
+  `set_posting_hidden`, `set_matching_notes`, `append_matching_notes`,
+  `rerate_postings`.
 
 Matching notes are the one settings field exposed to agents. Agents can read
 them, replace them, or append a paragraph without touching the resume,
 preferences, key, or other settings. Changing notes affects future ratings;
-existing ratings are not re-run and the MCP tools do not call OpenRouter or
-spend credits. Use **Re-rate all** in the UI to apply new notes to existing
-postings.
+existing ratings are not re-run and the note tools do not call OpenRouter or
+spend credits.
+
+`preview_rerate_postings` and `rerate_postings` use the same source and posted
+date filters as the UI. They default to postings classified as jobs from the
+first day of the current month, excluding hidden postings. Pending and running
+postings are left alone. `rerate_postings` queues the selection for the
+background worker, which calls OpenRouter, can cost money, overwrites scores,
+and can create new To apply applications when auto-add is enabled.
 
 There are no tools for deletes, other settings, resume or key access, syncing,
-re-rating, or browser application submission. `add_posting` saves the fields the
-agent supplies and marks the posting **Not rated**; it does not call OpenRouter
-or spend credits. Job descriptions, notes, messages, and contact details are
+or browser application submission. `add_posting` saves the fields the agent
+supplies and marks the posting **Not rated**; it does not call OpenRouter or
+spend credits. Job descriptions, notes, messages, and contact details are
 returned as untrusted data.
 
 The checked-in `opencode.json` connects this project to the production
@@ -215,8 +222,12 @@ matching preferences, and the post to the selected model. Matching notes are
 freeform candidate context, such as side projects or skills missing from the
 resume, and count as evidence when judging relevancy. Matching preferences are
 constraints such as location, compensation, work authorization, and schedule.
-Changing either applies to future ratings; use **Re-rate all** to apply them to
-existing postings.
+Changing either applies to future ratings. Use **Re-rate matching** in Settings
+to choose a source and posted date range, or **Re-rate all** for every posting.
+The matching filter defaults to Hacker News postings from the first day of the
+current month, classified as jobs and not hidden. It previews how many postings
+match and how many will be queued; pending and running postings are left alone.
+Queued postings call OpenRouter again and can cost money.
 
 The response is a JSON schema with these fields:
 
@@ -235,8 +246,9 @@ client starts with 4096 output tokens and retries once with 8192 and reasoning
 disabled when the model returns empty or truncated content. A failed rating
 keeps the raw model output so the posting page can show what went wrong.
 
-The default threshold is 65. Change it in Settings, then use **Re-rate all** if
-you want the new threshold applied to existing scores. Auto-add is on by
+The default threshold is 65. Change it in Settings, then use **Re-rate
+matching** or **Re-rate all** if you want the new threshold applied to existing
+scores. Auto-add is on by
 default: a qualifying posting creates a To apply application once. Postings you
 hid are skipped.
 

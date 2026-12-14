@@ -13,6 +13,7 @@ import (
 	"html"
 	"io"
 	"strings"
+	"time"
 )
 
 type ScoreBadgeProps struct {
@@ -216,6 +217,16 @@ type Model struct {
 	TestRunning                bool
 	TestResult                 app.KeyTest
 
+	RerateSources       []app.SourceChoice
+	RerateSource        string
+	RerateFrom          string
+	RerateTo            string
+	RerateOnlyJobs      bool
+	RerateIncludeHidden bool
+	ReratePreview       app.ReratePreview
+	ReratePreviewError  string
+	ConfirmRerate       bool
+
 	ConfirmDeletePostingID int64
 	ConfirmRateAll         bool
 	DraggingID             int64
@@ -307,6 +318,17 @@ type ATSRecheckAllClicked struct{}
 type RateAllClicked struct{}
 type RateAllConfirmed struct{}
 type RateAllCancelled struct{}
+type RerateSourceChanged struct{ Source string }
+type RerateFromChanged struct{ Date string }
+type RerateToChanged struct{ Date string }
+type RerateOnlyJobsChanged struct{ Checked bool }
+type RerateIncludeHiddenChanged struct{ Checked bool }
+type ReratePreviewLoaded struct{ Preview app.ReratePreview }
+type ReratePreviewFailed struct{ Message string }
+type RerateMatchingClicked struct{}
+type RerateMatchingConfirmed struct{}
+type RerateMatchingCancelled struct{}
+type RerateQueued struct{ Count int }
 type RetryFailedClicked struct{}
 type DeletePostingClicked struct{ ID int64 }
 type DeletePostingConfirmed struct{ ID int64 }
@@ -463,6 +485,8 @@ type Procedures interface {
 	RecheckPostingATS(ctx context.Context, id int64) error
 	RecheckAllATS(ctx context.Context) (int64, error)
 	RateAll(ctx context.Context) (int, error)
+	PreviewRerate(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (app.ReratePreview, error)
+	RerateMatching(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
 	PastePosting(ctx context.Context, text string, recruiterID int64) (app.PasteResult, error)
@@ -493,6 +517,12 @@ func NewModel(a *app.App, path string) Model {
 		MeetingKind:     "call",
 		MeetingStatus:   "scheduled",
 	}
+	rerate := app.DefaultRerateQuery(time.Now())
+	m.RerateSource = rerate.Source
+	m.RerateFrom = rerate.PostedFrom
+	m.RerateTo = rerate.PostedTo
+	m.RerateOnlyJobs = rerate.OnlyJobPostings
+	m.RerateIncludeHidden = rerate.IncludeHidden
 	route, err := a.Route(ctx, path)
 	if err != nil {
 		m.ErrorMessage = err.Error()
@@ -531,7 +561,26 @@ func NewModel(a *app.App, path string) Model {
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
 	m.SettingsMatchingNotes = snap.Settings.MatchingNotes
 	m.SettingsPreferences = snap.Settings.Preferences
+	m.RerateSources = app.RerateSourceChoices(snap.Sources)
+	if preview, err := a.PreviewRerate(ctx, app.RerateQuery{
+		Source: m.RerateSource, PostedFrom: m.RerateFrom, PostedTo: m.RerateTo,
+		OnlyJobPostings: m.RerateOnlyJobs, IncludeHidden: m.RerateIncludeHidden,
+	}); err != nil {
+		m.ReratePreviewError = err.Error()
+	} else {
+		m.ReratePreview = preview
+	}
 	return m
+}
+
+func previewRerateCmd(source, from, to string, onlyJobs, includeHidden bool) gothic.Cmd {
+	return func() gothic.Msg {
+		preview, err := PreviewRerate(source, from, to, onlyJobs, includeHidden)
+		if err != nil {
+			return ReratePreviewFailed{Message: err.Error()}
+		}
+		return ReratePreviewLoaded{Preview: preview}
+	}
 }
 
 func loadSnapshot() gothic.Msg {
@@ -658,6 +707,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterStats = msg.Data.RecruiterStats
 		m.Stats = msg.Data.Stats
 		m.Sources = msg.Data.Sources
+		m.RerateSources = app.RerateSourceChoices(msg.Data.Sources)
 		m.Plugins = msg.Data.Plugins
 		m.PluginDir = msg.Data.PluginDir
 		m.PluginDirErr = msg.Data.PluginDirErr
@@ -1842,7 +1892,73 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			},
 			loadSnapshot,
 		)
+	case RerateSourceChanged:
+		m.RerateSource = msg.Source
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateFromChanged:
+		m.RerateFrom = msg.Date
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateToChanged:
+		m.RerateTo = msg.Date
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateOnlyJobsChanged:
+		m.RerateOnlyJobs = msg.Checked
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateIncludeHiddenChanged:
+		m.RerateIncludeHidden = msg.Checked
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case ReratePreviewLoaded:
+		m.ReratePreview = msg.Preview
+		m.ReratePreviewError = ""
+	case ReratePreviewFailed:
+		m.ReratePreview = app.ReratePreview{}
+		m.ReratePreviewError = msg.Message
+	case RerateMatchingClicked:
+		m.ConfirmRateAll = false
+		if m.ReratePreview.WillQueue > 0 {
+			m.ConfirmRerate = true
+		}
+	case RerateMatchingCancelled:
+		m.ConfirmRerate = false
+	case RerateMatchingConfirmed:
+		source := m.RerateSource
+		from := m.RerateFrom
+		to := m.RerateTo
+		onlyJobs := m.RerateOnlyJobs
+		includeHidden := m.RerateIncludeHidden
+		m.ConfirmRerate = false
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			n, err := RerateMatching(source, from, to, onlyJobs, includeHidden)
+			if err != nil {
+				return ActionFailed{Message: err.Error()}
+			}
+			return RerateQueued{Count: n}
+		}
+	case RerateQueued:
+		if msg.Count == 0 {
+			m.Flash = "No matching postings were queued for re-rating."
+		} else {
+			m.Flash = fmt.Sprintf("Queued %d matching postings for re-rating.", msg.Count)
+		}
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden),
+			loadSnapshot,
+		)
 	case RateAllClicked:
+		m.ConfirmRerate = false
 		m.ConfirmRateAll = true
 	case RateAllConfirmed:
 		m.ConfirmRateAll = false
@@ -19562,7 +19678,7 @@ func App(model Model) gothic.Component {
 										if err := write(">"); err != nil {
 											return err
 										}
-										if err := write("Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate all to apply them to existing postings."); err != nil {
+										if err := write("Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate matching or Re-rate all to apply them to existing postings."); err != nil {
 											return err
 										}
 										if err := write("</p>"); err != nil {
@@ -19733,11 +19849,534 @@ func App(model Model) gothic.Component {
 										if err := write("<!--g:if:241:close-->"); err != nil {
 											return err
 										}
+										if err := write("<h3>"); err != nil {
+											return err
+										}
+										if err := write("Re-rate matching postings"); err != nil {
+											return err
+										}
+										if err := write("</h3>"); err != nil {
+											return err
+										}
+										if err := write("<p"); err != nil {
+											return err
+										}
+										if err := write(" class=\"meta"); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(">"); err != nil {
+											return err
+										}
+										if err := write("Filter by source and posting date. Defaults to Hacker News postings from the first of the current month. Only done, failed, or skipped postings are queued; pending and running postings are left alone."); err != nil {
+											return err
+										}
+										if err := write("</p>"); err != nil {
+											return err
+										}
+										if err := write("<div"); err != nil {
+											return err
+										}
+										if err := write(" class=\"form-row"); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(">"); err != nil {
+											return err
+										}
+										if err := write("<label>"); err != nil {
+											return err
+										}
+										if err := write("<span>"); err != nil {
+											return err
+										}
+										if err := write("Source"); err != nil {
+											return err
+										}
+										if err := write("</span>"); err != nil {
+											return err
+										}
+										if err := write("<select data-gothic-on=\"174\">"); err != nil {
+											return err
+										}
+										if err := write("<!--g:each:27:open-->"); err != nil {
+											return err
+										}
+										for _, source := range model.RerateSources {
+											if err := write("<option data-gothic-attr-97=\"value\""); err != nil {
+												return err
+											}
+											if err := write(" value=\""); err != nil {
+												return err
+											}
+											if err := write(html.EscapeString(fmt.Sprint(source.ID))); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(" data-gothic-attr-98=\"selected\""); err != nil {
+												return err
+											}
+											if source.ID == model.RerateSource {
+												if err := write(" selected"); err != nil {
+													return err
+												}
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:240:open-->"); err != nil {
+												return err
+											}
+											if err := write(html.EscapeString(fmt.Sprint(source.Label))); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:240:close-->"); err != nil {
+												return err
+											}
+											if err := write("</option>"); err != nil {
+												return err
+											}
+										}
+										if err := write("<!--g:each:27:close-->"); err != nil {
+											return err
+										}
+										if err := write("</select>"); err != nil {
+											return err
+										}
+										if err := write("</label>"); err != nil {
+											return err
+										}
+										if err := write("<label>"); err != nil {
+											return err
+										}
+										if err := write("<span>"); err != nil {
+											return err
+										}
+										if err := write("Posted from"); err != nil {
+											return err
+										}
+										if err := write("</span>"); err != nil {
+											return err
+										}
+										if err := write("<input type=\"date\" data-gothic-attr-99=\"value\""); err != nil {
+											return err
+										}
+										if err := write(" value=\""); err != nil {
+											return err
+										}
+										if err := write(html.EscapeString(fmt.Sprint(model.RerateFrom))); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(" data-gothic-on=\"175\">"); err != nil {
+											return err
+										}
+										if err := write("</label>"); err != nil {
+											return err
+										}
+										if err := write("<label>"); err != nil {
+											return err
+										}
+										if err := write("<span>"); err != nil {
+											return err
+										}
+										if err := write("Posted to"); err != nil {
+											return err
+										}
+										if err := write("</span>"); err != nil {
+											return err
+										}
+										if err := write("<input type=\"date\" data-gothic-attr-100=\"value\""); err != nil {
+											return err
+										}
+										if err := write(" value=\""); err != nil {
+											return err
+										}
+										if err := write(html.EscapeString(fmt.Sprint(model.RerateTo))); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(" data-gothic-on=\"176\">"); err != nil {
+											return err
+										}
+										if err := write("</label>"); err != nil {
+											return err
+										}
+										if err := write("</div>"); err != nil {
+											return err
+										}
+										if err := write("<div"); err != nil {
+											return err
+										}
+										if err := write(" class=\"form-row"); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(">"); err != nil {
+											return err
+										}
+										if err := write("<label"); err != nil {
+											return err
+										}
+										if err := write(" class=\"check inline-check"); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(">"); err != nil {
+											return err
+										}
+										if err := write("<input type=\"checkbox\" data-gothic-attr-101=\"checked\""); err != nil {
+											return err
+										}
+										if model.RerateOnlyJobs {
+											if err := write(" checked"); err != nil {
+												return err
+											}
+										}
+										if err := write(" data-gothic-on=\"177\">"); err != nil {
+											return err
+										}
+										if err := write("<span>"); err != nil {
+											return err
+										}
+										if err := write("Only postings classified as jobs"); err != nil {
+											return err
+										}
+										if err := write("</span>"); err != nil {
+											return err
+										}
+										if err := write("</label>"); err != nil {
+											return err
+										}
+										if err := write("<label"); err != nil {
+											return err
+										}
+										if err := write(" class=\"check inline-check"); err != nil {
+											return err
+										}
+										if err := write("\""); err != nil {
+											return err
+										}
+										if err := write(">"); err != nil {
+											return err
+										}
+										if err := write("<input type=\"checkbox\" data-gothic-attr-102=\"checked\""); err != nil {
+											return err
+										}
+										if model.RerateIncludeHidden {
+											if err := write(" checked"); err != nil {
+												return err
+											}
+										}
+										if err := write(" data-gothic-on=\"178\">"); err != nil {
+											return err
+										}
+										if err := write("<span>"); err != nil {
+											return err
+										}
+										if err := write("Include hidden postings"); err != nil {
+											return err
+										}
+										if err := write("</span>"); err != nil {
+											return err
+										}
+										if err := write("</label>"); err != nil {
+											return err
+										}
+										if err := write("</div>"); err != nil {
+											return err
+										}
 										if err := write("<!--g:if:242:open-->"); err != nil {
 											return err
 										}
-										if model.ConfirmRateAll {
+										if model.ReratePreviewError != "" {
 											if err := write("<!--g:if:242:then-->"); err != nil {
+												return err
+											}
+											if err := write("<p"); err != nil {
+												return err
+											}
+											if err := write(" class=\"error-text"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:241:open-->"); err != nil {
+												return err
+											}
+											if err := write(html.EscapeString(fmt.Sprint(model.ReratePreviewError))); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:241:close-->"); err != nil {
+												return err
+											}
+											if err := write("</p>"); err != nil {
+												return err
+											}
+										} else {
+											if err := write("<!--g:if:242:else-->"); err != nil {
+												return err
+											}
+											if err := write("<!--g:if:243:open-->"); err != nil {
+												return err
+											}
+											if model.ReratePreview.Total == 0 {
+												if err := write("<!--g:if:243:then-->"); err != nil {
+													return err
+												}
+												if err := write("<p"); err != nil {
+													return err
+												}
+												if err := write(" class=\"hint"); err != nil {
+													return err
+												}
+												if err := write("\""); err != nil {
+													return err
+												}
+												if err := write(">"); err != nil {
+													return err
+												}
+												if err := write("No postings match these filters."); err != nil {
+													return err
+												}
+												if err := write("</p>"); err != nil {
+													return err
+												}
+											} else {
+												if err := write("<!--g:if:243:else-->"); err != nil {
+													return err
+												}
+												if err := write("<p"); err != nil {
+													return err
+												}
+												if err := write(" class=\"meta"); err != nil {
+													return err
+												}
+												if err := write("\""); err != nil {
+													return err
+												}
+												if err := write(">"); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:242:open-->"); err != nil {
+													return err
+												}
+												if err := write(html.EscapeString(fmt.Sprint(model.ReratePreview.Total))); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:242:close-->"); err != nil {
+													return err
+												}
+												if err := write("postings match."); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:243:open-->"); err != nil {
+													return err
+												}
+												if err := write(html.EscapeString(fmt.Sprint(model.ReratePreview.WillQueue))); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:243:close-->"); err != nil {
+													return err
+												}
+												if err := write("will be queued;"); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:244:open-->"); err != nil {
+													return err
+												}
+												if err := write(html.EscapeString(fmt.Sprint(model.ReratePreview.Pending + model.ReratePreview.Running))); err != nil {
+													return err
+												}
+												if err := write("<!--g:text:244:close-->"); err != nil {
+													return err
+												}
+												if err := write("are already pending or running."); err != nil {
+													return err
+												}
+												if err := write("</p>"); err != nil {
+													return err
+												}
+											}
+											if err := write("<!--g:if:243:close-->"); err != nil {
+												return err
+											}
+										}
+										if err := write("<!--g:if:242:close-->"); err != nil {
+											return err
+										}
+										if err := write("<!--g:if:244:open-->"); err != nil {
+											return err
+										}
+										if model.ConfirmRerate {
+											if err := write("<!--g:if:244:then-->"); err != nil {
+												return err
+											}
+											if err := write("<div"); err != nil {
+												return err
+											}
+											if err := write(" class=\"confirm"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("<span>"); err != nil {
+												return err
+											}
+											if err := write("Re-rate"); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:245:open-->"); err != nil {
+												return err
+											}
+											if err := write(html.EscapeString(fmt.Sprint(model.ReratePreview.WillQueue))); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:245:close-->"); err != nil {
+												return err
+											}
+											if err := write("matching postings? This sends them to OpenRouter again and can cost money. Scores may change, and auto-add can create new To apply applications."); err != nil {
+												return err
+											}
+											if err := write("</span>"); err != nil {
+												return err
+											}
+											if err := write("<button type=\"button\" data-gothic-on=\"179\""); err != nil {
+												return err
+											}
+											if err := write(" class=\"btn danger"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("Re-rate"); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:246:open-->"); err != nil {
+												return err
+											}
+											if err := write(html.EscapeString(fmt.Sprint(model.ReratePreview.WillQueue))); err != nil {
+												return err
+											}
+											if err := write("<!--g:text:246:close-->"); err != nil {
+												return err
+											}
+											if err := write("postings"); err != nil {
+												return err
+											}
+											if err := write("</button>"); err != nil {
+												return err
+											}
+											if err := write("<button type=\"button\" data-gothic-on=\"180\""); err != nil {
+												return err
+											}
+											if err := write(" class=\"btn"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("Cancel"); err != nil {
+												return err
+											}
+											if err := write("</button>"); err != nil {
+												return err
+											}
+											if err := write("</div>"); err != nil {
+												return err
+											}
+										} else {
+											if err := write("<!--g:if:244:else-->"); err != nil {
+												return err
+											}
+											if err := write("<div"); err != nil {
+												return err
+											}
+											if err := write(" class=\"row-actions"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("<button type=\"button\" data-gothic-attr-103=\"disabled\""); err != nil {
+												return err
+											}
+											if model.ReratePreview.WillQueue == 0 {
+												if err := write(" disabled"); err != nil {
+													return err
+												}
+											}
+											if err := write(" data-gothic-on=\"181\""); err != nil {
+												return err
+											}
+											if err := write(" class=\"btn"); err != nil {
+												return err
+											}
+											if err := write("\""); err != nil {
+												return err
+											}
+											if err := write(">"); err != nil {
+												return err
+											}
+											if err := write("Re-rate matching"); err != nil {
+												return err
+											}
+											if err := write("</button>"); err != nil {
+												return err
+											}
+											if err := write("</div>"); err != nil {
+												return err
+											}
+										}
+										if err := write("<!--g:if:244:close-->"); err != nil {
+											return err
+										}
+										if err := write("<h3>"); err != nil {
+											return err
+										}
+										if err := write("All postings"); err != nil {
+											return err
+										}
+										if err := write("</h3>"); err != nil {
+											return err
+										}
+										if err := write("<!--g:if:245:open-->"); err != nil {
+											return err
+										}
+										if model.ConfirmRateAll {
+											if err := write("<!--g:if:245:then-->"); err != nil {
 												return err
 											}
 											if err := write("<div"); err != nil {
@@ -19761,7 +20400,7 @@ func App(model Model) gothic.Component {
 											if err := write("</span>"); err != nil {
 												return err
 											}
-											if err := write("<button type=\"button\" data-gothic-on=\"174\""); err != nil {
+											if err := write("<button type=\"button\" data-gothic-on=\"182\""); err != nil {
 												return err
 											}
 											if err := write(" class=\"btn danger"); err != nil {
@@ -19779,7 +20418,7 @@ func App(model Model) gothic.Component {
 											if err := write("</button>"); err != nil {
 												return err
 											}
-											if err := write("<button type=\"button\" data-gothic-on=\"175\""); err != nil {
+											if err := write("<button type=\"button\" data-gothic-on=\"183\""); err != nil {
 												return err
 											}
 											if err := write(" class=\"btn"); err != nil {
@@ -19801,7 +20440,7 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										} else {
-											if err := write("<!--g:if:242:else-->"); err != nil {
+											if err := write("<!--g:if:245:else-->"); err != nil {
 												return err
 											}
 											if err := write("<div"); err != nil {
@@ -19816,7 +20455,7 @@ func App(model Model) gothic.Component {
 											if err := write(">"); err != nil {
 												return err
 											}
-											if err := write("<button type=\"button\" data-gothic-on=\"176\""); err != nil {
+											if err := write("<button type=\"button\" data-gothic-on=\"184\""); err != nil {
 												return err
 											}
 											if err := write(" class=\"btn"); err != nil {
@@ -19834,7 +20473,7 @@ func App(model Model) gothic.Component {
 											if err := write("</button>"); err != nil {
 												return err
 											}
-											if err := write("<button type=\"button\" data-gothic-attr-97=\"disabled\""); err != nil {
+											if err := write("<button type=\"button\" data-gothic-attr-104=\"disabled\""); err != nil {
 												return err
 											}
 											if model.Stats.Failed == 0 {
@@ -19842,7 +20481,7 @@ func App(model Model) gothic.Component {
 													return err
 												}
 											}
-											if err := write(" data-gothic-on=\"177\""); err != nil {
+											if err := write(" data-gothic-on=\"185\""); err != nil {
 												return err
 											}
 											if err := write(" class=\"btn"); err != nil {
@@ -19864,7 +20503,7 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										}
-										if err := write("<!--g:if:242:close-->"); err != nil {
+										if err := write("<!--g:if:245:close-->"); err != nil {
 											return err
 										}
 										if err := write("</div>"); err != nil {
@@ -19882,7 +20521,7 @@ func App(model Model) gothic.Component {
 										if err := write(">"); err != nil {
 											return err
 										}
-										if err := write("<button type=\"button\" data-gothic-attr-98=\"disabled\""); err != nil {
+										if err := write("<button type=\"button\" data-gothic-attr-105=\"disabled\""); err != nil {
 											return err
 										}
 										if model.SettingsSaving {
@@ -19890,7 +20529,7 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										}
-										if err := write(" data-gothic-on=\"178\""); err != nil {
+										if err := write(" data-gothic-on=\"186\""); err != nil {
 											return err
 										}
 										if err := write(" class=\"btn primary"); err != nil {
@@ -19902,11 +20541,11 @@ func App(model Model) gothic.Component {
 										if err := write(">"); err != nil {
 											return err
 										}
-										if err := write("<!--g:if:243:open-->"); err != nil {
+										if err := write("<!--g:if:246:open-->"); err != nil {
 											return err
 										}
 										if model.SettingsSaving {
-											if err := write("<!--g:if:243:then-->"); err != nil {
+											if err := write("<!--g:if:246:then-->"); err != nil {
 												return err
 											}
 											if err := write("<span>"); err != nil {
@@ -19919,7 +20558,7 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										} else {
-											if err := write("<!--g:if:243:else-->"); err != nil {
+											if err := write("<!--g:if:246:else-->"); err != nil {
 												return err
 											}
 											if err := write("<span>"); err != nil {
@@ -19932,17 +20571,17 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										}
-										if err := write("<!--g:if:243:close-->"); err != nil {
+										if err := write("<!--g:if:246:close-->"); err != nil {
 											return err
 										}
 										if err := write("</button>"); err != nil {
 											return err
 										}
-										if err := write("<!--g:if:244:open-->"); err != nil {
+										if err := write("<!--g:if:247:open-->"); err != nil {
 											return err
 										}
 										if model.SettingsDirty {
-											if err := write("<!--g:if:244:then-->"); err != nil {
+											if err := write("<!--g:if:247:then-->"); err != nil {
 												return err
 											}
 											if err := write("<span"); err != nil {
@@ -19964,11 +20603,11 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										} else {
-											if err := write("<!--g:if:244:else-->"); err != nil {
+											if err := write("<!--g:if:247:else-->"); err != nil {
 												return err
 											}
 										}
-										if err := write("<!--g:if:244:close-->"); err != nil {
+										if err := write("<!--g:if:247:close-->"); err != nil {
 											return err
 										}
 										if err := write("</div>"); err != nil {
@@ -20013,14 +20652,14 @@ func App(model Model) gothic.Component {
 		if err := write("<!--g:if:20:close-->"); err != nil {
 			return err
 		}
-		if err := write("<!--g:if:245:open-->"); err != nil {
+		if err := write("<!--g:if:248:open-->"); err != nil {
 			return err
 		}
 		if model.ApplyOpen {
-			if err := write("<!--g:if:245:then-->"); err != nil {
+			if err := write("<!--g:if:248:then-->"); err != nil {
 				return err
 			}
-			if err := write("<div data-gothic-on=\"179\""); err != nil {
+			if err := write("<div data-gothic-on=\"187\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"drawer-backdrop"); err != nil {
@@ -20077,7 +20716,7 @@ func App(model Model) gothic.Component {
 			if err := write("</span>"); err != nil {
 				return err
 			}
-			if err := write("<button type=\"button\" data-gothic-on=\"180\""); err != nil {
+			if err := write("<button type=\"button\" data-gothic-on=\"188\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"btn ghost"); err != nil {
@@ -20119,13 +20758,13 @@ func App(model Model) gothic.Component {
 			if err := write("Apply to"); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:240:open-->"); err != nil {
+			if err := write("<!--g:text:247:open-->"); err != nil {
 				return err
 			}
 			if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.Title))); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:240:close-->"); err != nil {
+			if err := write("<!--g:text:247:close-->"); err != nil {
 				return err
 			}
 			if err := write("</h2>"); err != nil {
@@ -20143,25 +20782,25 @@ func App(model Model) gothic.Component {
 			if err := write(">"); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:241:open-->"); err != nil {
+			if err := write("<!--g:text:248:open-->"); err != nil {
 				return err
 			}
 			if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.ProviderLabel))); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:241:close-->"); err != nil {
+			if err := write("<!--g:text:248:close-->"); err != nil {
 				return err
 			}
 			if err := write("·"); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:242:open-->"); err != nil {
+			if err := write("<!--g:text:249:open-->"); err != nil {
 				return err
 			}
 			if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.StateLabel))); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:242:close-->"); err != nil {
+			if err := write("<!--g:text:249:close-->"); err != nil {
 				return err
 			}
 			if err := write("</p>"); err != nil {
@@ -20173,11 +20812,11 @@ func App(model Model) gothic.Component {
 			if err := write("</div>"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:246:open-->"); err != nil {
+			if err := write("<!--g:if:249:open-->"); err != nil {
 				return err
 			}
 			if model.ApplyLoading {
-				if err := write("<!--g:if:246:then-->"); err != nil {
+				if err := write("<!--g:if:249:then-->"); err != nil {
 					return err
 				}
 				if err := write("<p"); err != nil {
@@ -20199,18 +20838,18 @@ func App(model Model) gothic.Component {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:246:else-->"); err != nil {
+				if err := write("<!--g:if:249:else-->"); err != nil {
 					return err
 				}
 			}
-			if err := write("<!--g:if:246:close-->"); err != nil {
+			if err := write("<!--g:if:249:close-->"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:247:open-->"); err != nil {
+			if err := write("<!--g:if:250:open-->"); err != nil {
 				return err
 			}
 			if model.ApplyError != "" {
-				if err := write("<!--g:if:247:then-->"); err != nil {
+				if err := write("<!--g:if:250:then-->"); err != nil {
 					return err
 				}
 				if err := write("<p"); err != nil {
@@ -20225,38 +20864,38 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:243:open-->"); err != nil {
+				if err := write("<!--g:text:250:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.ApplyError))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:243:close-->"); err != nil {
+				if err := write("<!--g:text:250:close-->"); err != nil {
 					return err
 				}
 				if err := write("</p>"); err != nil {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:247:else-->"); err != nil {
+				if err := write("<!--g:if:250:else-->"); err != nil {
 					return err
 				}
 			}
-			if err := write("<!--g:if:247:close-->"); err != nil {
+			if err := write("<!--g:if:250:close-->"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:248:open-->"); err != nil {
+			if err := write("<!--g:if:251:open-->"); err != nil {
 				return err
 			}
 			if !model.ApplyLoading {
-				if err := write("<!--g:if:248:then-->"); err != nil {
+				if err := write("<!--g:if:251:then-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:249:open-->"); err != nil {
+				if err := write("<!--g:if:252:open-->"); err != nil {
 					return err
 				}
 				if model.ApplySession.Message != "" {
-					if err := write("<!--g:if:249:then-->"); err != nil {
+					if err := write("<!--g:if:252:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -20271,31 +20910,31 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:244:open-->"); err != nil {
+					if err := write("<!--g:text:251:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.Message))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:244:close-->"); err != nil {
+					if err := write("<!--g:text:251:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:249:else-->"); err != nil {
+					if err := write("<!--g:if:252:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:249:close-->"); err != nil {
+				if err := write("<!--g:if:252:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:250:open-->"); err != nil {
+				if err := write("<!--g:if:253:open-->"); err != nil {
 					return err
 				}
 				if model.ApplySession.State == "submitted" {
-					if err := write("<!--g:if:250:then-->"); err != nil {
+					if err := write("<!--g:if:253:then-->"); err != nil {
 						return err
 					}
 					if err := write("<div"); err != nil {
@@ -20322,13 +20961,13 @@ func App(model Model) gothic.Component {
 					if err := write("<p>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:245:open-->"); err != nil {
+					if err := write("<!--g:text:252:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.Confirmation))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:245:close-->"); err != nil {
+					if err := write("<!--g:text:252:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
@@ -20367,7 +21006,7 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<button type=\"button\" data-gothic-on=\"181\""); err != nil {
+					if err := write("<button type=\"button\" data-gothic-on=\"189\""); err != nil {
 						return err
 					}
 					if err := write(" class=\"btn primary"); err != nil {
@@ -20389,14 +21028,14 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:250:else-->"); err != nil {
+					if err := write("<!--g:if:253:else-->"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:251:open-->"); err != nil {
+					if err := write("<!--g:if:254:open-->"); err != nil {
 						return err
 					}
 					if model.ApplySession.State == "needs_login" {
-						if err := write("<!--g:if:251:then-->"); err != nil {
+						if err := write("<!--g:if:254:then-->"); err != nil {
 							return err
 						}
 						if err := write("<div"); err != nil {
@@ -20444,7 +21083,7 @@ func App(model Model) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("<button type=\"button\" data-gothic-attr-99=\"disabled\""); err != nil {
+						if err := write("<button type=\"button\" data-gothic-attr-106=\"disabled\""); err != nil {
 							return err
 						}
 						if model.ApplySaving {
@@ -20452,7 +21091,7 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						}
-						if err := write(" data-gothic-on=\"182\""); err != nil {
+						if err := write(" data-gothic-on=\"190\""); err != nil {
 							return err
 						}
 						if err := write(" class=\"btn primary"); err != nil {
@@ -20464,11 +21103,11 @@ func App(model Model) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:252:open-->"); err != nil {
+						if err := write("<!--g:if:255:open-->"); err != nil {
 							return err
 						}
 						if model.ApplySaving {
-							if err := write("<!--g:if:252:then-->"); err != nil {
+							if err := write("<!--g:if:255:then-->"); err != nil {
 								return err
 							}
 							if err := write("<span>"); err != nil {
@@ -20481,7 +21120,7 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:252:else-->"); err != nil {
+							if err := write("<!--g:if:255:else-->"); err != nil {
 								return err
 							}
 							if err := write("<span>"); err != nil {
@@ -20494,13 +21133,13 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						}
-						if err := write("<!--g:if:252:close-->"); err != nil {
+						if err := write("<!--g:if:255:close-->"); err != nil {
 							return err
 						}
 						if err := write("</button>"); err != nil {
 							return err
 						}
-						if err := write("<button type=\"button\" data-gothic-attr-100=\"disabled\""); err != nil {
+						if err := write("<button type=\"button\" data-gothic-attr-107=\"disabled\""); err != nil {
 							return err
 						}
 						if model.ApplySaving {
@@ -20508,7 +21147,7 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						}
-						if err := write(" data-gothic-on=\"183\""); err != nil {
+						if err := write(" data-gothic-on=\"191\""); err != nil {
 							return err
 						}
 						if err := write(" class=\"btn"); err != nil {
@@ -20526,7 +21165,7 @@ func App(model Model) gothic.Component {
 						if err := write("</button>"); err != nil {
 							return err
 						}
-						if err := write("<button type=\"button\" data-gothic-on=\"184\""); err != nil {
+						if err := write("<button type=\"button\" data-gothic-on=\"192\""); err != nil {
 							return err
 						}
 						if err := write(" class=\"btn"); err != nil {
@@ -20548,14 +21187,14 @@ func App(model Model) gothic.Component {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:251:else-->"); err != nil {
+						if err := write("<!--g:if:254:else-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:253:open-->"); err != nil {
+						if err := write("<!--g:if:256:open-->"); err != nil {
 							return err
 						}
 						if model.ApplySession.Missing > 0 {
-							if err := write("<!--g:if:253:then-->"); err != nil {
+							if err := write("<!--g:if:256:then-->"); err != nil {
 								return err
 							}
 							if err := write("<p"); err != nil {
@@ -20570,13 +21209,13 @@ func App(model Model) gothic.Component {
 							if err := write(">"); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:246:open-->"); err != nil {
+							if err := write("<!--g:text:253:open-->"); err != nil {
 								return err
 							}
 							if err := write(html.EscapeString(fmt.Sprint(model.ApplySession.Missing))); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:246:close-->"); err != nil {
+							if err := write("<!--g:text:253:close-->"); err != nil {
 								return err
 							}
 							if err := write("required question(s) still need an answer. You can also answer them in the browser window."); err != nil {
@@ -20586,14 +21225,14 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:253:else-->"); err != nil {
+							if err := write("<!--g:if:256:else-->"); err != nil {
 								return err
 							}
 						}
-						if err := write("<!--g:if:253:close-->"); err != nil {
+						if err := write("<!--g:if:256:close-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:each:27:open-->"); err != nil {
+						if err := write("<!--g:each:28:open-->"); err != nil {
 							return err
 						}
 						for _, field := range model.ApplySession.Fields {
@@ -20615,20 +21254,20 @@ func App(model Model) gothic.Component {
 							if err := write("<span>"); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:247:open-->"); err != nil {
+							if err := write("<!--g:text:254:open-->"); err != nil {
 								return err
 							}
 							if err := write(html.EscapeString(fmt.Sprint(field.Label))); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:247:close-->"); err != nil {
+							if err := write("<!--g:text:254:close-->"); err != nil {
 								return err
 							}
-							if err := write("<!--g:if:254:open-->"); err != nil {
+							if err := write("<!--g:if:257:open-->"); err != nil {
 								return err
 							}
 							if field.Required {
-								if err := write("<!--g:if:254:then-->"); err != nil {
+								if err := write("<!--g:if:257:then-->"); err != nil {
 									return err
 								}
 								if err := write("<span"); err != nil {
@@ -20650,18 +21289,18 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							} else {
-								if err := write("<!--g:if:254:else-->"); err != nil {
+								if err := write("<!--g:if:257:else-->"); err != nil {
 									return err
 								}
 							}
-							if err := write("<!--g:if:254:close-->"); err != nil {
+							if err := write("<!--g:if:257:close-->"); err != nil {
 								return err
 							}
-							if err := write("<!--g:if:255:open-->"); err != nil {
+							if err := write("<!--g:if:258:open-->"); err != nil {
 								return err
 							}
 							if field.NeedsInput {
-								if err := write("<!--g:if:255:then-->"); err != nil {
+								if err := write("<!--g:if:258:then-->"); err != nil {
 									return err
 								}
 								if err := write("<span"); err != nil {
@@ -20683,21 +21322,21 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							} else {
-								if err := write("<!--g:if:255:else-->"); err != nil {
+								if err := write("<!--g:if:258:else-->"); err != nil {
 									return err
 								}
 							}
-							if err := write("<!--g:if:255:close-->"); err != nil {
+							if err := write("<!--g:if:258:close-->"); err != nil {
 								return err
 							}
 							if err := write("</span>"); err != nil {
 								return err
 							}
-							if err := write("<!--g:if:256:open-->"); err != nil {
+							if err := write("<!--g:if:259:open-->"); err != nil {
 								return err
 							}
 							if field.IsFile {
-								if err := write("<!--g:if:256:then-->"); err != nil {
+								if err := write("<!--g:if:259:then-->"); err != nil {
 									return err
 								}
 								if err := write("<p"); err != nil {
@@ -20712,30 +21351,30 @@ func App(model Model) gothic.Component {
 								if err := write(">"); err != nil {
 									return err
 								}
-								if err := write("<!--g:text:248:open-->"); err != nil {
+								if err := write("<!--g:text:255:open-->"); err != nil {
 									return err
 								}
 								if err := write(html.EscapeString(fmt.Sprint(field.Note))); err != nil {
 									return err
 								}
-								if err := write("<!--g:text:248:close-->"); err != nil {
+								if err := write("<!--g:text:255:close-->"); err != nil {
 									return err
 								}
 								if err := write("</p>"); err != nil {
 									return err
 								}
 							} else {
-								if err := write("<!--g:if:256:else-->"); err != nil {
+								if err := write("<!--g:if:259:else-->"); err != nil {
 									return err
 								}
-								if err := write("<!--g:if:257:open-->"); err != nil {
+								if err := write("<!--g:if:260:open-->"); err != nil {
 									return err
 								}
 								if field.Type == "textarea" {
-									if err := write("<!--g:if:257:then-->"); err != nil {
+									if err := write("<!--g:if:260:then-->"); err != nil {
 										return err
 									}
-									if err := write("<textarea rows=\"4\" data-gothic-attr-101=\"value\""); err != nil {
+									if err := write("<textarea rows=\"4\" data-gothic-attr-108=\"value\""); err != nil {
 										return err
 									}
 									if err := write(" value=\""); err != nil {
@@ -20747,7 +21386,7 @@ func App(model Model) gothic.Component {
 									if err := write("\""); err != nil {
 										return err
 									}
-									if err := write(" data-gothic-attr-102=\"placeholder\""); err != nil {
+									if err := write(" data-gothic-attr-109=\"placeholder\""); err != nil {
 										return err
 									}
 									if err := write(" placeholder=\""); err != nil {
@@ -20759,24 +21398,24 @@ func App(model Model) gothic.Component {
 									if err := write("\""); err != nil {
 										return err
 									}
-									if err := write(" data-gothic-on=\"185\">"); err != nil {
+									if err := write(" data-gothic-on=\"193\">"); err != nil {
 										return err
 									}
 									if err := write("</textarea>"); err != nil {
 										return err
 									}
 								} else {
-									if err := write("<!--g:if:257:else-->"); err != nil {
+									if err := write("<!--g:if:260:else-->"); err != nil {
 										return err
 									}
-									if err := write("<!--g:if:258:open-->"); err != nil {
+									if err := write("<!--g:if:261:open-->"); err != nil {
 										return err
 									}
 									if field.Type == "select" || field.Type == "radio" {
-										if err := write("<!--g:if:258:then-->"); err != nil {
+										if err := write("<!--g:if:261:then-->"); err != nil {
 											return err
 										}
-										if err := write("<select data-gothic-on=\"186\">"); err != nil {
+										if err := write("<select data-gothic-on=\"194\">"); err != nil {
 											return err
 										}
 										if err := write("<option value>"); err != nil {
@@ -20788,11 +21427,11 @@ func App(model Model) gothic.Component {
 										if err := write("</option>"); err != nil {
 											return err
 										}
-										if err := write("<!--g:each:28:open-->"); err != nil {
+										if err := write("<!--g:each:29:open-->"); err != nil {
 											return err
 										}
 										for _, opt := range field.Options {
-											if err := write("<option data-gothic-attr-103=\"value\""); err != nil {
+											if err := write("<option data-gothic-attr-110=\"value\""); err != nil {
 												return err
 											}
 											if err := write(" value=\""); err != nil {
@@ -20804,7 +21443,7 @@ func App(model Model) gothic.Component {
 											if err := write("\""); err != nil {
 												return err
 											}
-											if err := write(" data-gothic-attr-104=\"selected\""); err != nil {
+											if err := write(" data-gothic-attr-111=\"selected\""); err != nil {
 												return err
 											}
 											if opt.Value == field.Value || opt.Label == field.Value {
@@ -20815,37 +21454,37 @@ func App(model Model) gothic.Component {
 											if err := write(">"); err != nil {
 												return err
 											}
-											if err := write("<!--g:text:249:open-->"); err != nil {
+											if err := write("<!--g:text:256:open-->"); err != nil {
 												return err
 											}
 											if err := write(html.EscapeString(fmt.Sprint(opt.Label))); err != nil {
 												return err
 											}
-											if err := write("<!--g:text:249:close-->"); err != nil {
+											if err := write("<!--g:text:256:close-->"); err != nil {
 												return err
 											}
 											if err := write("</option>"); err != nil {
 												return err
 											}
 										}
-										if err := write("<!--g:each:28:close-->"); err != nil {
+										if err := write("<!--g:each:29:close-->"); err != nil {
 											return err
 										}
 										if err := write("</select>"); err != nil {
 											return err
 										}
 									} else {
-										if err := write("<!--g:if:258:else-->"); err != nil {
+										if err := write("<!--g:if:261:else-->"); err != nil {
 											return err
 										}
-										if err := write("<!--g:if:259:open-->"); err != nil {
+										if err := write("<!--g:if:262:open-->"); err != nil {
 											return err
 										}
 										if field.Type == "checkbox" {
-											if err := write("<!--g:if:259:then-->"); err != nil {
+											if err := write("<!--g:if:262:then-->"); err != nil {
 												return err
 											}
-											if err := write("<select data-gothic-on=\"187\">"); err != nil {
+											if err := write("<select data-gothic-on=\"195\">"); err != nil {
 												return err
 											}
 											if err := write("<option value>"); err != nil {
@@ -20857,7 +21496,7 @@ func App(model Model) gothic.Component {
 											if err := write("</option>"); err != nil {
 												return err
 											}
-											if err := write("<option value=\"Yes\" data-gothic-attr-105=\"selected\""); err != nil {
+											if err := write("<option value=\"Yes\" data-gothic-attr-112=\"selected\""); err != nil {
 												return err
 											}
 											if field.Value == "Yes" {
@@ -20874,7 +21513,7 @@ func App(model Model) gothic.Component {
 											if err := write("</option>"); err != nil {
 												return err
 											}
-											if err := write("<option value=\"No\" data-gothic-attr-106=\"selected\""); err != nil {
+											if err := write("<option value=\"No\" data-gothic-attr-113=\"selected\""); err != nil {
 												return err
 											}
 											if field.Value == "No" {
@@ -20895,17 +21534,17 @@ func App(model Model) gothic.Component {
 												return err
 											}
 										} else {
-											if err := write("<!--g:if:259:else-->"); err != nil {
+											if err := write("<!--g:if:262:else-->"); err != nil {
 												return err
 											}
-											if err := write("<!--g:if:260:open-->"); err != nil {
+											if err := write("<!--g:if:263:open-->"); err != nil {
 												return err
 											}
 											if field.Type == "combobox" {
-												if err := write("<!--g:if:260:then-->"); err != nil {
+												if err := write("<!--g:if:263:then-->"); err != nil {
 													return err
 												}
-												if err := write("<input type=\"text\" data-gothic-attr-107=\"value\""); err != nil {
+												if err := write("<input type=\"text\" data-gothic-attr-114=\"value\""); err != nil {
 													return err
 												}
 												if err := write(" value=\""); err != nil {
@@ -20917,7 +21556,7 @@ func App(model Model) gothic.Component {
 												if err := write("\""); err != nil {
 													return err
 												}
-												if err := write(" data-gothic-attr-108=\"placeholder\""); err != nil {
+												if err := write(" data-gothic-attr-115=\"placeholder\""); err != nil {
 													return err
 												}
 												if err := write(" placeholder=\""); err != nil {
@@ -20929,14 +21568,14 @@ func App(model Model) gothic.Component {
 												if err := write("\""); err != nil {
 													return err
 												}
-												if err := write(" data-gothic-on=\"188\">"); err != nil {
+												if err := write(" data-gothic-on=\"196\">"); err != nil {
 													return err
 												}
 											} else {
-												if err := write("<!--g:if:260:else-->"); err != nil {
+												if err := write("<!--g:if:263:else-->"); err != nil {
 													return err
 												}
-												if err := write("<input data-gothic-attr-109=\"type\""); err != nil {
+												if err := write("<input data-gothic-attr-116=\"type\""); err != nil {
 													return err
 												}
 												if err := write(" type=\""); err != nil {
@@ -20948,7 +21587,7 @@ func App(model Model) gothic.Component {
 												if err := write("\""); err != nil {
 													return err
 												}
-												if err := write(" data-gothic-attr-110=\"value\""); err != nil {
+												if err := write(" data-gothic-attr-117=\"value\""); err != nil {
 													return err
 												}
 												if err := write(" value=\""); err != nil {
@@ -20960,7 +21599,7 @@ func App(model Model) gothic.Component {
 												if err := write("\""); err != nil {
 													return err
 												}
-												if err := write(" data-gothic-attr-111=\"placeholder\""); err != nil {
+												if err := write(" data-gothic-attr-118=\"placeholder\""); err != nil {
 													return err
 												}
 												if err := write(" placeholder=\""); err != nil {
@@ -20972,27 +21611,27 @@ func App(model Model) gothic.Component {
 												if err := write("\""); err != nil {
 													return err
 												}
-												if err := write(" data-gothic-on=\"189\">"); err != nil {
+												if err := write(" data-gothic-on=\"197\">"); err != nil {
 													return err
 												}
 											}
-											if err := write("<!--g:if:260:close-->"); err != nil {
+											if err := write("<!--g:if:263:close-->"); err != nil {
 												return err
 											}
 										}
-										if err := write("<!--g:if:259:close-->"); err != nil {
+										if err := write("<!--g:if:262:close-->"); err != nil {
 											return err
 										}
 									}
-									if err := write("<!--g:if:258:close-->"); err != nil {
+									if err := write("<!--g:if:261:close-->"); err != nil {
 										return err
 									}
 								}
-								if err := write("<!--g:if:257:close-->"); err != nil {
+								if err := write("<!--g:if:260:close-->"); err != nil {
 									return err
 								}
 							}
-							if err := write("<!--g:if:256:close-->"); err != nil {
+							if err := write("<!--g:if:259:close-->"); err != nil {
 								return err
 							}
 							if err := write("</label>"); err != nil {
@@ -21002,7 +21641,7 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						}
-						if err := write("<!--g:each:27:close-->"); err != nil {
+						if err := write("<!--g:each:28:close-->"); err != nil {
 							return err
 						}
 						if err := write("<div"); err != nil {
@@ -21017,14 +21656,14 @@ func App(model Model) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:261:open-->"); err != nil {
+						if err := write("<!--g:if:264:open-->"); err != nil {
 							return err
 						}
 						if model.ApplySession.State == "review" {
-							if err := write("<!--g:if:261:then-->"); err != nil {
+							if err := write("<!--g:if:264:then-->"); err != nil {
 								return err
 							}
-							if err := write("<button type=\"button\" data-gothic-attr-112=\"disabled\""); err != nil {
+							if err := write("<button type=\"button\" data-gothic-attr-119=\"disabled\""); err != nil {
 								return err
 							}
 							if model.ApplySaving {
@@ -21032,7 +21671,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write(" data-gothic-on=\"190\""); err != nil {
+							if err := write(" data-gothic-on=\"198\""); err != nil {
 								return err
 							}
 							if err := write(" class=\"btn primary"); err != nil {
@@ -21044,11 +21683,11 @@ func App(model Model) gothic.Component {
 							if err := write(">"); err != nil {
 								return err
 							}
-							if err := write("<!--g:if:262:open-->"); err != nil {
+							if err := write("<!--g:if:265:open-->"); err != nil {
 								return err
 							}
 							if model.ApplySaving {
-								if err := write("<!--g:if:262:then-->"); err != nil {
+								if err := write("<!--g:if:265:then-->"); err != nil {
 									return err
 								}
 								if err := write("<span>"); err != nil {
@@ -21061,7 +21700,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							} else {
-								if err := write("<!--g:if:262:else-->"); err != nil {
+								if err := write("<!--g:if:265:else-->"); err != nil {
 									return err
 								}
 								if err := write("<span>"); err != nil {
@@ -21074,13 +21713,13 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write("<!--g:if:262:close-->"); err != nil {
+							if err := write("<!--g:if:265:close-->"); err != nil {
 								return err
 							}
 							if err := write("</button>"); err != nil {
 								return err
 							}
-							if err := write("<button type=\"button\" data-gothic-attr-113=\"disabled\""); err != nil {
+							if err := write("<button type=\"button\" data-gothic-attr-120=\"disabled\""); err != nil {
 								return err
 							}
 							if model.ApplySaving {
@@ -21088,7 +21727,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write(" data-gothic-on=\"191\""); err != nil {
+							if err := write(" data-gothic-on=\"199\""); err != nil {
 								return err
 							}
 							if err := write(" class=\"btn"); err != nil {
@@ -21106,7 +21745,7 @@ func App(model Model) gothic.Component {
 							if err := write("</button>"); err != nil {
 								return err
 							}
-							if err := write("<button type=\"button\" data-gothic-attr-114=\"disabled\""); err != nil {
+							if err := write("<button type=\"button\" data-gothic-attr-121=\"disabled\""); err != nil {
 								return err
 							}
 							if model.ApplySaving {
@@ -21114,7 +21753,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write(" data-gothic-on=\"192\""); err != nil {
+							if err := write(" data-gothic-on=\"200\""); err != nil {
 								return err
 							}
 							if err := write(" class=\"btn"); err != nil {
@@ -21133,10 +21772,10 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:261:else-->"); err != nil {
+							if err := write("<!--g:if:264:else-->"); err != nil {
 								return err
 							}
-							if err := write("<button type=\"button\" data-gothic-attr-115=\"disabled\""); err != nil {
+							if err := write("<button type=\"button\" data-gothic-attr-122=\"disabled\""); err != nil {
 								return err
 							}
 							if model.ApplySaving {
@@ -21144,7 +21783,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write(" data-gothic-on=\"193\""); err != nil {
+							if err := write(" data-gothic-on=\"201\""); err != nil {
 								return err
 							}
 							if err := write(" class=\"btn primary"); err != nil {
@@ -21156,11 +21795,11 @@ func App(model Model) gothic.Component {
 							if err := write(">"); err != nil {
 								return err
 							}
-							if err := write("<!--g:if:263:open-->"); err != nil {
+							if err := write("<!--g:if:266:open-->"); err != nil {
 								return err
 							}
 							if model.ApplySaving {
-								if err := write("<!--g:if:263:then-->"); err != nil {
+								if err := write("<!--g:if:266:then-->"); err != nil {
 									return err
 								}
 								if err := write("<span>"); err != nil {
@@ -21173,7 +21812,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							} else {
-								if err := write("<!--g:if:263:else-->"); err != nil {
+								if err := write("<!--g:if:266:else-->"); err != nil {
 									return err
 								}
 								if err := write("<span>"); err != nil {
@@ -21186,13 +21825,13 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write("<!--g:if:263:close-->"); err != nil {
+							if err := write("<!--g:if:266:close-->"); err != nil {
 								return err
 							}
 							if err := write("</button>"); err != nil {
 								return err
 							}
-							if err := write("<button type=\"button\" data-gothic-attr-116=\"disabled\""); err != nil {
+							if err := write("<button type=\"button\" data-gothic-attr-123=\"disabled\""); err != nil {
 								return err
 							}
 							if model.ApplySaving {
@@ -21200,7 +21839,7 @@ func App(model Model) gothic.Component {
 									return err
 								}
 							}
-							if err := write(" data-gothic-on=\"194\""); err != nil {
+							if err := write(" data-gothic-on=\"202\""); err != nil {
 								return err
 							}
 							if err := write(" class=\"btn"); err != nil {
@@ -21219,10 +21858,10 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						}
-						if err := write("<!--g:if:261:close-->"); err != nil {
+						if err := write("<!--g:if:264:close-->"); err != nil {
 							return err
 						}
-						if err := write("<button type=\"button\" data-gothic-on=\"195\""); err != nil {
+						if err := write("<button type=\"button\" data-gothic-on=\"203\""); err != nil {
 							return err
 						}
 						if err := write(" class=\"btn"); err != nil {
@@ -21243,14 +21882,14 @@ func App(model Model) gothic.Component {
 						if err := write("</div>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:264:open-->"); err != nil {
+						if err := write("<!--g:if:267:open-->"); err != nil {
 							return err
 						}
 						if model.ApplySession.URL != "" {
-							if err := write("<!--g:if:264:then-->"); err != nil {
+							if err := write("<!--g:if:267:then-->"); err != nil {
 								return err
 							}
-							if err := write("<a data-gothic-attr-117=\"href\""); err != nil {
+							if err := write("<a data-gothic-attr-124=\"href\""); err != nil {
 								return err
 							}
 							if err := write(" href=\""); err != nil {
@@ -21281,48 +21920,48 @@ func App(model Model) gothic.Component {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:264:else-->"); err != nil {
+							if err := write("<!--g:if:267:else-->"); err != nil {
 								return err
 							}
 						}
-						if err := write("<!--g:if:264:close-->"); err != nil {
+						if err := write("<!--g:if:267:close-->"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:if:251:close-->"); err != nil {
+					if err := write("<!--g:if:254:close-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:250:close-->"); err != nil {
+				if err := write("<!--g:if:253:close-->"); err != nil {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:248:else-->"); err != nil {
+				if err := write("<!--g:if:251:else-->"); err != nil {
 					return err
 				}
 			}
-			if err := write("<!--g:if:248:close-->"); err != nil {
+			if err := write("<!--g:if:251:close-->"); err != nil {
 				return err
 			}
 			if err := write("</aside>"); err != nil {
 				return err
 			}
 		} else {
-			if err := write("<!--g:if:245:else-->"); err != nil {
+			if err := write("<!--g:if:248:else-->"); err != nil {
 				return err
 			}
 		}
-		if err := write("<!--g:if:245:close-->"); err != nil {
+		if err := write("<!--g:if:248:close-->"); err != nil {
 			return err
 		}
-		if err := write("<!--g:if:265:open-->"); err != nil {
+		if err := write("<!--g:if:268:open-->"); err != nil {
 			return err
 		}
 		if model.CompanyOpen {
-			if err := write("<!--g:if:265:then-->"); err != nil {
+			if err := write("<!--g:if:268:then-->"); err != nil {
 				return err
 			}
-			if err := write("<div data-gothic-on=\"196\""); err != nil {
+			if err := write("<div data-gothic-on=\"204\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"drawer-backdrop"); err != nil {
@@ -21379,7 +22018,7 @@ func App(model Model) gothic.Component {
 			if err := write("</span>"); err != nil {
 				return err
 			}
-			if err := write("<button type=\"button\" data-gothic-on=\"197\""); err != nil {
+			if err := write("<button type=\"button\" data-gothic-on=\"205\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"btn ghost"); err != nil {
@@ -21400,11 +22039,11 @@ func App(model Model) gothic.Component {
 			if err := write("</div>"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:266:open-->"); err != nil {
+			if err := write("<!--g:if:269:open-->"); err != nil {
 				return err
 			}
 			if model.CompanyLoading {
-				if err := write("<!--g:if:266:then-->"); err != nil {
+				if err := write("<!--g:if:269:then-->"); err != nil {
 					return err
 				}
 				if err := write("<p"); err != nil {
@@ -21426,7 +22065,7 @@ func App(model Model) gothic.Component {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:266:else-->"); err != nil {
+				if err := write("<!--g:if:269:else-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -21447,23 +22086,23 @@ func App(model Model) gothic.Component {
 				if err := write("<h2>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:250:open-->"); err != nil {
+				if err := write("<!--g:text:257:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.Name))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:250:close-->"); err != nil {
+				if err := write("<!--g:text:257:close-->"); err != nil {
 					return err
 				}
 				if err := write("</h2>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:267:open-->"); err != nil {
+				if err := write("<!--g:if:270:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyDetail.AppliedLabel != "" {
-					if err := write("<!--g:if:267:then-->"); err != nil {
+					if err := write("<!--g:if:270:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -21478,31 +22117,31 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:251:open-->"); err != nil {
+					if err := write("<!--g:text:258:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.AppliedLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:251:close-->"); err != nil {
+					if err := write("<!--g:text:258:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:267:else-->"); err != nil {
+					if err := write("<!--g:if:270:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:267:close-->"); err != nil {
+				if err := write("<!--g:if:270:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:268:open-->"); err != nil {
+				if err := write("<!--g:if:271:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyDetail.HasOpen {
-					if err := write("<!--g:if:268:then-->"); err != nil {
+					if err := write("<!--g:if:271:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -21517,24 +22156,24 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:252:open-->"); err != nil {
+					if err := write("<!--g:text:259:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.OpenLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:252:close-->"); err != nil {
+					if err := write("<!--g:text:259:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:268:else-->"); err != nil {
+					if err := write("<!--g:if:271:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:268:close-->"); err != nil {
+				if err := write("<!--g:if:271:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
@@ -21555,13 +22194,13 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:253:open-->"); err != nil {
+				if err := write("<!--g:text:260:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.PostingLabel))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:253:close-->"); err != nil {
+				if err := write("<!--g:text:260:close-->"); err != nil {
 					return err
 				}
 				if err := write("</p>"); err != nil {
@@ -21579,29 +22218,29 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:254:open-->"); err != nil {
+				if err := write("<!--g:text:261:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.SeenLabel))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:254:close-->"); err != nil {
+				if err := write("<!--g:text:261:close-->"); err != nil {
 					return err
 				}
 				if err := write("</p>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:269:open-->"); err != nil {
+				if err := write("<!--g:if:272:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyDetail.HasWebsite {
-					if err := write("<!--g:if:269:then-->"); err != nil {
+					if err := write("<!--g:if:272:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p>"); err != nil {
 						return err
 					}
-					if err := write("<a data-gothic-attr-118=\"href\""); err != nil {
+					if err := write("<a data-gothic-attr-125=\"href\""); err != nil {
 						return err
 					}
 					if err := write(" href=\""); err != nil {
@@ -21616,13 +22255,13 @@ func App(model Model) gothic.Component {
 					if err := write(" target=\"_blank\" rel=\"noreferrer\">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:255:open-->"); err != nil {
+					if err := write("<!--g:text:262:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.CompanyDetail.Website))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:255:close-->"); err != nil {
+					if err := write("<!--g:text:262:close-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -21650,11 +22289,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:269:else-->"); err != nil {
+					if err := write("<!--g:if:272:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:269:close-->"); err != nil {
+				if err := write("<!--g:if:272:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -21702,7 +22341,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"url\" data-gothic-attr-119=\"value\""); err != nil {
+				if err := write("<input type=\"url\" data-gothic-attr-126=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -21714,7 +22353,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" placeholder=\"https://acme.example\" data-gothic-on=\"198\">"); err != nil {
+				if err := write(" placeholder=\"https://acme.example\" data-gothic-on=\"206\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -21735,7 +22374,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<textarea rows=\"6\" data-gothic-attr-120=\"value\""); err != nil {
+				if err := write("<textarea rows=\"6\" data-gothic-attr-127=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -21747,7 +22386,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" placeholder=\"Why you applied, who you spoke with, anything to remember.\" data-gothic-on=\"199\">"); err != nil {
+				if err := write(" placeholder=\"Why you applied, who you spoke with, anything to remember.\" data-gothic-on=\"207\">"); err != nil {
 					return err
 				}
 				if err := write("</textarea>"); err != nil {
@@ -21756,11 +22395,11 @@ func App(model Model) gothic.Component {
 				if err := write("</label>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:270:open-->"); err != nil {
+				if err := write("<!--g:if:273:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyMetaError != "" {
-					if err := write("<!--g:if:270:then-->"); err != nil {
+					if err := write("<!--g:if:273:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -21775,24 +22414,24 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:256:open-->"); err != nil {
+					if err := write("<!--g:text:263:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.CompanyMetaError))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:256:close-->"); err != nil {
+					if err := write("<!--g:text:263:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:270:else-->"); err != nil {
+					if err := write("<!--g:if:273:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:270:close-->"); err != nil {
+				if err := write("<!--g:if:273:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -21807,7 +22446,7 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<button type=\"button\" data-gothic-attr-121=\"disabled\""); err != nil {
+				if err := write("<button type=\"button\" data-gothic-attr-128=\"disabled\""); err != nil {
 					return err
 				}
 				if model.CompanyMetaSaving {
@@ -21815,7 +22454,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write(" data-gothic-on=\"200\""); err != nil {
+				if err := write(" data-gothic-on=\"208\""); err != nil {
 					return err
 				}
 				if err := write(" class=\"btn primary"); err != nil {
@@ -21827,11 +22466,11 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:271:open-->"); err != nil {
+				if err := write("<!--g:if:274:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyMetaSaving {
-					if err := write("<!--g:if:271:then-->"); err != nil {
+					if err := write("<!--g:if:274:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -21844,7 +22483,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:271:else-->"); err != nil {
+					if err := write("<!--g:if:274:else-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -21857,17 +22496,17 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write("<!--g:if:271:close-->"); err != nil {
+				if err := write("<!--g:if:274:close-->"); err != nil {
 					return err
 				}
 				if err := write("</button>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:272:open-->"); err != nil {
+				if err := write("<!--g:if:275:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyMetaDirty {
-					if err := write("<!--g:if:272:then-->"); err != nil {
+					if err := write("<!--g:if:275:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -21889,11 +22528,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:272:else-->"); err != nil {
+					if err := write("<!--g:if:275:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:272:close-->"); err != nil {
+				if err := write("<!--g:if:275:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
@@ -21953,7 +22592,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"text\" data-gothic-attr-122=\"value\""); err != nil {
+				if err := write("<input type=\"text\" data-gothic-attr-129=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -21965,17 +22604,17 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"201\">"); err != nil {
+				if err := write(" data-gothic-on=\"209\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:273:open-->"); err != nil {
+				if err := write("<!--g:if:276:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyRenameError != "" {
-					if err := write("<!--g:if:273:then-->"); err != nil {
+					if err := write("<!--g:if:276:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -21990,24 +22629,24 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:257:open-->"); err != nil {
+					if err := write("<!--g:text:264:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.CompanyRenameError))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:257:close-->"); err != nil {
+					if err := write("<!--g:text:264:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:273:else-->"); err != nil {
+					if err := write("<!--g:if:276:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:273:close-->"); err != nil {
+				if err := write("<!--g:if:276:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -22022,7 +22661,7 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<button type=\"button\" data-gothic-attr-123=\"disabled\""); err != nil {
+				if err := write("<button type=\"button\" data-gothic-attr-130=\"disabled\""); err != nil {
 					return err
 				}
 				if model.CompanyRenaming {
@@ -22030,7 +22669,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write(" data-gothic-on=\"202\""); err != nil {
+				if err := write(" data-gothic-on=\"210\""); err != nil {
 					return err
 				}
 				if err := write(" class=\"btn"); err != nil {
@@ -22042,11 +22681,11 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:274:open-->"); err != nil {
+				if err := write("<!--g:if:277:open-->"); err != nil {
 					return err
 				}
 				if model.CompanyRenaming {
-					if err := write("<!--g:if:274:then-->"); err != nil {
+					if err := write("<!--g:if:277:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -22059,7 +22698,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:274:else-->"); err != nil {
+					if err := write("<!--g:if:277:else-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -22072,7 +22711,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write("<!--g:if:274:close-->"); err != nil {
+				if err := write("<!--g:if:277:close-->"); err != nil {
 					return err
 				}
 				if err := write("</button>"); err != nil {
@@ -22084,11 +22723,11 @@ func App(model Model) gothic.Component {
 				if err := write("</div>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:275:open-->"); err != nil {
+				if err := write("<!--g:if:278:open-->"); err != nil {
 					return err
 				}
 				if len(model.CompanyDetail.Aliases) > 0 {
-					if err := write("<!--g:if:275:then-->"); err != nil {
+					if err := write("<!--g:if:278:then-->"); err != nil {
 						return err
 					}
 					if err := write("<div"); err != nil {
@@ -22124,7 +22763,7 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:each:29:open-->"); err != nil {
+					if err := write("<!--g:each:30:open-->"); err != nil {
 						return err
 					}
 					for _, alias := range model.CompanyDetail.Aliases {
@@ -22140,20 +22779,20 @@ func App(model Model) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:258:open-->"); err != nil {
+						if err := write("<!--g:text:265:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(alias))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:258:close-->"); err != nil {
+						if err := write("<!--g:text:265:close-->"); err != nil {
 							return err
 						}
 						if err := write("</span>"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:each:29:close-->"); err != nil {
+					if err := write("<!--g:each:30:close-->"); err != nil {
 						return err
 					}
 					if err := write("</div>"); err != nil {
@@ -22163,11 +22802,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:275:else-->"); err != nil {
+					if err := write("<!--g:if:278:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:275:close-->"); err != nil {
+				if err := write("<!--g:if:278:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -22191,11 +22830,11 @@ func App(model Model) gothic.Component {
 				if err := write("</h3>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:276:open-->"); err != nil {
+				if err := write("<!--g:if:279:open-->"); err != nil {
 					return err
 				}
 				if len(model.CompanyDetail.Postings) == 0 {
-					if err := write("<!--g:if:276:then-->"); err != nil {
+					if err := write("<!--g:if:279:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -22217,18 +22856,18 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:276:else-->"); err != nil {
+					if err := write("<!--g:if:279:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:276:close-->"); err != nil {
+				if err := write("<!--g:if:279:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:each:30:open-->"); err != nil {
+				if err := write("<!--g:each:31:open-->"); err != nil {
 					return err
 				}
 				for _, posting := range model.CompanyDetail.Postings {
-					if err := write("<a data-gothic-attr-124=\"href\""); err != nil {
+					if err := write("<a data-gothic-attr-131=\"href\""); err != nil {
 						return err
 					}
 					if err := write(" href=\""); err != nil {
@@ -22240,7 +22879,7 @@ func App(model Model) gothic.Component {
 					if err := write("\""); err != nil {
 						return err
 					}
-					if err := write(" data-gothic-on=\"203\""); err != nil {
+					if err := write(" data-gothic-on=\"211\""); err != nil {
 						return err
 					}
 					if err := write(" class=\"company-posting"); err != nil {
@@ -22273,13 +22912,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:259:open-->"); err != nil {
+					if err := write("<!--g:text:266:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).ApplicationStageLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:259:close-->"); err != nil {
+					if err := write("<!--g:text:266:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -22309,13 +22948,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:260:open-->"); err != nil {
+					if err := write("<!--g:text:267:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).DisplayTitle))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:260:close-->"); err != nil {
+					if err := write("<!--g:text:267:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -22333,13 +22972,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:261:open-->"); err != nil {
+					if err := write("<!--g:text:268:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).MetaLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:261:close-->"); err != nil {
+					if err := write("<!--g:text:268:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -22360,30 +22999,30 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:277:open-->"); err != nil {
+					if err := write("<!--g:if:280:open-->"); err != nil {
 						return err
 					}
 					if (posting).HasScore {
-						if err := write("<!--g:if:277:then-->"); err != nil {
+						if err := write("<!--g:if:280:then-->"); err != nil {
 							return err
 						}
 						if err := write("<span>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:262:open-->"); err != nil {
+						if err := write("<!--g:text:269:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(((posting).Score)))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:262:close-->"); err != nil {
+						if err := write("<!--g:text:269:close-->"); err != nil {
 							return err
 						}
 						if err := write("</span>"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:277:else-->"); err != nil {
+						if err := write("<!--g:if:280:else-->"); err != nil {
 							return err
 						}
 						if err := write("<span>"); err != nil {
@@ -22396,7 +23035,7 @@ func App(model Model) gothic.Component {
 							return err
 						}
 					}
-					if err := write("<!--g:if:277:close-->"); err != nil {
+					if err := write("<!--g:if:280:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -22406,35 +23045,35 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write("<!--g:each:30:close-->"); err != nil {
+				if err := write("<!--g:each:31:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
 					return err
 				}
 			}
-			if err := write("<!--g:if:266:close-->"); err != nil {
+			if err := write("<!--g:if:269:close-->"); err != nil {
 				return err
 			}
 			if err := write("</aside>"); err != nil {
 				return err
 			}
 		} else {
-			if err := write("<!--g:if:265:else-->"); err != nil {
+			if err := write("<!--g:if:268:else-->"); err != nil {
 				return err
 			}
 		}
-		if err := write("<!--g:if:265:close-->"); err != nil {
+		if err := write("<!--g:if:268:close-->"); err != nil {
 			return err
 		}
-		if err := write("<!--g:if:278:open-->"); err != nil {
+		if err := write("<!--g:if:281:open-->"); err != nil {
 			return err
 		}
 		if model.RecruiterOpen {
-			if err := write("<!--g:if:278:then-->"); err != nil {
+			if err := write("<!--g:if:281:then-->"); err != nil {
 				return err
 			}
-			if err := write("<div data-gothic-on=\"204\""); err != nil {
+			if err := write("<div data-gothic-on=\"212\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"drawer-backdrop"); err != nil {
@@ -22491,7 +23130,7 @@ func App(model Model) gothic.Component {
 			if err := write("</span>"); err != nil {
 				return err
 			}
-			if err := write("<button type=\"button\" data-gothic-on=\"205\""); err != nil {
+			if err := write("<button type=\"button\" data-gothic-on=\"213\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"btn ghost"); err != nil {
@@ -22512,11 +23151,11 @@ func App(model Model) gothic.Component {
 			if err := write("</div>"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:279:open-->"); err != nil {
+			if err := write("<!--g:if:282:open-->"); err != nil {
 				return err
 			}
 			if model.RecruiterLoading {
-				if err := write("<!--g:if:279:then-->"); err != nil {
+				if err := write("<!--g:if:282:then-->"); err != nil {
 					return err
 				}
 				if err := write("<p"); err != nil {
@@ -22538,7 +23177,7 @@ func App(model Model) gothic.Component {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:279:else-->"); err != nil {
+				if err := write("<!--g:if:282:else-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -22559,23 +23198,23 @@ func App(model Model) gothic.Component {
 				if err := write("<h2>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:263:open-->"); err != nil {
+				if err := write("<!--g:text:270:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.Name))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:263:close-->"); err != nil {
+				if err := write("<!--g:text:270:close-->"); err != nil {
 					return err
 				}
 				if err := write("</h2>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:280:open-->"); err != nil {
+				if err := write("<!--g:if:283:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterDetail.Agency != "" {
-					if err := write("<!--g:if:280:then-->"); err != nil {
+					if err := write("<!--g:if:283:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -22590,31 +23229,31 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:264:open-->"); err != nil {
+					if err := write("<!--g:text:271:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.Agency))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:264:close-->"); err != nil {
+					if err := write("<!--g:text:271:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:280:else-->"); err != nil {
+					if err := write("<!--g:if:283:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:280:close-->"); err != nil {
+				if err := write("<!--g:if:283:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:281:open-->"); err != nil {
+				if err := write("<!--g:if:284:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterDetail.HasOpen {
-					if err := write("<!--g:if:281:then-->"); err != nil {
+					if err := write("<!--g:if:284:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -22629,24 +23268,24 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:265:open-->"); err != nil {
+					if err := write("<!--g:text:272:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.OpenLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:265:close-->"); err != nil {
+					if err := write("<!--g:text:272:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:281:else-->"); err != nil {
+					if err := write("<!--g:if:284:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:281:close-->"); err != nil {
+				if err := write("<!--g:if:284:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
@@ -22667,13 +23306,13 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:266:open-->"); err != nil {
+				if err := write("<!--g:text:273:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.PostingLabel))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:266:close-->"); err != nil {
+				if err := write("<!--g:text:273:close-->"); err != nil {
 					return err
 				}
 				if err := write("</p>"); err != nil {
@@ -22691,26 +23330,26 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:267:open-->"); err != nil {
+				if err := write("<!--g:text:274:open-->"); err != nil {
 					return err
 				}
 				if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.SeenLabel))); err != nil {
 					return err
 				}
-				if err := write("<!--g:text:267:close-->"); err != nil {
+				if err := write("<!--g:text:274:close-->"); err != nil {
 					return err
 				}
 				if err := write("</p>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:282:open-->"); err != nil {
+				if err := write("<!--g:if:285:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterDetail.HasURL {
-					if err := write("<!--g:if:282:then-->"); err != nil {
+					if err := write("<!--g:if:285:then-->"); err != nil {
 						return err
 					}
-					if err := write("<a data-gothic-attr-125=\"href\""); err != nil {
+					if err := write("<a data-gothic-attr-132=\"href\""); err != nil {
 						return err
 					}
 					if err := write(" href=\""); err != nil {
@@ -22725,13 +23364,13 @@ func App(model Model) gothic.Component {
 					if err := write(" target=\"_blank\" rel=\"noreferrer\">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:268:open-->"); err != nil {
+					if err := write("<!--g:text:275:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.RecruiterDetail.URL))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:268:close-->"); err != nil {
+					if err := write("<!--g:text:275:close-->"); err != nil {
 						return err
 					}
 					if err := write("<span"); err != nil {
@@ -22756,11 +23395,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:282:else-->"); err != nil {
+					if err := write("<!--g:if:285:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:282:close-->"); err != nil {
+				if err := write("<!--g:if:285:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -22775,7 +23414,7 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<button type=\"button\" data-gothic-on=\"206\""); err != nil {
+				if err := write("<button type=\"button\" data-gothic-on=\"214\""); err != nil {
 					return err
 				}
 				if err := write(" class=\"btn primary"); err != nil {
@@ -22841,7 +23480,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"text\" data-gothic-attr-126=\"value\""); err != nil {
+				if err := write("<input type=\"text\" data-gothic-attr-133=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -22853,7 +23492,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"207\">"); err != nil {
+				if err := write(" data-gothic-on=\"215\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -22871,7 +23510,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"text\" data-gothic-attr-127=\"value\""); err != nil {
+				if err := write("<input type=\"text\" data-gothic-attr-134=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -22883,7 +23522,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"208\">"); err != nil {
+				if err := write(" data-gothic-on=\"216\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -22916,7 +23555,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"email\" data-gothic-attr-128=\"value\""); err != nil {
+				if err := write("<input type=\"email\" data-gothic-attr-135=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -22928,7 +23567,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"209\">"); err != nil {
+				if err := write(" data-gothic-on=\"217\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -22946,7 +23585,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"text\" data-gothic-attr-129=\"value\""); err != nil {
+				if err := write("<input type=\"text\" data-gothic-attr-136=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -22958,7 +23597,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"210\">"); err != nil {
+				if err := write(" data-gothic-on=\"218\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -22979,7 +23618,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<input type=\"url\" data-gothic-attr-130=\"value\""); err != nil {
+				if err := write("<input type=\"url\" data-gothic-attr-137=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -22991,7 +23630,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"211\">"); err != nil {
+				if err := write(" data-gothic-on=\"219\">"); err != nil {
 					return err
 				}
 				if err := write("</label>"); err != nil {
@@ -23009,7 +23648,7 @@ func App(model Model) gothic.Component {
 				if err := write("</span>"); err != nil {
 					return err
 				}
-				if err := write("<textarea rows=\"4\" data-gothic-attr-131=\"value\""); err != nil {
+				if err := write("<textarea rows=\"4\" data-gothic-attr-138=\"value\""); err != nil {
 					return err
 				}
 				if err := write(" value=\""); err != nil {
@@ -23021,7 +23660,7 @@ func App(model Model) gothic.Component {
 				if err := write("\""); err != nil {
 					return err
 				}
-				if err := write(" data-gothic-on=\"212\">"); err != nil {
+				if err := write(" data-gothic-on=\"220\">"); err != nil {
 					return err
 				}
 				if err := write("</textarea>"); err != nil {
@@ -23030,11 +23669,11 @@ func App(model Model) gothic.Component {
 				if err := write("</label>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:283:open-->"); err != nil {
+				if err := write("<!--g:if:286:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterError != "" {
-					if err := write("<!--g:if:283:then-->"); err != nil {
+					if err := write("<!--g:if:286:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -23049,31 +23688,31 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:269:open-->"); err != nil {
+					if err := write("<!--g:text:276:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(model.RecruiterError))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:269:close-->"); err != nil {
+					if err := write("<!--g:text:276:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:283:else-->"); err != nil {
+					if err := write("<!--g:if:286:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:283:close-->"); err != nil {
+				if err := write("<!--g:if:286:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:284:open-->"); err != nil {
+				if err := write("<!--g:if:287:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterDirty {
-					if err := write("<!--g:if:284:then-->"); err != nil {
+					if err := write("<!--g:if:287:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -23095,11 +23734,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:284:else-->"); err != nil {
+					if err := write("<!--g:if:287:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:284:close-->"); err != nil {
+				if err := write("<!--g:if:287:close-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -23114,7 +23753,7 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<button type=\"button\" data-gothic-attr-132=\"disabled\""); err != nil {
+				if err := write("<button type=\"button\" data-gothic-attr-139=\"disabled\""); err != nil {
 					return err
 				}
 				if model.RecruiterSaving {
@@ -23122,7 +23761,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write(" data-gothic-on=\"213\""); err != nil {
+				if err := write(" data-gothic-on=\"221\""); err != nil {
 					return err
 				}
 				if err := write(" class=\"btn primary"); err != nil {
@@ -23134,11 +23773,11 @@ func App(model Model) gothic.Component {
 				if err := write(">"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:285:open-->"); err != nil {
+				if err := write("<!--g:if:288:open-->"); err != nil {
 					return err
 				}
 				if model.RecruiterSaving {
-					if err := write("<!--g:if:285:then-->"); err != nil {
+					if err := write("<!--g:if:288:then-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -23151,7 +23790,7 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:285:else-->"); err != nil {
+					if err := write("<!--g:if:288:else-->"); err != nil {
 						return err
 					}
 					if err := write("<span>"); err != nil {
@@ -23164,13 +23803,13 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write("<!--g:if:285:close-->"); err != nil {
+				if err := write("<!--g:if:288:close-->"); err != nil {
 					return err
 				}
 				if err := write("</button>"); err != nil {
 					return err
 				}
-				if err := write("<button type=\"button\" data-gothic-on=\"214\""); err != nil {
+				if err := write("<button type=\"button\" data-gothic-on=\"222\""); err != nil {
 					return err
 				}
 				if err := write(" class=\"btn danger"); err != nil {
@@ -23191,11 +23830,11 @@ func App(model Model) gothic.Component {
 				if err := write("</div>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:286:open-->"); err != nil {
+				if err := write("<!--g:if:289:open-->"); err != nil {
 					return err
 				}
 				if model.ConfirmDeleteRecruiterID == model.RecruiterDetail.ID {
-					if err := write("<!--g:if:286:then-->"); err != nil {
+					if err := write("<!--g:if:289:then-->"); err != nil {
 						return err
 					}
 					if err := write("<div"); err != nil {
@@ -23219,7 +23858,7 @@ func App(model Model) gothic.Component {
 					if err := write("</span>"); err != nil {
 						return err
 					}
-					if err := write("<button type=\"button\" data-gothic-on=\"215\""); err != nil {
+					if err := write("<button type=\"button\" data-gothic-on=\"223\""); err != nil {
 						return err
 					}
 					if err := write(" class=\"btn danger"); err != nil {
@@ -23237,7 +23876,7 @@ func App(model Model) gothic.Component {
 					if err := write("</button>"); err != nil {
 						return err
 					}
-					if err := write("<button type=\"button\" data-gothic-on=\"216\""); err != nil {
+					if err := write("<button type=\"button\" data-gothic-on=\"224\""); err != nil {
 						return err
 					}
 					if err := write(" class=\"btn"); err != nil {
@@ -23259,11 +23898,11 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:286:else-->"); err != nil {
+					if err := write("<!--g:if:289:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:286:close-->"); err != nil {
+				if err := write("<!--g:if:289:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
@@ -23290,11 +23929,11 @@ func App(model Model) gothic.Component {
 				if err := write("</h3>"); err != nil {
 					return err
 				}
-				if err := write("<!--g:if:287:open-->"); err != nil {
+				if err := write("<!--g:if:290:open-->"); err != nil {
 					return err
 				}
 				if len(model.RecruiterDetail.Postings) == 0 {
-					if err := write("<!--g:if:287:then-->"); err != nil {
+					if err := write("<!--g:if:290:then-->"); err != nil {
 						return err
 					}
 					if err := write("<p"); err != nil {
@@ -23316,18 +23955,18 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				} else {
-					if err := write("<!--g:if:287:else-->"); err != nil {
+					if err := write("<!--g:if:290:else-->"); err != nil {
 						return err
 					}
 				}
-				if err := write("<!--g:if:287:close-->"); err != nil {
+				if err := write("<!--g:if:290:close-->"); err != nil {
 					return err
 				}
-				if err := write("<!--g:each:31:open-->"); err != nil {
+				if err := write("<!--g:each:32:open-->"); err != nil {
 					return err
 				}
 				for _, posting := range model.RecruiterDetail.Postings {
-					if err := write("<a data-gothic-attr-133=\"href\""); err != nil {
+					if err := write("<a data-gothic-attr-140=\"href\""); err != nil {
 						return err
 					}
 					if err := write(" href=\""); err != nil {
@@ -23339,7 +23978,7 @@ func App(model Model) gothic.Component {
 					if err := write("\""); err != nil {
 						return err
 					}
-					if err := write(" data-gothic-on=\"217\""); err != nil {
+					if err := write(" data-gothic-on=\"225\""); err != nil {
 						return err
 					}
 					if err := write(" class=\"company-posting"); err != nil {
@@ -23372,13 +24011,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:270:open-->"); err != nil {
+					if err := write("<!--g:text:277:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).ApplicationStageLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:270:close-->"); err != nil {
+					if err := write("<!--g:text:277:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -23408,13 +24047,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:271:open-->"); err != nil {
+					if err := write("<!--g:text:278:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).DisplayTitle))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:271:close-->"); err != nil {
+					if err := write("<!--g:text:278:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -23432,13 +24071,13 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:272:open-->"); err != nil {
+					if err := write("<!--g:text:279:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint((posting).MetaLabel))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:272:close-->"); err != nil {
+					if err := write("<!--g:text:279:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -23459,30 +24098,30 @@ func App(model Model) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:288:open-->"); err != nil {
+					if err := write("<!--g:if:291:open-->"); err != nil {
 						return err
 					}
 					if (posting).HasScore {
-						if err := write("<!--g:if:288:then-->"); err != nil {
+						if err := write("<!--g:if:291:then-->"); err != nil {
 							return err
 						}
 						if err := write("<span>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:273:open-->"); err != nil {
+						if err := write("<!--g:text:280:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(((posting).Score)))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:273:close-->"); err != nil {
+						if err := write("<!--g:text:280:close-->"); err != nil {
 							return err
 						}
 						if err := write("</span>"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:288:else-->"); err != nil {
+						if err := write("<!--g:if:291:else-->"); err != nil {
 							return err
 						}
 						if err := write("<span>"); err != nil {
@@ -23495,7 +24134,7 @@ func App(model Model) gothic.Component {
 							return err
 						}
 					}
-					if err := write("<!--g:if:288:close-->"); err != nil {
+					if err := write("<!--g:if:291:close-->"); err != nil {
 						return err
 					}
 					if err := write("</span>"); err != nil {
@@ -23505,25 +24144,25 @@ func App(model Model) gothic.Component {
 						return err
 					}
 				}
-				if err := write("<!--g:each:31:close-->"); err != nil {
+				if err := write("<!--g:each:32:close-->"); err != nil {
 					return err
 				}
 				if err := write("</div>"); err != nil {
 					return err
 				}
 			}
-			if err := write("<!--g:if:279:close-->"); err != nil {
+			if err := write("<!--g:if:282:close-->"); err != nil {
 				return err
 			}
 			if err := write("</aside>"); err != nil {
 				return err
 			}
 		} else {
-			if err := write("<!--g:if:278:else-->"); err != nil {
+			if err := write("<!--g:if:281:else-->"); err != nil {
 				return err
 			}
 		}
-		if err := write("<!--g:if:278:close-->"); err != nil {
+		if err := write("<!--g:if:281:close-->"); err != nil {
 			return err
 		}
 		if err := write("</div>"); err != nil {
@@ -23744,6 +24383,28 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 	})
 	s.RegisterProcedure("RateAll", func(ctx context.Context, body []byte) (any, error) {
 		return impl.RateAll(ctx)
+	})
+	s.RegisterProcedure("PreviewRerate", func(ctx context.Context, body []byte) (any, error) {
+		var arg0 string
+		var arg1 string
+		var arg2 string
+		var arg3 bool
+		var arg4 bool
+		if err := gothic.UnmarshalArgs(body, &arg0, &arg1, &arg2, &arg3, &arg4); err != nil {
+			return nil, err
+		}
+		return impl.PreviewRerate(ctx, arg0, arg1, arg2, arg3, arg4)
+	})
+	s.RegisterProcedure("RerateMatching", func(ctx context.Context, body []byte) (any, error) {
+		var arg0 string
+		var arg1 string
+		var arg2 string
+		var arg3 bool
+		var arg4 bool
+		if err := gothic.UnmarshalArgs(body, &arg0, &arg1, &arg2, &arg3, &arg4); err != nil {
+			return nil, err
+		}
+		return impl.RerateMatching(ctx, arg0, arg1, arg2, arg3, arg4)
 	})
 	s.RegisterProcedure("RetryFailed", func(ctx context.Context, body []byte) (any, error) {
 		return impl.RetryFailed(ctx)
@@ -24041,6 +24702,16 @@ func RecheckAllATS() (int64, error) {
 // RateAll is the client-side stub for the RateAll procedure.
 func RateAll() (int, error) {
 	panic("gothic: RateAll is a client-only procedure")
+}
+
+// PreviewRerate is the client-side stub for the PreviewRerate procedure.
+func PreviewRerate(source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (app.ReratePreview, error) {
+	panic("gothic: PreviewRerate is a client-only procedure")
+}
+
+// RerateMatching is the client-side stub for the RerateMatching procedure.
+func RerateMatching(source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (int, error) {
+	panic("gothic: RerateMatching is a client-only procedure")
 }
 
 // RetryFailed is the client-side stub for the RetryFailed procedure.

@@ -163,6 +163,20 @@ func (p procedures) RetryFailed(ctx context.Context) (int, error) {
 	return p.app.RetryFailed(ctx)
 }
 
+func (p procedures) PreviewRerate(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (app.ReratePreview, error) {
+	return p.app.PreviewRerate(ctx, app.RerateQuery{
+		Source: source, PostedFrom: postedFrom, PostedTo: postedTo,
+		OnlyJobPostings: onlyJobPostings, IncludeHidden: includeHidden,
+	})
+}
+
+func (p procedures) RerateMatching(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (int, error) {
+	return p.app.RerateMatching(ctx, app.RerateQuery{
+		Source: source, PostedFrom: postedFrom, PostedTo: postedTo,
+		OnlyJobPostings: onlyJobPostings, IncludeHidden: includeHidden,
+	})
+}
+
 func (p procedures) DeletePosting(ctx context.Context, id int64) error {
 	return p.app.DeletePosting(ctx, id)
 }

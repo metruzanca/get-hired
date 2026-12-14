@@ -114,7 +114,7 @@ func TestPagesRender(t *testing.T) {
 		t.Fatalf("application id = %d", application.ID)
 	}
 	body = ts.Body(ts.Get("/settings"))
-	for _, want := range []string{"OpenRouter", "Master resume", "Matching notes", "Matching preferences"} {
+	for _, want := range []string{"OpenRouter", "Master resume", "Matching notes", "Matching preferences", "Re-rate matching postings"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("settings page missing %q", want)
 		}
@@ -234,6 +234,59 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 	if snap.Settings.MatchingNotes != "Side projects: homelab" {
 		t.Fatalf("matching notes = %q", snap.Settings.MatchingNotes)
+	}
+}
+
+func TestRerateProcedures(t *testing.T) {
+	a, st := testApplication(t)
+	ctx := context.Background()
+	postings, err := st.ListPostings(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := postings[0].ID
+	rating := domain.Rating{
+		IsJobPosting: true, Score: 80, Verdict: "strong_match", Summary: "Fit",
+		Extracted: domain.Extracted{Company: "Acme", Role: "Backend Engineer"},
+	}
+	if err := st.CompleteRating(ctx, id, rating, `{}`, "test-model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+
+	s := gothic.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	ts := gothicest.NewTestServer(t, s)
+	now := time.Now()
+	from := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Format("2006-01-02")
+
+	raw, err := ts.Call("PreviewRerate", "hn-whoishiring", from, "", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var preview app.ReratePreview
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if preview.Total != 1 || preview.WillQueue != 1 {
+		t.Fatalf("preview = %+v", preview)
+	}
+	raw, err = ts.Call("RerateMatching", "hn-whoishiring", from, "", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var queued int
+	if err := json.Unmarshal(raw, &queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 1 {
+		t.Fatalf("queued = %d", queued)
+	}
+	posting, err := st.GetPosting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if posting.RatingStatus != domain.RatingPending {
+		t.Fatalf("rating status = %q", posting.RatingStatus)
 	}
 }
 

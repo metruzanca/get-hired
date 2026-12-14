@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/gothic"
@@ -211,6 +212,16 @@ type Model struct {
 	TestRunning         bool
 	TestResult          app.KeyTest
 
+	RerateSources       []app.SourceChoice
+	RerateSource        string
+	RerateFrom          string
+	RerateTo            string
+	RerateOnlyJobs      bool
+	RerateIncludeHidden bool
+	ReratePreview       app.ReratePreview
+	ReratePreviewError  string
+	ConfirmRerate       bool
+
 	ConfirmDeletePostingID int64
 	ConfirmRateAll        bool
 	DraggingID            int64
@@ -302,6 +313,17 @@ type ATSRecheckAllClicked struct{}
 type RateAllClicked struct{}
 type RateAllConfirmed struct{}
 type RateAllCancelled struct{}
+type RerateSourceChanged struct{ Source string }
+type RerateFromChanged struct{ Date string }
+type RerateToChanged struct{ Date string }
+type RerateOnlyJobsChanged struct{ Checked bool }
+type RerateIncludeHiddenChanged struct{ Checked bool }
+type ReratePreviewLoaded struct{ Preview app.ReratePreview }
+type ReratePreviewFailed struct{ Message string }
+type RerateMatchingClicked struct{}
+type RerateMatchingConfirmed struct{}
+type RerateMatchingCancelled struct{}
+type RerateQueued struct{ Count int }
 type RetryFailedClicked struct{}
 type DeletePostingClicked struct{ ID int64 }
 type DeletePostingConfirmed struct{ ID int64 }
@@ -458,6 +480,8 @@ type Procedures interface {
 	RecheckPostingATS(ctx context.Context, id int64) error
 	RecheckAllATS(ctx context.Context) (int64, error)
 	RateAll(ctx context.Context) (int, error)
+	PreviewRerate(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (app.ReratePreview, error)
+	RerateMatching(ctx context.Context, source string, postedFrom string, postedTo string, onlyJobPostings bool, includeHidden bool) (int, error)
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
 	PastePosting(ctx context.Context, text string, recruiterID int64) (app.PasteResult, error)
@@ -482,12 +506,18 @@ type Procedures interface {
 func NewModel(a *app.App, path string) Model {
 	ctx := context.Background()
 	m := Model{
-		CompanyFilter:  "all",
+		CompanyFilter:   "all",
 		RecruiterFilter: "all",
-		PostingsFilter: "jobs",
-		MeetingKind:    "call",
-		MeetingStatus:  "scheduled",
+		PostingsFilter:  "jobs",
+		MeetingKind:     "call",
+		MeetingStatus:   "scheduled",
 	}
+	rerate := app.DefaultRerateQuery(time.Now())
+	m.RerateSource = rerate.Source
+	m.RerateFrom = rerate.PostedFrom
+	m.RerateTo = rerate.PostedTo
+	m.RerateOnlyJobs = rerate.OnlyJobPostings
+	m.RerateIncludeHidden = rerate.IncludeHidden
 	route, err := a.Route(ctx, path)
 	if err != nil {
 		m.ErrorMessage = err.Error()
@@ -526,7 +556,26 @@ func NewModel(a *app.App, path string) Model {
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
 	m.SettingsMatchingNotes = snap.Settings.MatchingNotes
 	m.SettingsPreferences = snap.Settings.Preferences
+	m.RerateSources = app.RerateSourceChoices(snap.Sources)
+	if preview, err := a.PreviewRerate(ctx, app.RerateQuery{
+		Source: m.RerateSource, PostedFrom: m.RerateFrom, PostedTo: m.RerateTo,
+		OnlyJobPostings: m.RerateOnlyJobs, IncludeHidden: m.RerateIncludeHidden,
+	}); err != nil {
+		m.ReratePreviewError = err.Error()
+	} else {
+		m.ReratePreview = preview
+	}
 	return m
+}
+
+func previewRerateCmd(source, from, to string, onlyJobs, includeHidden bool) gothic.Cmd {
+	return func() gothic.Msg {
+		preview, err := PreviewRerate(source, from, to, onlyJobs, includeHidden)
+		if err != nil {
+			return ReratePreviewFailed{Message: err.Error()}
+		}
+		return ReratePreviewLoaded{Preview: preview}
+	}
 }
 
 func loadSnapshot() gothic.Msg {
@@ -653,6 +702,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterStats = msg.Data.RecruiterStats
 		m.Stats = msg.Data.Stats
 		m.Sources = msg.Data.Sources
+		m.RerateSources = app.RerateSourceChoices(msg.Data.Sources)
 		m.Plugins = msg.Data.Plugins
 		m.PluginDir = msg.Data.PluginDir
 		m.PluginDirErr = msg.Data.PluginDirErr
@@ -1837,7 +1887,73 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			},
 			loadSnapshot,
 		)
+	case RerateSourceChanged:
+		m.RerateSource = msg.Source
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateFromChanged:
+		m.RerateFrom = msg.Date
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateToChanged:
+		m.RerateTo = msg.Date
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateOnlyJobsChanged:
+		m.RerateOnlyJobs = msg.Checked
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case RerateIncludeHiddenChanged:
+		m.RerateIncludeHidden = msg.Checked
+		m.ConfirmRerate = false
+		m.ReratePreviewError = ""
+		return m, previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden)
+	case ReratePreviewLoaded:
+		m.ReratePreview = msg.Preview
+		m.ReratePreviewError = ""
+	case ReratePreviewFailed:
+		m.ReratePreview = app.ReratePreview{}
+		m.ReratePreviewError = msg.Message
+	case RerateMatchingClicked:
+		m.ConfirmRateAll = false
+		if m.ReratePreview.WillQueue > 0 {
+			m.ConfirmRerate = true
+		}
+	case RerateMatchingCancelled:
+		m.ConfirmRerate = false
+	case RerateMatchingConfirmed:
+		source := m.RerateSource
+		from := m.RerateFrom
+		to := m.RerateTo
+		onlyJobs := m.RerateOnlyJobs
+		includeHidden := m.RerateIncludeHidden
+		m.ConfirmRerate = false
+		m.Flash = ""
+		m.ErrorMessage = ""
+		return m, func() gothic.Msg {
+			n, err := RerateMatching(source, from, to, onlyJobs, includeHidden)
+			if err != nil {
+				return ActionFailed{Message: err.Error()}
+			}
+			return RerateQueued{Count: n}
+		}
+	case RerateQueued:
+		if msg.Count == 0 {
+			m.Flash = "No matching postings were queued for re-rating."
+		} else {
+			m.Flash = fmt.Sprintf("Queued %d matching postings for re-rating.", msg.Count)
+		}
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			previewRerateCmd(m.RerateSource, m.RerateFrom, m.RerateTo, m.RerateOnlyJobs, m.RerateIncludeHidden),
+			loadSnapshot,
+		)
 	case RateAllClicked:
+		m.ConfirmRerate = false
 		m.ConfirmRateAll = true
 	case RateAllConfirmed:
 		m.ConfirmRateAll = false
@@ -3246,7 +3362,7 @@ view App(model Model) {
 
 				<div class="panel">
 					<h2>Matching notes</h2>
-					<p class="meta">Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate all to apply them to existing postings.</p>
+					<p class="meta">Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate matching or Re-rate all to apply them to existing postings.</p>
 					<textarea rows="6" value={ model.SettingsMatchingNotes } oninput={ SettingsMatchingNotesChanged{Text: event.target.value} } placeholder="Side projects: built a Rust job queue, ran a homelab with Kubernetes, contributed to an open-source SQLite tool."></textarea>
 				</div>
 
@@ -3262,6 +3378,57 @@ view App(model Model) {
 					if model.Settings.UsageLabel != "" {
 						<p class="meta">{ model.Settings.UsageLabel }</p>
 					}
+
+					<h3>Re-rate matching postings</h3>
+					<p class="meta">Filter by source and posting date. Defaults to Hacker News postings from the first of the current month. Only done, failed, or skipped postings are queued; pending and running postings are left alone.</p>
+					<div class="form-row">
+						<label>
+							<span>Source</span>
+							<select onchange={ RerateSourceChanged{Source: event.target.value} }>
+								for _, source := range model.RerateSources {
+									<option value={ source.ID } selected={ source.ID == model.RerateSource }>{ source.Label }</option>
+								}
+							</select>
+						</label>
+						<label>
+							<span>Posted from</span>
+							<input type="date" value={ model.RerateFrom } onchange={ RerateFromChanged{Date: event.target.value} } />
+						</label>
+						<label>
+							<span>Posted to</span>
+							<input type="date" value={ model.RerateTo } onchange={ RerateToChanged{Date: event.target.value} } />
+						</label>
+					</div>
+					<div class="form-row">
+						<label class="check inline-check">
+							<input type="checkbox" checked={ model.RerateOnlyJobs } onchange={ RerateOnlyJobsChanged{Checked: event.target.checked} } />
+							<span>Only postings classified as jobs</span>
+						</label>
+						<label class="check inline-check">
+							<input type="checkbox" checked={ model.RerateIncludeHidden } onchange={ RerateIncludeHiddenChanged{Checked: event.target.checked} } />
+							<span>Include hidden postings</span>
+						</label>
+					</div>
+					if model.ReratePreviewError != "" {
+						<p class="error-text">{ model.ReratePreviewError }</p>
+					} else if model.ReratePreview.Total == 0 {
+						<p class="hint">No postings match these filters.</p>
+					} else {
+						<p class="meta">{ model.ReratePreview.Total } postings match. { model.ReratePreview.WillQueue } will be queued; { model.ReratePreview.Pending + model.ReratePreview.Running } are already pending or running.</p>
+					}
+					if model.ConfirmRerate {
+						<div class="confirm">
+							<span>Re-rate { model.ReratePreview.WillQueue } matching postings? This sends them to OpenRouter again and can cost money. Scores may change, and auto-add can create new To apply applications.</span>
+							<button type="button" class="btn danger" onclick={ RerateMatchingConfirmed{} }>Re-rate { model.ReratePreview.WillQueue } postings</button>
+							<button type="button" class="btn" onclick={ RerateMatchingCancelled{} }>Cancel</button>
+						</div>
+					} else {
+						<div class="row-actions">
+							<button type="button" class="btn" onclick={ RerateMatchingClicked{} } disabled={ model.ReratePreview.WillQueue == 0 }>Re-rate matching</button>
+						</div>
+					}
+
+					<h3>All postings</h3>
 					if model.ConfirmRateAll {
 						<div class="confirm">
 							<span>Re-rate every posting? This sends every posting to OpenRouter again and can cost money.</span>

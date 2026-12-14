@@ -19,8 +19,10 @@ type PostingFilter struct {
 	IsJobPosting *bool
 	MinScore     *int
 	MaxScore     *int
-	Visibility   string // exclude (default), include, only
-	Sort         string // score (default), newest, posted, title
+	PostedFrom   time.Time // inclusive; zero is unbounded
+	PostedTo     time.Time // exclusive; zero is unbounded
+	Visibility   string    // exclude (default), include, only
+	Sort         string    // score (default), newest, posted, title
 }
 
 // SearchPostings returns filtered postings in a deterministic order.
@@ -68,6 +70,14 @@ func (s *Store) SearchPostings(ctx context.Context, filter PostingFilter, limit,
 	if filter.MaxScore != nil {
 		where = append(where, "p.score <= ?")
 		args = append(args, *filter.MaxScore)
+	}
+	if !filter.PostedFrom.IsZero() {
+		where = append(where, "COALESCE(NULLIF(p.posted_at, ''), p.created_at) >= ?")
+		args = append(args, dbTime(filter.PostedFrom))
+	}
+	if !filter.PostedTo.IsZero() {
+		where = append(where, "COALESCE(NULLIF(p.posted_at, ''), p.created_at) < ?")
+		args = append(args, dbTime(filter.PostedTo))
 	}
 	for _, token := range filter.Tokens {
 		token = strings.ToLower(strings.TrimSpace(token))

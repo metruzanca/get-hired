@@ -144,6 +144,16 @@ func addWriteTool[In, Out any](server *sdk.Server, tool *sdk.Tool, idempotent bo
 	sdk.AddTool(server, tool, handler)
 }
 
+func addCostlyWriteTool[In, Out any](server *sdk.Server, tool *sdk.Tool, handler sdk.ToolHandlerFor[In, Out]) {
+	tool.Annotations = &sdk.ToolAnnotations{
+		ReadOnlyHint:    false,
+		DestructiveHint: boolPtr(true),
+		IdempotentHint:  false,
+		OpenWorldHint:   boolPtr(true),
+	}
+	sdk.AddTool(server, tool, handler)
+}
+
 func toolResult[Out any](out Out, err error) (*sdk.CallToolResult, Out, error) {
 	return nil, out, err
 }

@@ -72,6 +72,7 @@ func registerWriteTools(server *sdk.Server, application *app.App) {
 	})
 
 	registerMatchingNotesWriteTools(server, application)
+	registerRerateWriteTool(server, application)
 }
 
 type addPostingInput struct {
