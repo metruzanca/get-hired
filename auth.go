@@ -113,6 +113,12 @@ func (a *authGate) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		if path == "/mcp" {
+			// The MCP endpoint authenticates every request with its own bearer
+			// token. Browser session cookies must not authorize it.
+			next.ServeHTTP(w, r)
+			return
+		}
 		if publicAsset(path) {
 			next.ServeHTTP(w, r)
 			return

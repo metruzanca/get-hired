@@ -18,6 +18,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/domain"
+	mcpserver "github.com/metruzanca/get-hired/internal/mcp"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
@@ -339,6 +340,7 @@ func main() {
 		s.Use(newAuthGate(username, password, assetHref("/style.css", styleCSS)).middleware)
 	}
 	RegisterProcedures(s, procedures{app: application})
+	s.Handle("/mcp", mcpserver.NewHandler(application, os.Getenv("GH_MCP_TOKEN")))
 	s.Asset("/style.css", styleCSS)
 	s.Asset("/favicon.svg", faviconSVG)
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {

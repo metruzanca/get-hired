@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	mcpserver "github.com/metruzanca/get-hired/internal/mcp"
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/gothicest"
 )
@@ -133,6 +134,30 @@ func TestAuthGateSecureCookieOnTLS(t *testing.T) {
 	cookies := rec.Result().Cookies()
 	if len(cookies) != 1 || !cookies[0].Secure {
 		t.Fatalf("cookie should be Secure behind HTTPS: %+v", cookies)
+	}
+}
+
+func TestAuthGateLeavesMCPToBearerAuth(t *testing.T) {
+	a, _ := testApplication(t)
+	s := gothic.NewServer()
+	s.Use(newAuthGate("metru", "secret", "/style.css").middleware)
+	s.Handle("/mcp", mcpserver.NewHandler(a, "mcp-secret"))
+
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mcp", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated MCP status = %d, want 401 (not a login redirect)", rec.Code)
+	}
+	if got := rec.Header().Get("Location"); got != "" {
+		t.Fatalf("MCP request redirected to %q", got)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/mcp", nil)
+	req.Header.Set("Authorization", "Bearer mcp-secret")
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("authenticated MCP GET status = %d, want 405", rec.Code)
 	}
 }
 
