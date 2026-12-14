@@ -327,6 +327,10 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 	}
 	defer tx.Rollback()
 
+	ratingStatus := strings.TrimSpace(in.RatingStatus)
+	if ratingStatus == "" {
+		ratingStatus = domain.RatingPending
+	}
 	companyID, err := ensureCompanyTx(ctx, tx, company)
 	if err != nil {
 		return 0, err
@@ -349,7 +353,7 @@ func (s *Store) CreateManualPosting(ctx context.Context, in domain.ManualPosting
 		strings.TrimSpace(in.Role), strings.TrimSpace(in.Location),
 		strings.TrimSpace(in.Workplace), strings.TrimSpace(in.Salary),
 		strings.TrimSpace(in.Body), strings.TrimSpace(in.Author), dbTime(postedAt),
-		domain.RatingPending, recruiterValue,
+		ratingStatus, recruiterValue,
 		dbTime(now), dbTime(now),
 	)
 	if err != nil {

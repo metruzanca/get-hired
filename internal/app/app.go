@@ -481,11 +481,16 @@ func (a *App) SetPostingHidden(ctx context.Context, id int64, hidden bool) error
 	return a.Store.SetPostingHidden(ctx, id, hidden)
 }
 
-func (a *App) AddNote(ctx context.Context, applicationID int64, body string) (ApplicationDetail, error) {
+// AddApplicationNote validates and appends a note, returning the stored event.
+func (a *App) AddApplicationNote(ctx context.Context, applicationID int64, body string) (domain.ApplicationEvent, error) {
 	if len(body) > 32<<10 {
-		return ApplicationDetail{}, fmt.Errorf("note is larger than 32 KB")
+		return domain.ApplicationEvent{}, fmt.Errorf("note is larger than 32 KB")
 	}
-	if _, err := a.Store.AddNote(ctx, applicationID, body); err != nil {
+	return a.Store.AddNote(ctx, applicationID, body)
+}
+
+func (a *App) AddNote(ctx context.Context, applicationID int64, body string) (ApplicationDetail, error) {
+	if _, err := a.AddApplicationNote(ctx, applicationID, body); err != nil {
 		return ApplicationDetail{}, err
 	}
 	return a.GetApplication(ctx, applicationID)
@@ -508,12 +513,18 @@ func (a *App) DeleteNote(ctx context.Context, applicationID, noteID int64) (Appl
 	return a.GetApplication(ctx, applicationID)
 }
 
-func (a *App) AddMeeting(ctx context.Context, applicationID int64, in domain.MeetingInput) (ApplicationDetail, error) {
+// ScheduleApplicationMeeting validates and stores a meeting, returning the
+// stored row. It advances an Applied application to Interviewing.
+func (a *App) ScheduleApplicationMeeting(ctx context.Context, applicationID int64, in domain.MeetingInput) (domain.Meeting, error) {
 	in, err := normalizeMeetingInput(in)
 	if err != nil {
-		return ApplicationDetail{}, err
+		return domain.Meeting{}, err
 	}
-	if _, err := a.Store.AddMeeting(ctx, applicationID, in); err != nil {
+	return a.Store.AddMeeting(ctx, applicationID, in)
+}
+
+func (a *App) AddMeeting(ctx context.Context, applicationID int64, in domain.MeetingInput) (ApplicationDetail, error) {
+	if _, err := a.ScheduleApplicationMeeting(ctx, applicationID, in); err != nil {
 		return ApplicationDetail{}, err
 	}
 	return a.GetApplication(ctx, applicationID)

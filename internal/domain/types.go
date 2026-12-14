@@ -50,6 +50,8 @@ const (
 	RatingRunning = "running"
 	RatingDone    = "done"
 	RatingError   = "error"
+	// RatingSkipped marks a posting saved without a rating request.
+	RatingSkipped = "skipped"
 )
 
 // ATS providers supported for linked job verification.
@@ -427,6 +429,9 @@ type ManualPostingInput struct {
 	Author           string
 	RecruiterID      int64
 	PostedAt         time.Time
+	// RatingStatus overrides the initial rating state when non-empty. An empty
+	// value queues the posting for the rating worker.
+	RatingStatus string
 }
 
 // PostingUpdate is the editable content of an existing posting.
@@ -533,6 +538,16 @@ type ApplicationDetail struct {
 	Events      []ApplicationEvent
 	Meetings    []Meeting
 	Submissions []Submission
+}
+
+// ScheduledMeeting is an upcoming meeting with the application it belongs to.
+type ScheduledMeeting struct {
+	Meeting
+	PostingID    int64
+	PostingTitle string
+	Company      string
+	Role         string
+	Stage        string
 }
 
 // MeetingInput is the create and edit payload for a meeting.

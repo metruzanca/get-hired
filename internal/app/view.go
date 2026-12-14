@@ -914,6 +914,8 @@ func ratingLabel(posting domain.Posting) string {
 		return "In progress"
 	case domain.RatingError:
 		return "Failed"
+	case domain.RatingSkipped:
+		return "Not rated"
 	case domain.RatingDone:
 		if posting.IsJobPosting != nil && !*posting.IsJobPosting {
 			return "Not a job"
@@ -1329,6 +1331,8 @@ func ratingStatusLabel(status string) string {
 		return "In progress"
 	case domain.RatingError:
 		return "Failed"
+	case domain.RatingSkipped:
+		return "Not rated"
 	case domain.RatingDone:
 		return "Rated"
 	default:
