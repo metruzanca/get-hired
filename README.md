@@ -65,6 +65,9 @@ insights, the application holds your stage, meetings, notes, and timeline.
   installs the pinned `resume-cli` package. The browser automation downloads
   its own Playwright driver on first use, but it drives your system Chrome.
 - Docker if you want to build the production image locally.
+- For the desktop app on Linux: GTK4 and WebKitGTK 6.0 development packages,
+  `pkg-config`, and a C compiler. Wails lists the package names in its
+  [Linux installation guide](https://wails.io/quick-start/installation/).
 
 ## Quick start
 
@@ -86,6 +89,36 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 
 On startup, every loaded plugin's declared sources are added to the database.
 New postings start in the postings library and are rated in the background.
+
+## Desktop app
+
+The same app also runs as a Wails v3 desktop window. It uses the gothic handler
+directly through the Wails asset server, so the desktop app does not open a
+network port or ask for a login.
+
+```sh
+make resume-tools   # once, for application PDFs
+make desktop
+./bin/get-hired
+```
+
+`make desktop` builds the desktop binary and copies both plugins to
+`bin/plugins`. It stores the database, generated PDF, browser profiles, and
+`get-hired.log` under the user config directory:
+
+- Linux: `~/.config/get-hired`
+- macOS: `~/Library/Application Support/get-hired`
+- Windows: `%AppData%\get-hired`
+
+`GH_DB`, `GH_PLUGINS_DIR`, `GH_BROWSER_DATA_DIR`, and `GH_RESUME_FILE` override
+those locations. Desktop starts with a fresh local database. To use an existing
+database, set `GH_DB` to its path. External links open in the system browser.
+Only one desktop instance runs at a time.
+
+With the Wails CLI installed, `wails3 build` builds the desktop app and
+`wails3 dev` runs it with the Wails development watcher. `make build` and the
+Dockerfile still build the web server used by Railway. On Linux with
+GTK3/WebKit2GTK 4.1 instead, run `make desktop DESKTOP_TAGS="production desktop gtk3"`.
 
 ## Deployment
 
@@ -288,12 +321,12 @@ All variables are optional. See [`.env.example`](.env.example).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `GH_DB` | `./data/get-hired.db` | SQLite database file |
+| `GH_DB` | web: `./data/get-hired.db`; desktop: app data | SQLite database file |
 | `GH_ADDR` | `0.0.0.0:8080` | Listen address |
 | `PORT` | empty | Overrides the port in `GH_ADDR` |
 | `GH_USERNAME` | empty | Login page username. Set with `GH_PASSWORD` to protect the app |
 | `GH_PASSWORD` | empty | Login page password. Set with `GH_USERNAME` to protect the app |
-| `GH_PLUGINS_DIR` | `./plugins` | Directory scanned for plugin executables |
+| `GH_PLUGINS_DIR` | web: `./plugins`; desktop: bundled plugins | Directory scanned for plugin executables |
 | `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |
 | `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |
 | `GH_RATING_CONCURRENCY` | `3` | Concurrent rating calls |

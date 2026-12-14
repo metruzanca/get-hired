@@ -18,6 +18,12 @@ internal/pluginhost ---> pluginapi ---+--- plugins (HN and future sources)
 internal/rating ---> internal/openrouter ---> OpenRouter
 ```
 
+The web build serves the gothic handler through gothic's HTTP server. The
+desktop build passes the same handler to the Wails v3 asset server and opens a
+native window. Both share the runtime, procedures, database, and workers. The
+desktop build has no listening port, skips the web login gate, and resolves its
+data and bundled plugins from user and executable directories.
+
 ## Layers
 
 | Package | Responsibility |
