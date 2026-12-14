@@ -29,6 +29,7 @@ type Settings struct {
 	Threshold         int
 	AutoAdd           bool
 	ResumeJSON        string
+	MatchingNotes     string
 	Preferences       string
 	RatingLastError   string
 	RatingLastErrorAt string
@@ -600,6 +601,7 @@ func (s *Store) LoadSettings(ctx context.Context) (Settings, error) {
 		Threshold:         threshold,
 		AutoAdd:           values["auto_add_applications"] != "0",
 		ResumeJSON:        values["resume_json"],
+		MatchingNotes:     values["matching_notes"],
 		Preferences:       values["preferences"],
 		RatingLastError:   values["rating_last_error"],
 		RatingLastErrorAt: values["rating_last_error_at"],
@@ -616,6 +618,7 @@ func (s *Store) SaveSettings(ctx context.Context, cfg Settings) error {
 		"match_threshold":       strconv.Itoa(cfg.Threshold),
 		"auto_add_applications": boolString(cfg.AutoAdd),
 		"resume_json":           cfg.ResumeJSON,
+		"matching_notes":        cfg.MatchingNotes,
 		"preferences":           cfg.Preferences,
 	}
 	now := dbTime(time.Now())

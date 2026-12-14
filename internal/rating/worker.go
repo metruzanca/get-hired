@@ -183,9 +183,10 @@ func (w *Worker) processOne(ctx context.Context) (bool, error) {
 	callCtx, cancel := context.WithTimeout(ctx, w.callTimeout)
 	defer cancel()
 	res, err := w.raterFor(cfg).Rate(callCtx, openrouter.RateInput{
-		ResumeJSON:  cfg.ResumeJSON,
-		Preferences: cfg.Preferences,
-		Posting:     posting,
+		ResumeJSON:    cfg.ResumeJSON,
+		MatchingNotes: cfg.MatchingNotes,
+		Preferences:   cfg.Preferences,
+		Posting:       posting,
 	})
 	if err != nil {
 		var rl *openrouter.RateLimitError

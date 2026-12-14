@@ -98,8 +98,8 @@ with a company creates or links that company immediately.
 most one recruiter. Deleting a recruiter never deletes a posting.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
-auto-add, resume JSON, matching preferences, the last worker error, and
-per-plugin values under `plugin:<plugin>:<key>`. The Reddit session uses
+auto-add, resume JSON, matching notes, matching preferences, the last worker
+error, and per-plugin values under `plugin:<plugin>:<key>`. The Reddit session uses
 `plugin:reddit:session` and reaches the plugin through `Host.Setting`.
 
 Applications live in four tables:

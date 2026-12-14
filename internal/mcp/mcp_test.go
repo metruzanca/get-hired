@@ -152,7 +152,8 @@ func TestMCPToolList(t *testing.T) {
 		"get_application", "list_companies", "get_company", "list_recruiters",
 		"get_recruiter", "add_posting", "create_application", "move_application",
 		"close_application", "add_application_note", "schedule_meeting",
-		"set_posting_hidden",
+		"set_posting_hidden", "get_matching_notes", "set_matching_notes",
+		"append_matching_notes",
 	} {
 		if !got[name] {
 			t.Errorf("missing tool %s", name)
@@ -443,6 +444,46 @@ func TestMCPAuth(t *testing.T) {
 	disabled.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mcp", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("disabled endpoint status = %d, want 404", rec.Code)
+	}
+}
+
+func TestMCPMatchingNotes(t *testing.T) {
+	application, _, _, _ := testApp(t)
+	session := testSession(t, application, "secret-token")
+
+	var notes matchingNotesResult
+	callTool(t, session, "get_matching_notes", map[string]any{}, &notes)
+	if notes.IsSet || notes.MatchingNotes != "" || notes.MaxBytes != app.MaxMatchingNotesBytes {
+		t.Fatalf("initial notes = %+v", notes)
+	}
+	callTool(t, session, "set_matching_notes", map[string]any{
+		"notes": "Side projects: built a Rust job queue.",
+	}, &notes)
+	if !notes.IsSet || notes.MatchingNotes != "Side projects: built a Rust job queue." {
+		t.Fatalf("set notes = %+v", notes)
+	}
+	callTool(t, session, "append_matching_notes", map[string]any{
+		"notes": "Runs a Kubernetes homelab.",
+	}, &notes)
+	want := "Side projects: built a Rust job queue.\n\nRuns a Kubernetes homelab."
+	if notes.MatchingNotes != want {
+		t.Fatalf("append notes = %+v", notes)
+	}
+	callTool(t, session, "get_matching_notes", map[string]any{}, &notes)
+	if notes.MatchingNotes != want {
+		t.Fatalf("get notes = %+v", notes)
+	}
+	if message := callToolError(t, session, "append_matching_notes", map[string]any{"notes": "   "}); !strings.Contains(message, "empty") {
+		t.Fatalf("empty append error = %q", message)
+	}
+	if message := callToolError(t, session, "set_matching_notes", map[string]any{
+		"notes": strings.Repeat("a", app.MaxMatchingNotesBytes+1),
+	}); !strings.Contains(message, "32 KB") {
+		t.Fatalf("oversized notes error = %q", message)
+	}
+	callTool(t, session, "set_matching_notes", map[string]any{"notes": ""}, &notes)
+	if notes.IsSet || notes.MatchingNotes != "" {
+		t.Fatalf("cleared notes = %+v", notes)
 	}
 }
 

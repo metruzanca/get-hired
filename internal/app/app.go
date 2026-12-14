@@ -37,8 +37,9 @@ type App struct {
 	Apply    *apply.Manager
 	PDF      *resume.PDFRenderer
 
-	envKey string
-	syncMu sync.Mutex
+	envKey     string
+	syncMu     sync.Mutex
+	settingsMu sync.Mutex
 }
 
 func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKey string) *App {
@@ -1164,6 +1165,12 @@ func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
 			return err
 		}
 	}
+	matchingNotes, err := normalizeMatchingNotes(in.MatchingNotes)
+	if err != nil {
+		return err
+	}
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
 	current, err := a.Store.LoadSettings(ctx)
 	if err != nil {
 		return err
@@ -1181,6 +1188,7 @@ func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
 		Threshold:       threshold,
 		AutoAdd:         in.AutoAdd,
 		ResumeJSON:      strings.TrimSpace(in.ResumeJSON),
+		MatchingNotes:   matchingNotes,
 		Preferences:     strings.TrimSpace(in.Preferences),
 	}
 	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
@@ -1199,8 +1207,83 @@ func (a *App) SaveSettings(ctx context.Context, in SettingsInput) error {
 		return err
 	}
 	_ = a.Store.SetRatingError(ctx, "")
-	a.Worker.Wake()
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
 	return nil
+}
+
+const MaxMatchingNotesBytes = 32 << 10
+
+func normalizeMatchingNotes(raw string) (string, error) {
+	notes := strings.TrimSpace(raw)
+	if len(notes) > MaxMatchingNotesBytes {
+		return "", fmt.Errorf("matching notes are larger than 32 KB")
+	}
+	return notes, nil
+}
+
+// GetMatchingNotes returns the freeform context used alongside the resume.
+func (a *App) GetMatchingNotes(ctx context.Context) (string, error) {
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	return cfg.MatchingNotes, nil
+}
+
+// SetMatchingNotes replaces the freeform matching context.
+func (a *App) SetMatchingNotes(ctx context.Context, raw string) (string, error) {
+	notes, err := normalizeMatchingNotes(raw)
+	if err != nil {
+		return "", err
+	}
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	cfg.MatchingNotes = notes
+	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
+		return "", err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	return notes, nil
+}
+
+// AppendMatchingNotes adds a paragraph to the existing matching context.
+func (a *App) AppendMatchingNotes(ctx context.Context, raw string) (string, error) {
+	addition, err := normalizeMatchingNotes(raw)
+	if err != nil {
+		return "", err
+	}
+	if addition == "" {
+		return "", fmt.Errorf("matching notes are empty")
+	}
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	cfg, err := a.Store.LoadSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	updated := addition
+	if existing := strings.TrimSpace(cfg.MatchingNotes); existing != "" {
+		updated = existing + "\n\n" + addition
+	}
+	if len(updated) > MaxMatchingNotesBytes {
+		return "", fmt.Errorf("matching notes would be larger than 32 KB")
+	}
+	cfg.MatchingNotes = updated
+	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
+		return "", err
+	}
+	if a.Worker != nil {
+		a.Worker.Wake()
+	}
+	return updated, nil
 }
 
 func (a *App) TestOpenRouter(ctx context.Context, in SettingsInput) (KeyTest, error) {

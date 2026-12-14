@@ -164,6 +164,7 @@ type SettingsView struct {
 	ThresholdText      string
 	AutoAdd            bool
 	Preferences        string
+	MatchingNotes      string
 	ResumeJSON         string
 	KeySet             bool
 	KeyFromEnv         bool
@@ -471,6 +472,7 @@ type SettingsInput struct {
 	Threshold          string
 	AutoAdd            bool
 	ResumeJSON         string
+	MatchingNotes      string
 	Preferences        string
 	RedditSession      string
 	ClearRedditSession bool
@@ -757,6 +759,7 @@ func buildSettings(cfg store.Settings, keyFromEnv bool) SettingsView {
 		Threshold:       cfg.Threshold,
 		ThresholdText:   fmt.Sprintf("%d", cfg.Threshold),
 		AutoAdd:         cfg.AutoAdd,
+		MatchingNotes:   cfg.MatchingNotes,
 		Preferences:     cfg.Preferences,
 		ResumeJSON:      cfg.ResumeJSON,
 		KeySet:          strings.TrimSpace(cfg.OpenRouterKey) != "",

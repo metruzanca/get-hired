@@ -70,6 +70,8 @@ func registerWriteTools(server *sdk.Server, application *app.App) {
 	}, true, func(ctx context.Context, _ *sdk.CallToolRequest, in setPostingHiddenInput) (*sdk.CallToolResult, setPostingHiddenResult, error) {
 		return toolResult(setPostingHidden(ctx, application, in))
 	})
+
+	registerMatchingNotesWriteTools(server, application)
 }
 
 type addPostingInput struct {

@@ -129,12 +129,13 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 		t.Fatal("expected an invalid resume error")
 	}
 	if err := a.SaveSettings(ctx, SettingsInput{
-		APIKey:      "key",
-		Model:       "test/model",
-		Threshold:   "70",
-		AutoAdd:     false,
-		ResumeJSON:  `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`,
-		Preferences: "Remote",
+		APIKey:        "key",
+		Model:         "test/model",
+		Threshold:     "70",
+		AutoAdd:       false,
+		ResumeJSON:    `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`,
+		MatchingNotes: "Side projects: homelab",
+		Preferences:   "Remote",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +143,49 @@ func TestSaveSettingsValidatesResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Threshold != 70 || got.AutoAdd || got.OpenRouterKey != "key" || got.Preferences != "Remote" {
+	if got.Threshold != 70 || got.AutoAdd || got.OpenRouterKey != "key" || got.Preferences != "Remote" || got.MatchingNotes != "Side projects: homelab" {
 		t.Fatalf("settings = %+v", got)
+	}
+}
+
+func TestMatchingNotesMethods(t *testing.T) {
+	a, st := testApp(t)
+	ctx := context.Background()
+
+	notes, err := a.SetMatchingNotes(ctx, "  Side projects: built a Rust job queue.  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notes != "Side projects: built a Rust job queue." {
+		t.Fatalf("set notes = %q", notes)
+	}
+	notes, err = a.AppendMatchingNotes(ctx, "Runs a Kubernetes homelab.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Side projects: built a Rust job queue.\n\nRuns a Kubernetes homelab."
+	if notes != want {
+		t.Fatalf("append notes = %q, want %q", notes, want)
+	}
+	got, err := a.GetMatchingNotes(ctx)
+	if err != nil || got != want {
+		t.Fatalf("get notes = %q, %v", got, err)
+	}
+	if stored, err := st.LoadSettings(ctx); err != nil || stored.MatchingNotes != want {
+		t.Fatalf("stored notes = %q, %v", stored.MatchingNotes, err)
+	}
+	if _, err := a.AppendMatchingNotes(ctx, "   "); err == nil {
+		t.Fatal("expected empty append to fail")
+	}
+	if _, err := a.SetMatchingNotes(ctx, strings.Repeat("a", MaxMatchingNotesBytes+1)); err == nil {
+		t.Fatal("expected oversized notes to fail")
+	}
+	if _, err := a.AppendMatchingNotes(ctx, strings.Repeat("a", MaxMatchingNotesBytes)); err == nil {
+		t.Fatal("expected oversized combined notes to fail")
+	}
+	notes, err = a.SetMatchingNotes(ctx, "")
+	if err != nil || notes != "" {
+		t.Fatalf("clear notes = %q, %v", notes, err)
 	}
 }
 

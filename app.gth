@@ -201,8 +201,9 @@ type Model struct {
 	SettingsModel       string
 	SettingsThreshold   string
 	SettingsAutoAdd     bool
-	SettingsResumeJSON  string
-	SettingsPreferences string
+	SettingsResumeJSON    string
+	SettingsMatchingNotes string
+	SettingsPreferences   string
 	SettingsRedditSession     string
 	SettingsClearRedditSession bool
 	SettingsError       string
@@ -317,6 +318,7 @@ type SettingsModelChanged struct{ Text string }
 type SettingsThresholdChanged struct{ Text string }
 type SettingsAutoAddChanged struct{ Checked bool }
 type SettingsResumeChanged struct{ Text string }
+type SettingsMatchingNotesChanged struct{ Text string }
 type SettingsPreferencesChanged struct{ Text string }
 type SettingsRedditSessionChanged struct{ Text string }
 type SettingsClearRedditSessionChanged struct{ Checked bool }
@@ -470,7 +472,7 @@ type Procedures interface {
 	CreateCompany(ctx context.Context, name string, website string, notes string) (app.CompanyCreated, error)
 	SaveCompany(ctx context.Context, id int64, website string, notes string) error
 	RenameCompany(ctx context.Context, id int64, name string) (int64, error)
-	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoAdd bool, resumeJSON string, preferences string, redditSession string, clearRedditSession bool) error
+	SaveSettings(ctx context.Context, key string, clearKey bool, model string, threshold string, autoAdd bool, resumeJSON string, matchingNotes string, preferences string, redditSession string, clearRedditSession bool) error
 	TestOpenRouter(ctx context.Context, key string, model string) (app.KeyTest, error)
 	GenerateResumePDF(ctx context.Context) (app.ResumePDFView, error)
 	SetSourceEnabled(ctx context.Context, id int64, enabled bool) error
@@ -522,6 +524,7 @@ func NewModel(a *app.App, path string) Model {
 	m.SettingsThreshold = snap.Settings.ThresholdText
 	m.SettingsAutoAdd = snap.Settings.AutoAdd
 	m.SettingsResumeJSON = snap.Settings.ResumeJSON
+	m.SettingsMatchingNotes = snap.Settings.MatchingNotes
 	m.SettingsPreferences = snap.Settings.Preferences
 	return m
 }
@@ -659,6 +662,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.SettingsThreshold = msg.Data.Settings.ThresholdText
 			m.SettingsAutoAdd = msg.Data.Settings.AutoAdd
 			m.SettingsResumeJSON = msg.Data.Settings.ResumeJSON
+			m.SettingsMatchingNotes = msg.Data.Settings.MatchingNotes
 			m.SettingsPreferences = msg.Data.Settings.Preferences
 		}
 		boardQ := strings.ToLower(strings.TrimSpace(m.BoardQuery))
@@ -2102,6 +2106,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsResumeJSON = msg.Text
 		m.SettingsDirty = true
 		m.SettingsError = ""
+	case SettingsMatchingNotesChanged:
+		m.SettingsMatchingNotes = msg.Text
+		m.SettingsDirty = true
+		m.SettingsError = ""
 	case SettingsPreferencesChanged:
 		m.SettingsPreferences = msg.Text
 		m.SettingsDirty = true
@@ -2121,6 +2129,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		threshold := m.SettingsThreshold
 		autoAdd := m.SettingsAutoAdd
 		resumeJSON := m.SettingsResumeJSON
+		matchingNotes := m.SettingsMatchingNotes
 		preferences := m.SettingsPreferences
 		redditSession := m.SettingsRedditSession
 		clearRedditSession := m.SettingsClearRedditSession
@@ -2128,7 +2137,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.SettingsError = ""
 		return m, gothic.Sequence(
 			func() gothic.Msg {
-				err := SaveSettings(key, clearKey, model, threshold, autoAdd, resumeJSON, preferences, redditSession, clearRedditSession)
+				err := SaveSettings(key, clearKey, model, threshold, autoAdd, resumeJSON, matchingNotes, preferences, redditSession, clearRedditSession)
 				if err != nil {
 					return SettingsFailed{Message: err.Error()}
 				}
@@ -3236,8 +3245,14 @@ view App(model Model) {
 				</div>
 
 				<div class="panel">
+					<h2>Matching notes</h2>
+					<p class="meta">Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate all to apply them to existing postings.</p>
+					<textarea rows="6" value={ model.SettingsMatchingNotes } oninput={ SettingsMatchingNotesChanged{Text: event.target.value} } placeholder="Side projects: built a Rust job queue, ran a homelab with Kubernetes, contributed to an open-source SQLite tool."></textarea>
+				</div>
+
+				<div class="panel">
 					<h2>Matching preferences</h2>
-					<p class="meta">Optional. Use this for location limits, compensation floor, work authorization, or anything the resume does not say.</p>
+					<p class="meta">Optional. Use this for constraints and preferences such as location limits, compensation floor, work authorization, schedule, or things to avoid.</p>
 					<textarea rows="5" value={ model.SettingsPreferences } oninput={ SettingsPreferencesChanged{Text: event.target.value} } placeholder="Remote US, base at least $130k, no on-call rotations."></textarea>
 				</div>
 

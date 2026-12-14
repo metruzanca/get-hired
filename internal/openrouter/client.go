@@ -40,9 +40,10 @@ func New(apiKey, model string) *Client {
 
 // RateInput is one matching request.
 type RateInput struct {
-	ResumeJSON  string
-	Preferences string
-	Posting     domain.Posting
+	ResumeJSON    string
+	MatchingNotes string
+	Preferences   string
+	Posting       domain.Posting
 }
 
 // RateResult is the parsed rating plus the raw model output for audit.

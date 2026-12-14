@@ -1,10 +1,11 @@
 # get hired
 
 A pluggable personal job search funnel. Source plugins ingest job postings,
-OpenRouter rates each one against a master resume, and qualifying postings
-become applications the board tracks from planning to outcome. Postings and
-applications are separate: the posting holds the job description and AI
-insights, the application holds your stage, meetings, notes, and timeline.
+OpenRouter rates each one against a master resume plus optional matching notes,
+and qualifying postings become applications the board tracks from planning to
+outcome. Postings and applications are separate: the posting holds the job
+description and AI insights, the application holds your stage, meetings, notes,
+and timeline.
 
 <img width="1712" height="1113" alt="image" src="https://github.com/user-attachments/assets/e20b0854-7c12-4d1f-a006-b5e0b7ec1980" />
 
@@ -79,7 +80,8 @@ tailnet device can reach it. Set `GH_ADDR` or `PORT` to change that.
 
 1. Open **Settings**.
 2. Paste your master resume as JSON Resume into the resume box, or copy
-   [`resume.example.json`](resume.example.json) as a starting point.
+   [`resume.example.json`](resume.example.json) as a starting point. Add any
+   side projects or extra skills in **Matching notes**.
 3. Add an OpenRouter API key and pick a model. The default is
    `deepseek/deepseek-v4.1-flash`.
 4. Open **Sources** and click **Sync** on the Hacker News source.
@@ -127,12 +129,19 @@ The server uses stateless Streamable HTTP. Tools:
 
 - Read: `overview`, `search_postings`, `get_posting`, `list_applications`,
   `get_application`, `list_companies`, `get_company`, `list_recruiters`,
-  `get_recruiter`.
+  `get_recruiter`, `get_matching_notes`.
 - Write: `add_posting`, `create_application`, `move_application`,
   `close_application`, `add_application_note`, `schedule_meeting`,
-  `set_posting_hidden`.
+  `set_posting_hidden`, `set_matching_notes`, `append_matching_notes`.
 
-There are no tools for deletes, settings, resume or key access, syncing,
+Matching notes are the one settings field exposed to agents. Agents can read
+them, replace them, or append a paragraph without touching the resume,
+preferences, key, or other settings. Changing notes affects future ratings;
+existing ratings are not re-run and the MCP tools do not call OpenRouter or
+spend credits. Use **Re-rate all** in the UI to apply new notes to existing
+postings.
+
+There are no tools for deletes, other settings, resume or key access, syncing,
 re-rating, or browser application submission. `add_posting` saves the fields the
 agent supplies and marks the posting **Not rated**; it does not call OpenRouter
 or spend credits. Job descriptions, notes, messages, and contact details are
@@ -201,8 +210,15 @@ Intervals shorter than a minute are clamped to one minute.
 
 ## Ratings
 
-The worker sends the full resume JSON, optional matching preferences, and the
-post to the selected model. The response is a JSON schema with these fields:
+The worker sends the full resume JSON, optional matching notes, optional
+matching preferences, and the post to the selected model. Matching notes are
+freeform candidate context, such as side projects or skills missing from the
+resume, and count as evidence when judging relevancy. Matching preferences are
+constraints such as location, compensation, work authorization, and schedule.
+Changing either applies to future ratings; use **Re-rate all** to apply them to
+existing postings.
+
+The response is a JSON schema with these fields:
 
 - `is_job_posting` and a 0-100 `score`
 - `verdict` and a short `summary`
@@ -473,17 +489,18 @@ the verified data sources, the filter rules, and the open design decision.
   local. They are not sent to OpenRouter.
 - Application answers, application records, the generated resume PDF, and ATS
   browser profiles stay local. The app stores no ATS passwords.
-- The resume, matching preferences, and post text are sent to OpenRouter for
-  rating. The app does not send anything else, and application answers are never
-  sent to OpenRouter.
+- The resume, matching notes, matching preferences, and post text are sent to
+  OpenRouter for rating. The app does not send anything else, and application
+  answers are never sent to OpenRouter.
 - The API key and the Reddit session are stored in SQLite. `OPENROUTER_API_KEY`
   takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` and `GH_MCP_TOKEN` are not passed to them.
 - A client connected to `/mcp` with the bearer token can read postings, job
-  descriptions, notes, meetings, and recruiter contact details, and can make
-  the pipeline edits listed in the MCP section. It cannot read settings, the
-  resume, API keys, or stored application answers.
+  descriptions, notes, meetings, and recruiter contact details, can manage the
+  matching notes, and can make the pipeline edits listed in the MCP section. It
+  cannot read other settings, the resume, API keys, or stored application
+  answers.
 - The app does not delete old postings when a new HN thread appears. Everything
   stays available in the postings library.
 

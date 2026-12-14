@@ -114,7 +114,7 @@ func TestPagesRender(t *testing.T) {
 		t.Fatalf("application id = %d", application.ID)
 	}
 	body = ts.Body(ts.Get("/settings"))
-	for _, want := range []string{"OpenRouter", "Master resume", "Matching preferences"} {
+	for _, want := range []string{"OpenRouter", "Master resume", "Matching notes", "Matching preferences"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("settings page missing %q", want)
 		}
@@ -215,7 +215,7 @@ func TestSettingsProcedure(t *testing.T) {
 	ts := gothicest.NewTestServer(t, s)
 
 	resume := `{"basics":{"name":"Ada"},"work":[{"name":"Acme"}]}`
-	if _, err := ts.Call("SaveSettings", "key", false, "test/model", "70", true, resume, "Remote", "session-cookie", false); err != nil {
+	if _, err := ts.Call("SaveSettings", "key", false, "test/model", "70", true, resume, "Side projects: homelab", "Remote", "session-cookie", false); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := ts.Call("Snapshot")
@@ -231,6 +231,9 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 	if !snap.Settings.RedditSessionSet {
 		t.Fatal("expected the reddit session to be marked as stored")
+	}
+	if snap.Settings.MatchingNotes != "Side projects: homelab" {
+		t.Fatalf("matching notes = %q", snap.Settings.MatchingNotes)
 	}
 }
 

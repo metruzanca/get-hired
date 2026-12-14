@@ -7,6 +7,42 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 )
 
+func TestBuildPromptIncludesMatchingNotes(t *testing.T) {
+	system, prompt := buildPrompt(RateInput{
+		ResumeJSON:    `{"basics":{"name":"Ada"}}`,
+		MatchingNotes: "Side projects: built a Rust job queue and ran a Kubernetes homelab.",
+		Preferences:   "Remote US",
+		Posting: domain.Posting{
+			SourcePlugin: "manual",
+			Title:        "Platform Engineer",
+			Body:         "Build Go services.",
+		},
+	})
+	if !strings.Contains(system, "matching notes") || !strings.Contains(system, "count as evidence") {
+		t.Fatalf("system prompt does not explain matching notes:\n%s", system)
+	}
+	for _, want := range []string{
+		"CANDIDATE MATCHING NOTES:",
+		"built a Rust job queue and ran a Kubernetes homelab",
+		"CANDIDATE PREFERENCES:",
+		"Remote US",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt missing %q:\n%s", want, prompt)
+		}
+	}
+}
+
+func TestBuildPromptHandlesEmptyMatchingNotes(t *testing.T) {
+	_, prompt := buildPrompt(RateInput{
+		ResumeJSON: `{"basics":{"name":"Ada"}}`,
+		Posting:    domain.Posting{Title: "Engineer", Body: "Build things."},
+	})
+	if !strings.Contains(prompt, "CANDIDATE MATCHING NOTES:\nNone provided.") {
+		t.Fatalf("empty matching notes were not handled:\n%s", prompt)
+	}
+}
+
 func TestBuildPromptNamesRecruiterAgency(t *testing.T) {
 	_, prompt := buildPrompt(RateInput{
 		ResumeJSON: `{"basics":{"name":"Ada"}}`,
