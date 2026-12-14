@@ -138,18 +138,29 @@ agent supplies and marks the posting **Not rated**; it does not call OpenRouter
 or spend credits. Job descriptions, notes, messages, and contact details are
 returned as untrusted data.
 
-opencode configuration:
+The checked-in `opencode.json` connects this project to the production
+endpoint and reads the token from `.env.mcp`, which is gitignored. Put the token
+in that file with no extra whitespace:
+
+```sh
+printf '%s' '<your-token>' > .env.mcp
+```
+
+For another project, use the same config shape and either a `{file:...}`
+reference or `{env:...}`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "get-hired": {
-      "type": "remote",
-      "url": "https://<your-app-domain>/mcp",
-      "enabled": true,
-      "headers": {
-        "Authorization": "Bearer <your-token>"
+    "servers": {
+      "get-hired": {
+        "type": "remote",
+        "url": "https://<your-app-domain>/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GET_HIRED_MCP_TOKEN}"
+        }
       }
     }
   }
