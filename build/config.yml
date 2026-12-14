@@ -1,0 +1,37 @@
+version: '3'
+
+info:
+  companyName: "metruzanca"
+  productName: "get hired"
+  productIdentifier: "dev.metruzanca.gethired"
+  description: "A pluggable personal job board with AI match ratings."
+  copyright: "(c) 2026, metruzanca"
+  comments: "Desktop build of get hired."
+  version: "0.1.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 500
+  ignore:
+    dir:
+      - .git
+      - bin
+      - data
+      - tools
+    file:
+      - .DS_Store
+      - .gitignore
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+      - "*.gth"
+      - "*.css"
+      - "*.js"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build DEV=true
+      type: blocking
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

@@ -1,0 +1,24 @@
+version: '3'
+
+vars:
+  APP_NAME: "get-hired"
+  BIN_DIR: "bin"
+
+tasks:
+  build:
+    summary: Build the desktop app and its bundled plugins
+    cmds:
+      - mkdir -p {{.BIN_DIR}}/plugins
+      - go build -tags "production,desktop" -trimpath -buildvcs=false -ldflags="-w -s" -o {{.BIN_DIR}}/{{.APP_NAME}} .
+      - cd plugins/hn-whoishiring && go build -trimpath -buildvcs=false -ldflags="-w -s" -o ../../{{.BIN_DIR}}/plugins/get-hired-plugin-hn-whoishiring .
+      - cd plugins/reddit && go build -trimpath -buildvcs=false -ldflags="-w -s" -o ../../{{.BIN_DIR}}/plugins/get-hired-plugin-reddit .
+
+  run:
+    summary: Run the desktop app
+    cmds:
+      - ./{{.BIN_DIR}}/{{.APP_NAME}}
+
+  dev:
+    summary: Build and run through the Wails development watcher
+    cmds:
+      - wails3 dev -config ./build/config.yml

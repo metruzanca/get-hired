@@ -1,4 +1,6 @@
-.PHONY: all build app plugins generate dev test fmt vet clean resume-tools
+.PHONY: all build app plugins desktop desktop-dev generate dev test fmt vet clean resume-tools
+
+DESKTOP_TAGS ?= production desktop
 
 all: build
 
@@ -14,6 +16,21 @@ plugins:
 	mkdir -p plugins
 	cd plugins/hn-whoishiring && go build -o ../get-hired-plugin-hn-whoishiring .
 	cd plugins/reddit && go build -o ../get-hired-plugin-reddit .
+
+# The native desktop binary. Requires the Wails v3 Linux dependencies
+# (GTK4 and WebKitGTK 6.0). For GTK3/WebKit2GTK 4.1 use:
+#   make desktop DESKTOP_TAGS="production desktop gtk3"
+desktop:
+	mkdir -p bin/plugins
+	go build -tags "$(DESKTOP_TAGS)" -o bin/get-hired .
+	cd plugins/hn-whoishiring && go build -o ../../bin/plugins/get-hired-plugin-hn-whoishiring .
+	cd plugins/reddit && go build -o ../../bin/plugins/get-hired-plugin-reddit .
+
+desktop-dev:
+	mkdir -p bin/plugins
+	go build -tags "desktop $(filter-out production,$(DESKTOP_TAGS))" -o bin/get-hired .
+	cd plugins/hn-whoishiring && go build -o ../../bin/plugins/get-hired-plugin-hn-whoishiring .
+	cd plugins/reddit && go build -o ../../bin/plugins/get-hired-plugin-reddit .
 
 # Regenerate app_gothic.go and app_gothic.js from app.gth and components.gth.
 generate:
@@ -49,4 +66,4 @@ vet:
 
 clean:
 	rm -f get-hired plugins/get-hired-plugin-hn-whoishiring plugins/get-hired-plugin-reddit
-	rm -rf data
+	rm -rf data bin

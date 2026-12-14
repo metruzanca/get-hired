@@ -6,7 +6,6 @@ import (
 	"context"
 	"log"
 	"os"
-	"strconv"
 	"strings"
 )
 
@@ -51,16 +50,4 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
-}
-
-func envInt(key string, fallback int) int {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < 1 {
-		return fallback
-	}
-	return n
 }

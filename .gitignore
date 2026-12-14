@@ -18,3 +18,6 @@
 
 # resume renderer dependencies
 /tools/resume/node_modules/
+
+# desktop build output
+/bin/
