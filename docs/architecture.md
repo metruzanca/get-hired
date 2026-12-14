@@ -5,18 +5,25 @@ SQLite, source plugins run out of process, and ratings run in a background
 worker.
 
 ```
-browser
-  |  gothic RPC and server-rendered views
-  v
-internal/app  ----------------> internal/store (SQLite)
-  |                                  ^
+browser                         MCP client
+  |  gothic RPC and views          |  bearer auth, /mcp
+  v                                v
+internal/app  <------------------- internal/mcp
   |                                  |
   v                                  |
+internal/store (SQLite) <------------+
+  ^
+  |
 internal/pluginhost ---> pluginapi ---+--- plugins (HN and future sources)
   |
   v
 internal/rating ---> internal/openrouter ---> OpenRouter
 ```
+
+The MCP server is a stateless Streamable HTTP endpoint in the same process.
+It reads through store queries and uses the same app methods for writes, so
+application events and stage rules match the UI. It never exposes settings,
+secrets, or browser actions.
 
 ## Layers
 
@@ -25,6 +32,7 @@ internal/rating ---> internal/openrouter ---> OpenRouter
 | `main` | Config, server, procedure adapters, plugin lifecycle |
 | `app.gth`, `components.gth` | Model, messages, update, views |
 | `internal/app` | Sync, settings, snapshots, view models |
+| `internal/mcp` | Remote MCP endpoint, bearer auth, read and pipeline tools |
 | `internal/store` | Schema, queries, migrations, rating, company, recruiter, ATS, and application state |
 | `internal/pluginhost` | Plugin scan, go-plugin client, HTTP broker, cooldown |
 | `internal/httpx` | Shared HTTP cooldown and rate-limit detection |

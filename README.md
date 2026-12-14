@@ -110,6 +110,60 @@ To restore a database, upload it to `/data/import.db` on the volume and restart
 the service. The container entrypoint replaces the live database before the app
 starts.
 
+## MCP
+
+get-hired serves a remote Model Context Protocol endpoint at
+`https://<your-app-domain>/mcp`, so opencode, Claude Code, and other MCP clients
+can read and update the same data as the UI.
+
+Enable it by setting `GH_MCP_TOKEN` on the service and redeploying. Generate a
+token with `openssl rand -hex 32`. When the variable is empty, `/mcp` returns
+404. The token is separate from `GH_USERNAME` and `GH_PASSWORD`: every MCP
+request needs `Authorization: Bearer <token>`, and a browser login cookie does
+not authorize MCP. Change the variable to rotate the token and revoke old
+clients.
+
+The server uses stateless Streamable HTTP. Tools:
+
+- Read: `overview`, `search_postings`, `get_posting`, `list_applications`,
+  `get_application`, `list_companies`, `get_company`, `list_recruiters`,
+  `get_recruiter`.
+- Write: `add_posting`, `create_application`, `move_application`,
+  `close_application`, `add_application_note`, `schedule_meeting`,
+  `set_posting_hidden`.
+
+There are no tools for deletes, settings, resume or key access, syncing,
+re-rating, or browser application submission. `add_posting` saves the fields the
+agent supplies and marks the posting **Not rated**; it does not call OpenRouter
+or spend credits. Job descriptions, notes, messages, and contact details are
+returned as untrusted data.
+
+opencode configuration:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "get-hired": {
+      "type": "remote",
+      "url": "https://<your-app-domain>/mcp",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer <your-token>"
+      }
+    }
+  }
+}
+```
+
+Claude Code:
+
+```sh
+claude mcp add --transport http get-hired \
+  https://<your-app-domain>/mcp \
+  --header "Authorization: Bearer <your-token>"
+```
+
 ## How a sync works
 
 1. The host asks the source's plugin for every page of postings.
@@ -293,6 +347,7 @@ All variables are optional. See [`.env.example`](.env.example).
 | `PORT` | empty | Overrides the port in `GH_ADDR` |
 | `GH_USERNAME` | empty | Login page username. Set with `GH_PASSWORD` to protect the app |
 | `GH_PASSWORD` | empty | Login page password. Set with `GH_USERNAME` to protect the app |
+| `GH_MCP_TOKEN` | empty | Bearer token for `/mcp`. Empty disables the MCP endpoint |
 | `GH_PLUGINS_DIR` | `./plugins` | Directory scanned for plugin executables |
 | `OPENROUTER_API_KEY` | empty | Overrides the key stored in Settings |
 | `GH_OPENROUTER_BASE_URL` | OpenRouter | Optional compatible base URL |
@@ -308,9 +363,11 @@ All variables are optional. See [`.env.example`](.env.example).
 | `GH_RESUME_THEME` | `even` | `resume-cli` PDF theme |
 | `GH_RESUME_FILE` | data dir | Readable copy of the generated application PDF |
 
-There is no authentication. Run it on a trusted machine and network, or put
-it behind your own proxy. The apply feature can submit real applications and
-use browser sessions, so do not expose the app to an untrusted network.
+`GH_USERNAME` and `GH_PASSWORD` enable the browser login gate. `GH_MCP_TOKEN`
+separately protects the MCP endpoint. If those variables are empty, run the app
+on a trusted machine and network, or put it behind your own proxy. The apply
+feature can submit real applications and use browser sessions, so do not expose
+the app to an untrusted network.
 
 ## Plugins
 
@@ -411,7 +468,11 @@ the verified data sources, the filter rules, and the open design decision.
 - The API key and the Reddit session are stored in SQLite. `OPENROUTER_API_KEY`
   takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
-  `OPENROUTER_API_KEY` are not passed to them.
+  `OPENROUTER_API_KEY` and `GH_MCP_TOKEN` are not passed to them.
+- A client connected to `/mcp` with the bearer token can read postings, job
+  descriptions, notes, meetings, and recruiter contact details, and can make
+  the pipeline edits listed in the MCP section. It cannot read settings, the
+  resume, API keys, or stored application answers.
 - The app does not delete old postings when a new HN thread appears. Everything
   stays available in the postings library.
 
@@ -435,6 +496,7 @@ Project layout:
 app.gth                  model, messages, update, App view
 components.gth           pure components
 main.go                  wiring, plugins, server, procedures
+internal/mcp             remote MCP server, bearer auth, tool handlers
 internal/store           SQLite schema and queries
 internal/pluginhost      loader, host-mediated HTTP, cooldown
 internal/httpx           shared HTTP cooldown and rate-limit helpers
@@ -455,7 +517,8 @@ GLOSSARY.md              domain vocabulary
 
 ## Limitations
 
-- Single user, no authentication.
+- Single user. Browser login and MCP use separate shared secrets; there are no
+  per-user accounts.
 - Sync is manual unless `GH_SYNC_INTERVAL` is set. The interval is global, not
   per source, so a short interval rechecks every source.
 - Plugins are trusted local executables. Only run plugins you built or reviewed.
