@@ -537,13 +537,13 @@ make vet
 ```
 
 The generated `app_gothic.go` and `app_gothic.js` files are committed. Edit
-`app.gth` and `components.gth`, never the generated files.
+`app.go` and `components.go`, never the generated files.
 
 Project layout:
 
 ```
-app.gth                  model, messages, update, App view
-components.gth           pure components
+app.go                   model, messages, update, App view
+components.go            pure components
 main.go                  wiring, plugins, server, procedures
 internal/mcp             remote MCP server, bearer auth, tool handlers
 internal/store           SQLite schema and queries

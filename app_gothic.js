@@ -5227,7 +5227,7 @@ renderList9(model.RecruitersAll);
     const e183 = document.createElement("div");
     e183.setAttribute("class", "section");
     const e184 = document.createElement("h3");
-    e184.appendChild(document.createTextNode("Why it matches"));
+    e184.appendChild(document.createTextNode("What the role wants"));
     e183.appendChild(e184);
     const e185 = document.createElement("p");
     e185.appendChild(document.createComment("g:text:49:open"));
@@ -5249,7 +5249,7 @@ renderList9(model.RecruitersAll);
     len(model.PostingDetail.Strengths) > 0,
     () => { const frag = document.createDocumentFragment();
     const e186 = document.createElement("h4");
-    e186.appendChild(document.createTextNode("Strengths"));
+    e186.appendChild(document.createTextNode("Strengths in the posting"));
   frag.appendChild(e186);
     const e187 = document.createElement("ul");
     e187.appendChild(document.createComment("g:each:6:open"));
@@ -5275,7 +5275,7 @@ renderList6(model.PostingDetail.Strengths);
     len(model.PostingDetail.Gaps) > 0,
     () => { const frag = document.createDocumentFragment();
     const e188 = document.createElement("h4");
-    e188.appendChild(document.createTextNode("Gaps"));
+    e188.appendChild(document.createTextNode("Gaps in the posting"));
   frag.appendChild(e188);
     const e189 = document.createElement("ul");
     e189.appendChild(document.createComment("g:each:7:open"));

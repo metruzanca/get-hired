@@ -2,7 +2,7 @@
 
 all: build
 
-# Generate the .gth artifacts, then build the app and the bundled plugins.
+# Generate the view artifacts, then build the app and the bundled plugins.
 build: generate app plugins
 
 # The root binary. Run from the repository root.
@@ -15,7 +15,7 @@ plugins:
 	cd plugins/hn-whoishiring && go build -o ../get-hired-plugin-hn-whoishiring .
 	cd plugins/reddit && go build -o ../get-hired-plugin-reddit .
 
-# Regenerate app_gothic.go and app_gothic.js from app.gth and components.gth.
+# Regenerate app_gothic.go and app_gothic.js from app.go and components.go.
 generate:
 	go generate ./...
 

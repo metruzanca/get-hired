@@ -18,3 +18,7 @@
 
 # resume renderer dependencies
 /tools/resume/node_modules/
+
+# local multi-repo workspace
+go.work
+go.work.sum
