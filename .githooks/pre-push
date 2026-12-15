@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "${GH_SKIP_PRE_PUSH:-}" = "1" ]; then
+    exit 0
+fi
+cd "$(git rev-parse --show-toplevel)"
+echo "Running make check before push..." >&2
+exec make check

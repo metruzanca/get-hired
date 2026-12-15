@@ -10,6 +10,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      GH_REQUIRE_UI_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -18,18 +20,12 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Format
-        run: test -z "$(gofmt -l .)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: Generate
-        run: |
-          make generate
-          git diff --exit-code
+      - name: Require Chrome for UI tests
+        run: google-chrome --version
 
-      - name: Build and vet
-        run: |
-          make app plugins
-          make vet
-
-      - name: Test
-        run: make test
+      - name: Check
+        run: make check

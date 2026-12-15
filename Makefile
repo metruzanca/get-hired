@@ -1,4 +1,4 @@
-.PHONY: all build app plugins generate dev test fmt vet clean resume-tools
+.PHONY: all build app plugins generate dev test check hooks fmt vet clean resume-tools
 
 all: build
 
@@ -34,6 +34,18 @@ test:
 	cd pluginapi && go test ./...
 	cd plugins/hn-whoishiring && go test ./...
 	cd plugins/reddit && go test ./...
+
+# Run every local check before pushing. CI runs the same target.
+check:
+	./scripts/check-generated-views.sh
+	@test -z "$$(gofmt -l .)" || (echo "gofmt needed; run make fmt" >&2; gofmt -l .; exit 1)
+	$(MAKE) app plugins
+	$(MAKE) vet
+	$(MAKE) test
+
+# Install the tracked pre-push hook for this checkout.
+hooks:
+	git config core.hooksPath .githooks
 
 fmt:
 	gofmt -w .

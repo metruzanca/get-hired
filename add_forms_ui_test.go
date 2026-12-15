@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,9 +19,7 @@ import (
 )
 
 func TestAddFormModalBackdrop(t *testing.T) {
-	if _, err := exec.LookPath("google-chrome"); err != nil {
-		t.Skip("google-chrome is not installed")
-	}
+	requireChrome(t)
 	st, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

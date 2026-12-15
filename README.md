@@ -550,10 +550,15 @@ the verified data sources, the filter rules, and the open design decision.
 make generate   # regenerate app_gothic.go and app_gothic.js
 make build      # generate, build the app, build plugins
 make dev        # build and run
+make check      # generated views, fmt, build, vet, and all tests
+make hooks      # install the tracked pre-push hook (runs make check)
 make test       # root module and nested modules
 make fmt
 make vet
 ```
+
+`GH_REQUIRE_UI_TESTS=1` makes missing Chrome fail the UI tests instead of
+skipping them. CI sets it and runs `make check`.
 
 The generated `app_gothic.go` and `app_gothic.js` files are committed. Edit
 `app.go` and `components.go`, never the generated files.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,9 +20,7 @@ import (
 )
 
 func TestRecruitersAndManualPostingUI(t *testing.T) {
-	if _, err := exec.LookPath("google-chrome"); err != nil {
-		t.Skip("google-chrome is not installed")
-	}
+	requireChrome(t)
 	st, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

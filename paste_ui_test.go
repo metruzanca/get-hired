@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,9 +21,7 @@ import (
 )
 
 func TestPastePostingFillsFieldsAndEdits(t *testing.T) {
-	if _, err := exec.LookPath("google-chrome"); err != nil {
-		t.Skip("google-chrome is not installed")
-	}
+	requireChrome(t)
 	st, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

@@ -344,7 +344,7 @@ companies, stats, sources, plugins, and a settings view that never contains the
 raw key.
 The gothic `App` view is server rendered from `NewModel` and updated over RPC.
 
-The UI intentionally avoids two gothic client-subset traps:
+The UI intentionally avoids these gothic client-subset traps:
 
 - **Local struct copies are references.** `c := col` does not clone the struct
   in generated JavaScript. Filtering builds a new `app.Column` literal instead
@@ -352,12 +352,24 @@ The UI intentionally avoids two gothic client-subset traps:
 - **Locals are declared as `const`.** A variable assigned with `:=` must not be
   reassigned later, and `append` targets a model field rather than a local
   slice. Filtering writes filtered columns back into `Model.Board`.
+- **Client code only sees the transpiled subset.** Go helpers, formatting
+  functions, `time.Now`, `strconv`, and package helpers called from views or
+  `Update` are emitted as raw JavaScript identifiers. Compute display strings
+  and parsed values in app view models or RPC procedures instead. For example,
+  precompute `NowInput`, labels, and links in `app.Snapshot` or a view model.
+- **Unique error names in multi-call closures.** Each `if err := ...` can emit
+  a block-scoped `let err`. A closure making multiple RPC calls must use
+  distinct names such as `saveErr`, `updateErr`, and `getErr`.
 
 Board columns render explicitly (`model.Board[0]` through `model.Board[4]`)
 instead of through a loop. The postings list uses content-keyed rows. A pure component inside a keyed loop captures its
 props in the render closure, so reused nodes can keep stale text. Content-keyed
 cards, company rows, and source rows (`PostingCard.Key`, `CompanyRow.Key`,
 `SourceRow.Key`) force a fresh node when a record changes.
+
+`scripts/check-generated-views.sh` verifies that generated artifacts are up to
+date, checks JavaScript syntax, and rejects leaked Go package expressions in
+`app_gothic.js`. `make check` runs it with the build, vet, and tests.
 
 ## Plugin host
 

@@ -4,11 +4,18 @@
 
 - Use conventional commits (`feat:`, `fix:`, `chore:`, ...) and commit in small, frequent increments.
 - never leave uncommitted changes
-- Always push committed work straight to `main`. Do not leave commits only local, and do not open PR branches for this repo.
+- Always push committed work straight to `main`. Do not leave commits only local, and do not open PR branches for this repo. Check the current branch before committing; if it is not `main`, stop and ask before merging or pushing.
+- Run `make check` before pushing. Install the tracked pre-push hook once with `make hooks`.
 - This is personal software, not a product. Breaking changes are fine: always
   write the complete migration and delete the old shape. No compatibility
   shims, no deprecated columns, no legacy code paths, no tech debt carried
   forward for the sake of avoiding breakage.
+
+## UI
+
+- UI source is `app.go` and `components.go`. Run `make generate` after editing either; never edit `app_gothic.go` or `app_gothic.js` by hand.
+- The main view in `app.go` is one very long line. Inspect it with `scripts/view-window.sh TEXT [BEFORE] [AFTER]` or bounded extraction, not whole-line grep.
+- Read "Snapshots and the UI" in `docs/architecture.md` before changing Update or view code. It lists the gothic client-subset traps.
 
 ## Deployment
 

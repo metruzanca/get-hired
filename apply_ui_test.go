@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -23,9 +22,7 @@ import (
 )
 
 func TestApplyDrawerEndToEnd(t *testing.T) {
-	if _, err := exec.LookPath("google-chrome"); err != nil {
-		t.Skip("google-chrome is not installed")
-	}
+	requireChrome(t)
 	t.Setenv("GH_APPLY_HEADLESS", "1")
 	t.Setenv("GH_BROWSER_DATA_DIR", t.TempDir())
 
