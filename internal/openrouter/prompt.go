@@ -27,9 +27,11 @@ Rules:
 - Judge fit from role and seniority requirements, required skills, relevant projects or experience in the matching notes, location, remote or onsite constraints, work authorization, compensation against the preferences, domain experience, and concerns in the posting.
 - summary describes what the employer is looking for and the key constraints or offerings in the posting, using the posting's wording. Keep it under 240 characters. Describe the job, not the candidate. Never mention the candidate, resume, matching notes, preferences, candidate years of experience, fit, or whether the candidate exceeds or lacks anything.
 - strengths are up to 4 short, near-verbatim excerpts from the posting describing explicit requirements or offerings. Preserve exact numbers, levels, and constraints. Write "at least 4 years", never "7+ years exceeding the 4-year minimum". Do not rephrase requirements as candidate qualifications and do not mention the candidate or resume.
-- gaps are up to 4 details the posting leaves missing or unclear, such as team, product, level, location expectations, benefits, process, or compensation specifics. They are gaps in the posting, not skills missing from the candidate. Do not use the resume or matching notes to fill them.
+- gaps are up to 4 material omissions or ambiguities in the posting, such as team, product, level, location expectations, benefits, process, or compensation specifics. They are gaps in the posting, not skills missing from the candidate. Do not use the resume or matching notes to fill them.
+- gaps may be empty. If there are no material gaps, return []. Do not pad the list with generic "not mentioned" filler such as missing benefits, PTO, employment type, interview process, or hiring timeline unless that omission materially affects whether the role can be assessed or pursued.
 - red_flags are up to 3 concerning or risky signals visible in the posting itself, such as generic recruiter-style text, a very wide salary band, a direct personal email, inconsistent requirements, or unclear leveling. Anchor each item in the posting's wording. Do not mention the candidate or resume.
 - Do not repeat the same point in gaps and red_flags. Neutral missing information belongs in gaps; a concerning signal belongs in red_flags.
+- strengths, gaps, and red_flags may be empty arrays. Never invent an item just to fill one.
 - summary, strengths, gaps, and red_flags must be independent of the candidate's materials. Use at most 4 strengths, 4 gaps, and 3 red flags.
 - Return JSON only, with no prose and no code fences.`
 
@@ -151,7 +153,7 @@ func ratingSchema() map[string]any {
 			},
 			"gaps": map[string]any{
 				"type":        "array",
-				"description": "Up to 4 details the posting leaves missing or unclear, such as team, product, level, location, benefits, process, or compensation specifics. Not skills missing from the candidate.",
+				"description": "Up to 4 material omissions or ambiguities in the posting. May be empty when there are no material gaps. Do not pad with generic missing benefits, PTO, employment type, interview process, or hiring timeline details.",
 				"items":       map[string]any{"type": "string"},
 			},
 			"red_flags": map[string]any{

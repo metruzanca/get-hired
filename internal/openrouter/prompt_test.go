@@ -54,6 +54,9 @@ func TestBuildPromptKeepsPostingDetailsPostingFocused(t *testing.T) {
 		"short, near-verbatim excerpts from the posting",
 		`Write "at least 4 years", never "7+ years exceeding the 4-year minimum"`,
 		"gaps in the posting, not skills missing from the candidate",
+		"gaps may be empty",
+		"Do not pad the list with generic \"not mentioned\" filler",
+		"strengths, gaps, and red_flags may be empty arrays",
 		"Do not repeat the same point in gaps and red_flags",
 	} {
 		if !strings.Contains(system, want) {
@@ -74,7 +77,7 @@ func TestRatingSchemaDescribesPostingFocusedFields(t *testing.T) {
 	if desc := props["strengths"].(map[string]any)["description"].(string); !strings.Contains(desc, "exact numbers") {
 		t.Errorf("strengths description = %q", desc)
 	}
-	if desc := props["gaps"].(map[string]any)["description"].(string); !strings.Contains(desc, "Not skills missing from the candidate") {
+	if desc := props["gaps"].(map[string]any)["description"].(string); !strings.Contains(desc, "May be empty") || !strings.Contains(desc, "Do not pad") {
 		t.Errorf("gaps description = %q", desc)
 	}
 	if desc := props["red_flags"].(map[string]any)["description"].(string); !strings.Contains(desc, "posting itself") {

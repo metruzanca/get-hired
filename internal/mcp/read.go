@@ -371,7 +371,7 @@ type ratingDetail struct {
 	Verdict      string   `json:"verdict,omitempty"`
 	Summary      string   `json:"summary,omitempty" jsonschema:"what the employer is looking for in the posting, not a description of the candidate"`
 	Strengths    []string `json:"strengths,omitempty" jsonschema:"near-verbatim requirements or offerings from the posting"`
-	Gaps         []string `json:"gaps,omitempty" jsonschema:"details missing or unclear in the posting, not skills missing from the candidate"`
+	Gaps         []string `json:"gaps,omitempty" jsonschema:"material omissions or ambiguities in the posting that affect evaluating the role; empty when none; not skills missing from the candidate"`
 	RedFlags     []string `json:"red_flags,omitempty" jsonschema:"concerning or risky signals visible in the posting"`
 	TechStack    []string `json:"tech_stack,omitempty"`
 	Seniority    string   `json:"seniority,omitempty"`

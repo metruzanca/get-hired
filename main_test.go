@@ -241,6 +241,18 @@ func TestPostingRatingSectionHeadings(t *testing.T) {
 	if strings.Contains(body, "Why it matches") {
 		t.Error("posting page still shows the old Why it matches heading")
 	}
+
+	rating.Gaps = nil
+	if err := st.CompleteRating(ctx, postings[0].ID, rating, `{}`, "test-model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	body = ts.Body(ts.Get("/postings/1"))
+	if strings.Contains(body, "Gaps in the posting") {
+		t.Error("posting page rendered an empty Gaps section")
+	}
+	if !strings.Contains(body, "What the role wants") {
+		t.Error("posting page lost the rating summary")
+	}
 }
 
 func TestSettingsProcedure(t *testing.T) {

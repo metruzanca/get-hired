@@ -243,8 +243,11 @@ red flags describe the posting itself. The summary and strengths use the
 posting's wording and preserve exact thresholds, such as "at least 4 years",
 instead of restating the candidate's experience. Strengths are requirements or
 offerings stated in the posting. Gaps are details the posting leaves missing or
-unclear. Red flags are concerning signals visible in the posting. None of these
-four fields mention the candidate, resume, or matching notes.
+unclear and materially affect evaluating the role, and the section is omitted
+when there are no such gaps. Generic missing benefits, PTO, employment type, or
+interview process details are not added just to fill the list. Red flags are
+concerning signals visible in the posting. None of these four fields mention
+the candidate, resume, or matching notes.
 
 Ratings run with bounded concurrency and retry transient upstream failures.
 OpenRouter rate limits pause the worker and surface the reason in the UI.
