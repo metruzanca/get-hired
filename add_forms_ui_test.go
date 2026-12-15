@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/cathedral"
+	"github.com/metruzanca/cathedral/gothicest"
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/browser"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/gothicest"
 	playwright "github.com/mxschmitt/playwright-go"
 )
 
@@ -35,7 +36,7 @@ func TestAddFormModalBackdrop(t *testing.T) {
 	application := app.New(st, reg, worker, "")
 	defer application.CloseApplications()
 
-	server := gothic.NewServer()
+	server := cathedral.NewServer()
 	RegisterProcedures(server, procedures{app: application})
 	server.Asset("/style.css", styleCSS)
 	server.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {

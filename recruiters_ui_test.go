@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/cathedral"
+	"github.com/metruzanca/cathedral/gothicest"
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/browser"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/gothicest"
 )
 
 func TestRecruitersAndManualPostingUI(t *testing.T) {
@@ -42,7 +43,7 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 	application := app.New(st, reg, worker, "")
 	defer application.CloseApplications()
 
-	server := gothic.NewServer()
+	server := cathedral.NewServer()
 	RegisterProcedures(server, procedures{app: application})
 	server.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(application, r.URL.Path)

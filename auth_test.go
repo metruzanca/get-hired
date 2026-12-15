@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/cathedral"
+	"github.com/metruzanca/cathedral/gothicest"
 	mcpserver "github.com/metruzanca/get-hired/internal/mcp"
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/gothicest"
 )
 
 func testGate() (*authGate, http.Handler) {
@@ -139,7 +140,7 @@ func TestAuthGateSecureCookieOnTLS(t *testing.T) {
 
 func TestAuthGateLeavesMCPToBearerAuth(t *testing.T) {
 	a, _ := testApplication(t)
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	s.Use(newAuthGate("metru", "secret", "/style.css").middleware)
 	s.Handle("/mcp", mcpserver.NewHandler(a, "mcp-secret"))
 
@@ -163,7 +164,7 @@ func TestAuthGateLeavesMCPToBearerAuth(t *testing.T) {
 
 func TestAuthGateServerRendersLoginAtRoot(t *testing.T) {
 	a, _ := testApplication(t)
-	s := gothic.NewServer(gothic.WithHealth(gothic.HealthPath))
+	s := cathedral.NewServer(cathedral.WithHealth(cathedral.HealthPath))
 	s.Use(newAuthGate("metru", "secret", "/style.css").middleware)
 	RegisterProcedures(s, procedures{app: a})
 	s.Asset("/style.css", styleCSS)

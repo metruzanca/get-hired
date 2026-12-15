@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/metruzanca/cathedral"
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/ats"
 	"github.com/metruzanca/get-hired/internal/domain"
@@ -346,7 +347,7 @@ func main() {
 		addr = "0.0.0.0:" + port
 	}
 
-	s := gothic.NewServer(gothic.WithAddr(addr), gothic.WithHealth(gothic.HealthPath))
+	s := cathedral.NewServer(cathedral.WithAddr(addr), cathedral.WithHealth(cathedral.HealthPath))
 	username := strings.TrimSpace(os.Getenv("GH_USERNAME"))
 	password := os.Getenv("GH_PASSWORD")
 	if username != "" || password != "" {

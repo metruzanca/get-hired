@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/cathedral"
+	"github.com/metruzanca/cathedral/gothicest"
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/gothicest"
 )
 
 func testApplication(t *testing.T) (*app.App, *store.Store) {
@@ -70,7 +71,7 @@ func TestSyncInterval(t *testing.T) {
 
 func TestPagesRender(t *testing.T) {
 	a, _ := testApplication(t)
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(a, r.URL.Path)
@@ -141,7 +142,7 @@ func TestApplicationProcedures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(a, r.URL.Path)
@@ -207,7 +208,7 @@ func TestApplicationProcedures(t *testing.T) {
 
 func TestSettingsProcedure(t *testing.T) {
 	a, _ := testApplication(t)
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(a, r.URL.Path)
@@ -253,7 +254,7 @@ func TestRerateProcedures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	ts := gothicest.NewTestServer(t, s)
 	now := time.Now()
@@ -292,7 +293,7 @@ func TestRerateProcedures(t *testing.T) {
 
 func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 	a, st := testApplication(t)
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(a, r.URL.Path)
@@ -380,7 +381,7 @@ func TestRecruiterAndManualPostingProcedures(t *testing.T) {
 
 func TestCompaniesPageAndProcedures(t *testing.T) {
 	a, _ := testApplication(t)
-	s := gothic.NewServer()
+	s := cathedral.NewServer()
 	RegisterProcedures(s, procedures{app: a})
 	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
 		return NewModel(a, r.URL.Path)
