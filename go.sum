@@ -48,6 +48,10 @@ github.com/mattn/go-isatty v0.0.8/go.mod h1:Iq45c/XA43vh69/j3iqttzPXn0bhXyGjM0Hd
 github.com/mattn/go-isatty v0.0.10/go.mod h1:qgIWMr58cqv1PHHyhnkY9lrL7etaEgOFcMEpPG5Rm84=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
+github.com/metruzanca/cathedral v0.0.0-20261215000057-40ea8ffbe76f h1:5rSMOawr/GWB0v8v/9GkQVA64cvGrr5bjI0+a6Yk5fo=
+github.com/metruzanca/cathedral v0.0.0-20261215000057-40ea8ffbe76f/go.mod h1:3d0tR2rU5xO7Xy/uawWW63iNsX4Xc8ZkFMLFxH4rMxk=
+github.com/metruzanca/gothic v0.5.1-0.20261215001127-70e6fcd839ea h1:5juR5xEjOP1eT2fQoYcEZw/kEkeMAD6W8Qg/kcFD0IY=
+github.com/metruzanca/gothic v0.5.1-0.20261215001127-70e6fcd839ea/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
 github.com/metruzanca/gothic/browser v0.1.0 h1:Z6QRzLMCHfPjqUrlyzX5ujmV2Kn4NGMqoZUEEQL9KTw=
 github.com/metruzanca/gothic/browser v0.1.0/go.mod h1:e6uMHcjR27jczK2+iYCO9Tpl0anbg0RYCKBHHFRISYk=
 github.com/modelcontextprotocol/go-sdk v1.9.1 h1:rNIV7/c0NLIZpknHmxmdQsl8APoJOUpH/L+vf0NChvI=
