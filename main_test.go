@@ -206,6 +206,43 @@ func TestApplicationProcedures(t *testing.T) {
 	}
 }
 
+func TestPostingRatingSectionHeadings(t *testing.T) {
+	a, st := testApplication(t)
+	ctx := context.Background()
+	postings, err := st.ListPostings(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rating := domain.Rating{
+		IsJobPosting: true, Score: 80, Verdict: "strong_match",
+		Summary:   "Seeking a backend engineer with at least 4 years of experience.",
+		Strengths: []string{"At least 4 years of professional experience"},
+		Gaps:      []string{"No team or product details"},
+		RedFlags:  []string{"Generic recruiter-style posting"},
+		Extracted: domain.Extracted{Company: "Acme", Role: "Backend Engineer"},
+	}
+	if err := st.CompleteRating(ctx, postings[0].ID, rating, `{}`, "test-model", domain.Usage{}, false, 65); err != nil {
+		t.Fatal(err)
+	}
+	s := cathedral.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	ts := gothicest.NewTestServer(t, s)
+	body := ts.Body(ts.Get("/postings/1"))
+	for _, want := range []string{
+		"What the role wants", "Strengths in the posting", "Gaps in the posting", "Red flags",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("posting page missing %q", want)
+		}
+	}
+	if strings.Contains(body, "Why it matches") {
+		t.Error("posting page still shows the old Why it matches heading")
+	}
+}
+
 func TestSettingsProcedure(t *testing.T) {
 	a, _ := testApplication(t)
 	s := cathedral.NewServer()

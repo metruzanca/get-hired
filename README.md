@@ -232,10 +232,19 @@ Queued postings call OpenRouter again and can cost money.
 The response is a JSON schema with these fields:
 
 - `is_job_posting` and a 0-100 `score`
-- `verdict` and a short `summary`
+- `verdict`
+- `summary`, shown as **What the role wants**
 - extracted `company`, `role`, `location`, `workplace`, `salary`, `seniority`,
   `tech_stack`, and `visa`
 - up to four strengths, four gaps, and three red flags
+
+The score and verdict judge candidate fit. The summary, strengths, gaps, and
+red flags describe the posting itself. The summary and strengths use the
+posting's wording and preserve exact thresholds, such as "at least 4 years",
+instead of restating the candidate's experience. Strengths are requirements or
+offerings stated in the posting. Gaps are details the posting leaves missing or
+unclear. Red flags are concerning signals visible in the posting. None of these
+four fields mention the candidate, resume, or matching notes.
 
 Ratings run with bounded concurrency and retry transient upstream failures.
 OpenRouter rate limits pause the worker and surface the reason in the UI.

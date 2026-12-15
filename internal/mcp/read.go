@@ -35,7 +35,7 @@ func registerReadTools(server *sdk.Server, application *app.App) {
 	addReadTool(server, &sdk.Tool{
 		Name:  "get_posting",
 		Title: "Get posting",
-		Description: "Get one job posting with its description, rating details, verified linked-job data, recruiter, and applications. " +
+		Description: "Get one job posting with its description, rating details, verified linked-job data, recruiter, and applications. The summary, strengths, gaps, and red flags describe the posting and employer requirements, not the candidate. " +
 			untrustedDataNote,
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in postingIDInput) (*sdk.CallToolResult, postingDetail, error) {
 		return toolResult(getPosting(ctx, application, in.PostingID))
@@ -224,7 +224,7 @@ type postingSummary struct {
 	Score            *int   `json:"score,omitempty"`
 	RatingStatus     string `json:"rating_status"`
 	Verdict          string `json:"verdict,omitempty"`
-	Summary          string `json:"summary,omitempty"`
+	Summary          string `json:"summary,omitempty" jsonschema:"what the employer is looking for in the posting, not a description of the candidate"`
 	IsJobPosting     *bool  `json:"is_job_posting,omitempty"`
 	Hidden           bool   `json:"hidden"`
 	URL              string `json:"url,omitempty"`
@@ -369,10 +369,10 @@ type ratingDetail struct {
 	Score        *int     `json:"score,omitempty"`
 	IsJobPosting *bool    `json:"is_job_posting,omitempty"`
 	Verdict      string   `json:"verdict,omitempty"`
-	Summary      string   `json:"summary,omitempty"`
-	Strengths    []string `json:"strengths,omitempty"`
-	Gaps         []string `json:"gaps,omitempty"`
-	RedFlags     []string `json:"red_flags,omitempty"`
+	Summary      string   `json:"summary,omitempty" jsonschema:"what the employer is looking for in the posting, not a description of the candidate"`
+	Strengths    []string `json:"strengths,omitempty" jsonschema:"near-verbatim requirements or offerings from the posting"`
+	Gaps         []string `json:"gaps,omitempty" jsonschema:"details missing or unclear in the posting, not skills missing from the candidate"`
+	RedFlags     []string `json:"red_flags,omitempty" jsonschema:"concerning or risky signals visible in the posting"`
 	TechStack    []string `json:"tech_stack,omitempty"`
 	Seniority    string   `json:"seniority,omitempty"`
 	Visa         string   `json:"visa,omitempty"`

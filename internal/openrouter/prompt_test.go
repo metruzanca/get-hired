@@ -43,6 +43,63 @@ func TestBuildPromptHandlesEmptyMatchingNotes(t *testing.T) {
 	}
 }
 
+func TestBuildPromptKeepsPostingDetailsPostingFocused(t *testing.T) {
+	system, _ := buildPrompt(RateInput{
+		ResumeJSON: `{"basics":{"name":"Ada"}}`,
+		Posting:    domain.Posting{SourcePlugin: "manual", Title: "Engineer", Body: "At least 4 years."},
+	})
+	for _, want := range []string{
+		"summary, strengths, gaps, and red_flags describe only the job posting",
+		"Never mention the candidate, resume, matching notes",
+		"short, near-verbatim excerpts from the posting",
+		`Write "at least 4 years", never "7+ years exceeding the 4-year minimum"`,
+		"gaps in the posting, not skills missing from the candidate",
+		"Do not repeat the same point in gaps and red_flags",
+	} {
+		if !strings.Contains(system, want) {
+			t.Errorf("system prompt missing %q:\n%s", want, system)
+		}
+	}
+}
+
+func TestRatingSchemaDescribesPostingFocusedFields(t *testing.T) {
+	props := ratingSchema()["properties"].(map[string]any)
+	for _, field := range []string{"summary", "strengths", "gaps", "red_flags"} {
+		entry := props[field].(map[string]any)
+		description, _ := entry["description"].(string)
+		if strings.TrimSpace(description) == "" {
+			t.Errorf("%s has no description", field)
+		}
+	}
+	if desc := props["strengths"].(map[string]any)["description"].(string); !strings.Contains(desc, "exact numbers") {
+		t.Errorf("strengths description = %q", desc)
+	}
+	if desc := props["gaps"].(map[string]any)["description"].(string); !strings.Contains(desc, "Not skills missing from the candidate") {
+		t.Errorf("gaps description = %q", desc)
+	}
+	if desc := props["red_flags"].(map[string]any)["description"].(string); !strings.Contains(desc, "posting itself") {
+		t.Errorf("red_flags description = %q", desc)
+	}
+}
+
+func TestParseRatingUsesPostingSummaryFallback(t *testing.T) {
+	rating, err := parseRating(`{
+		"is_job_posting": true, "score": 80, "verdict": "strong_match", "summary": "  ",
+		"extracted": {
+			"company": "Acme", "role": "Engineer", "location": "Remote", "workplace": "remote",
+			"salary": "$180k", "url": "https://jobs.ashbyhq.com/acme/one",
+			"seniority": "senior", "tech_stack": [], "visa": "unknown"
+		},
+		"strengths": [], "gaps": [], "red_flags": []
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rating.Summary != "Posting summary unavailable." {
+		t.Fatalf("summary fallback = %q", rating.Summary)
+	}
+}
+
 func TestBuildPromptNamesRecruiterAgency(t *testing.T) {
 	_, prompt := buildPrompt(RateInput{
 		ResumeJSON: `{"basics":{"name":"Ada"}}`,
