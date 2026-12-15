@@ -124,17 +124,19 @@ func TestRecruitersAndManualPostingUI(t *testing.T) {
 	if _, err := page.Goto(ts.URL + fmt.Sprintf("/postings/%d", postingID)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`button:has-text("Save recruiter")`, 30000); err != nil {
+	if err := ui.Click(`button:has-text("Edit")`); err != nil {
 		t.Fatal(err)
 	}
-
-	if err := ui.Click(`button:has-text("None")`); err != nil {
+	if err := ui.WaitForSelector(`label:has-text("Recruiter") button:has-text("None")`, 30000); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.Click(`button:has-text("Save recruiter")`); err != nil {
+	if err := ui.Click(`label:has-text("Recruiter") button:has-text("None")`); err != nil {
 		t.Fatal(err)
 	}
-	if err := ui.WaitForSelector(`text=No recruiter assigned.`, 30000); err != nil {
+	if err := ui.Click(`button:has-text("Save posting")`); err != nil {
+		t.Fatal(err)
+	}
+	if err := ui.WaitForSelector(`text=Posting saved.`, 30000); err != nil {
 		t.Fatal(err)
 	}
 	posting, err := st.GetPosting(context.Background(), postingID)

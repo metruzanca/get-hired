@@ -325,8 +325,9 @@ of creating a duplicate.
 agency, email, phone, profile URL, and notes. One posting can be linked to one
 recruiter. Recruiters are matched by normalized name and agency, so the same
 name at two agencies stays separate. Use the Recruiters tab to search, add,
-edit, delete, and see every posting a recruiter supplied. Deleting a recruiter keeps
-the postings and clears their recruiter link.
+edit, delete, and see every posting a recruiter supplied. Assign or clear a
+posting's recruiter in the posting's Edit dialog. Deleting a recruiter keeps the
+postings and clears their recruiter link.
 
 ## Linked jobs
 
@@ -344,8 +345,8 @@ description, and a direct application link.
 A 404 is treated as closed. Network and login failures are recorded as check
 failures, not as closed jobs. Checks run in the background for new postings and
 re-run after `GH_ATS_RECHECK` (24 hours by default). The Sources page has a
-Check linked jobs button, and the posting page has a per-posting Re-check link
-action. Closed jobs are flagged but no application is changed automatically.
+Check linked jobs button. Closed jobs are flagged but no application is changed
+automatically.
 See [`docs/ats.md`](docs/ats.md) for provider details,
 statuses, and troubleshooting.
 

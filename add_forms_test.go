@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/gothic"
 )
 
@@ -14,6 +15,26 @@ func updateModel(t *testing.T, m Model, msg gothic.Msg) Model {
 		t.Fatalf("Update returned %T, want Model", next)
 	}
 	return out
+}
+
+func TestPostingActionConfirmations(t *testing.T) {
+	m := Model{PostingDetail: app.PostingDetail{ID: 7}}
+	m = updateModel(t, m, SetHiddenClicked{ID: 7, Hidden: true})
+	if m.ConfirmHidePostingID != 7 || !m.ConfirmHidePostingHidden {
+		t.Fatalf("hide confirmation = %+v", m)
+	}
+	m = updateModel(t, m, SetHiddenCancelled{})
+	if m.ConfirmHidePostingID != 0 {
+		t.Fatal("hide confirmation was not cancelled")
+	}
+
+	m = updateModel(t, m, DeletePostingClicked{ID: 7})
+	if m.ConfirmDeletePostingID != 7 {
+		t.Fatalf("delete confirmation = %+v", m)
+	}
+	if m.ConfirmHidePostingID != 0 {
+		t.Fatal("delete click left the hide confirmation open")
+	}
 }
 
 func TestAddFormBackdropGuard(t *testing.T) {

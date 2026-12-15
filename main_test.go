@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -252,6 +253,63 @@ func TestPostingRatingSectionHeadings(t *testing.T) {
 	}
 	if !strings.Contains(body, "What the role wants") {
 		t.Error("posting page lost the rating summary")
+	}
+}
+
+func TestPostingLinksAndTopActions(t *testing.T) {
+	a, st := testApplication(t)
+	ctx := context.Background()
+	postings, err := st.ListPostings(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	posting := postings[0]
+	if _, err := st.UpsertPostings(ctx, posting.SourceID, []domain.PostingInput{{
+		ExternalID: posting.ExternalID,
+		Title:      posting.Title,
+		Company:    posting.Company,
+		Role:       posting.Role,
+		Body:       posting.Body,
+		URL:        "https://news.ycombinator.com/item?id=1",
+		Links:      []string{"https://jobs.ashbyhq.com/acme/abc"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CompleteATSCheck(ctx, posting.ID, domain.ATSPosting{
+		Provider: "ashby", JobID: "abc",
+		URL:      "https://jobs.ashbyhq.com/acme/abc",
+		ApplyURL: "https://jobs.ashbyhq.com/acme/abc/apply",
+		Status:   domain.ATSOpen,
+		Title:    "Backend Engineer", Company: "Acme",
+		Description: "Build Go services.",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := cathedral.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModel(a, r.URL.Path)
+	}))
+	ts := gothicest.NewTestServer(t, s)
+	body := ts.Body(ts.Get(fmt.Sprintf("/postings/%d", posting.ID)))
+	for _, want := range []string{
+		"Open application page ↗", "Original HN comment ↗",
+		"View original job posting ↗", "Links",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("posting page missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Re-check link", "Save recruiter"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("posting page still shows %q", unwanted)
+		}
+	}
+	applyAt := strings.Index(body, "Open application page ↗")
+	verifiedAt := strings.Index(body, "Verified job description")
+	if applyAt < 0 || verifiedAt < 0 || applyAt > verifiedAt {
+		t.Fatalf("application link should be above the description: apply=%d verified=%d", applyAt, verifiedAt)
 	}
 }
 

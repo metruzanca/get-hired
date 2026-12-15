@@ -114,6 +114,7 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	)
 	snap.Companies, snap.CompanyStats = buildCompanies(companies)
 	snap.Recruiters, snap.RecruiterStats = buildRecruiters(recruiters)
+	snap.RerateSources = RerateSourceChoices(snap.Sources)
 	if status, err := a.ResumePDFStatus(ctx); err != nil {
 		log.Printf("resume pdf status: %v", err)
 	} else {

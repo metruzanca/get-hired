@@ -25,6 +25,7 @@ type Snapshot struct {
 	CompanyStats   CompanyStatsView
 	Recruiters     []RecruiterRow
 	RecruiterStats RecruiterStatsView
+	RerateSources  []SourceChoice
 	Settings       SettingsView
 	PluginDir      string
 	PluginDirErr   string
@@ -259,6 +260,7 @@ type PostingDetail struct {
 	ATSStatus             string
 	ATSStatusLabel        string
 	ATSStatusClass        string
+	ATSURL                string
 	ATSApplyURL           string
 	ATSDescription        string
 	ATSError              string
@@ -835,6 +837,7 @@ func buildDetail(posting domain.Posting) PostingDetail {
 		ATSStatus:        posting.ATSStatus,
 		ATSStatusLabel:   atsStatusLabel(posting.ATSStatus),
 		ATSStatusClass:   atsStatusClass(posting.ATSStatus),
+		ATSURL:           posting.ATSURL,
 		ATSApplyURL:      posting.ATSApplyURL,
 		ATSDescription:   posting.ATSDescription,
 		ATSError:         posting.ATSError,
