@@ -88,7 +88,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 8 {
+	if version > 9 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -128,6 +128,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 8 {
 		if err := migrateV8(db); err != nil {
+			return err
+		}
+	}
+	if version < 9 {
+		if err := migrateV9(db); err != nil {
 			return err
 		}
 	}
@@ -567,6 +572,49 @@ func migrateV8(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 8"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV9(db *sql.DB) error {
+	statements := []string{
+		`CREATE TABLE recruiter_interactions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			recruiter_id INTEGER NOT NULL REFERENCES recruiters(id) ON DELETE CASCADE,
+			kind TEXT NOT NULL,
+			direction TEXT NOT NULL,
+			occurred_at TEXT NOT NULL,
+			subject TEXT NOT NULL DEFAULT '',
+			content TEXT NOT NULL,
+			notes TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX idx_recruiter_interactions_recruiter
+		 ON recruiter_interactions(recruiter_id, occurred_at)`,
+		`CREATE TABLE recruiter_briefs (
+			recruiter_id INTEGER PRIMARY KEY REFERENCES recruiters(id) ON DELETE CASCADE,
+			facts_json TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT '',
+			stale INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT '',
+			model TEXT NOT NULL DEFAULT '',
+			generated_at TEXT NOT NULL DEFAULT '',
+			updated_at TEXT NOT NULL
+		)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v9: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 9"); err != nil {
 		return err
 	}
 	return tx.Commit()

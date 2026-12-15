@@ -129,6 +129,29 @@ var MeetingStatuses = []StageInfo{
 	{ID: MeetingCancelled, Label: "Cancelled"},
 }
 
+// RecruiterInteractions lists the selectable interaction kinds.
+var RecruiterInteractions = []StageInfo{
+	{ID: InteractionEmail, Label: "Email"},
+	{ID: InteractionLinkedIn, Label: "LinkedIn"},
+	{ID: InteractionCall, Label: "Call"},
+	{ID: InteractionMeeting, Label: "Meeting"},
+	{ID: InteractionOther, Label: "Other"},
+}
+
+// InteractionDirections lists inbound and outbound correspondence.
+var InteractionDirections = []StageInfo{
+	{ID: DirectionInbound, Label: "Inbound"},
+	{ID: DirectionOutbound, Label: "Outbound"},
+}
+
+func ValidInteractionKind(id string) bool { return validIn(RecruiterInteractions, id) }
+
+func ValidInteractionDirection(id string) bool { return validIn(InteractionDirections, id) }
+
+func InteractionKindLabel(id string) string { return labelFor(RecruiterInteractions, id) }
+
+func InteractionDirectionLabel(id string) string { return labelFor(InteractionDirections, id) }
+
 func ValidOutcome(id string) bool { return id == "" || validIn(Outcomes, id) }
 
 func ValidMeetingKind(id string) bool { return validIn(MeetingKinds, id) }
@@ -358,21 +381,101 @@ type CompanyDetail struct {
 	Postings []CompanyPosting
 }
 
-// Recruiter is one person or agency that supplies postings.
+// Recruiter is one person or agency in the hiring relationship.
 type Recruiter struct {
-	ID           int64
-	Name         string
-	Agency       string
-	Email        string
-	Phone        string
-	URL          string
-	Notes        string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	PostingCount int
-	OpenCount    int
-	FirstSeen    time.Time
-	LastSeen     time.Time
+	ID                int64
+	Name              string
+	Agency            string
+	Email             string
+	Phone             string
+	URL               string
+	Notes             string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	PostingCount      int
+	OpenCount         int
+	FirstSeen         time.Time
+	LastSeen          time.Time
+	InteractionCount  int
+	LastInteractionAt time.Time
+}
+
+// Recruiter interaction kinds.
+const (
+	InteractionEmail    = "email"
+	InteractionLinkedIn = "linkedin"
+	InteractionCall     = "call"
+	InteractionMeeting  = "meeting"
+	InteractionOther    = "other"
+)
+
+// Recruiter interaction directions.
+const (
+	DirectionInbound  = "inbound"
+	DirectionOutbound = "outbound"
+)
+
+// RecruiterBrief statuses.
+const (
+	BriefPending = "pending"
+	BriefRunning = "running"
+	BriefDone    = "done"
+	BriefError   = "error"
+)
+
+// RecruiterInteraction is one dated email, message, call, or meeting with a
+// recruiter.
+type RecruiterInteraction struct {
+	ID          int64
+	RecruiterID int64
+	Kind        string
+	Direction   string
+	OccurredAt  time.Time
+	Subject     string
+	Content     string
+	Notes       string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// RecruiterInteractionInput is the create and edit payload for an interaction.
+type RecruiterInteractionInput struct {
+	RecruiterID int64
+	Kind        string
+	Direction   string
+	OccurredAt  time.Time
+	Subject     string
+	Content     string
+	Notes       string
+}
+
+// RecruiterBriefFact is one AI-derived fact with supporting interactions.
+type RecruiterBriefFact struct {
+	Text           string  `json:"text"`
+	InteractionIDs []int64 `json:"interaction_ids"`
+}
+
+// RecruiterBriefData is the structured, regenerated brief for one recruiter.
+type RecruiterBriefData struct {
+	Summary      string               `json:"summary"`
+	Identity     []RecruiterBriefFact `json:"identity"`
+	Roles        []RecruiterBriefFact `json:"roles"`
+	Compensation []RecruiterBriefFact `json:"compensation"`
+	Preferences  []RecruiterBriefFact `json:"preferences"`
+	FollowUps    []RecruiterBriefFact `json:"follow_ups"`
+	Relationship []RecruiterBriefFact `json:"relationship"`
+}
+
+// RecruiterBrief is the stored state of a recruiter's AI brief.
+type RecruiterBrief struct {
+	RecruiterID int64
+	Data        RecruiterBriefData
+	Status      string
+	Stale       bool
+	Error       string
+	Model       string
+	GeneratedAt time.Time
+	UpdatedAt   time.Time
 }
 
 // RecruiterPosting is one posting supplied by a recruiter.
@@ -392,10 +495,12 @@ type RecruiterPosting struct {
 	URL              string
 }
 
-// RecruiterDetail is a recruiter with its posting history.
+// RecruiterDetail is a recruiter with postings, interactions, and brief.
 type RecruiterDetail struct {
 	Recruiter
-	Postings []RecruiterPosting
+	Postings     []RecruiterPosting
+	Interactions []RecruiterInteraction
+	Brief        RecruiterBrief
 }
 
 // RecruiterInput is the recruiter create and edit payload.
@@ -444,37 +549,6 @@ type PostingUpdate struct {
 	Salary    string
 	URL       string
 	Body      string
-}
-
-// MessageExtraction is the recruiter and posting data read from one pasted
-// recruiter message.
-type MessageExtraction struct {
-	IsJobPost bool                `json:"is_job_post"`
-	Reason    string              `json:"reason"`
-	Recruiter ExtractedRecruiter  `json:"recruiter"`
-	Posting   ExtractedMessageJob `json:"posting"`
-}
-
-// ExtractedRecruiter is the sender of a recruiter message.
-type ExtractedRecruiter struct {
-	Name   string `json:"name"`
-	Agency string `json:"agency"`
-	Email  string `json:"email"`
-	Phone  string `json:"phone"`
-	URL    string `json:"url"`
-	Notes  string `json:"notes"`
-}
-
-// ExtractedMessageJob is the role described by a recruiter message. Company is
-// empty when the employer is withheld.
-type ExtractedMessageJob struct {
-	Title     string `json:"title"`
-	Company   string `json:"company"`
-	Role      string `json:"role"`
-	Location  string `json:"location"`
-	Workplace string `json:"workplace"`
-	Salary    string `json:"salary"`
-	URL       string `json:"url"`
 }
 
 // Application is one pursuit of a posting.
@@ -584,4 +658,5 @@ type Stats struct {
 	ATSOpen             int
 	ATSClosed           int
 	ATSError            int
+	BriefPending        int
 }

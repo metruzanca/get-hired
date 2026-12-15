@@ -49,14 +49,21 @@ posting action on the Sources page.
 _Avoid_: Manual plugin, local source
 
 **Recruiter**:
-A person or agency that supplied a posting. Recruiters are tracked separately
-from companies and can be linked to many postings.
+A person or agency in the hiring relationship. Recruiters are tracked separately
+from companies, can be linked to many postings, and own correspondence history.
 _Avoid_: Referrer, agency contact
 
-**Recruiter message import**:
-Reading one pasted LinkedIn or email recruiter message with AI to create or
-reuse the recruiter and create the posting.
-_Avoid_: Email parser, paste flow
+**Recruiter interaction**:
+One dated email, LinkedIn message, call, meeting, or other exchange with a
+recruiter. It stores kind, direction, occurred time, optional subject, untouched
+pasted content, and separate notes.
+_Avoid_: Recruiter note, email parser, paste flow
+
+**Recruiter brief**:
+The AI-maintained, cited summary of one recruiter's interactions. It is derived
+data, separate from user-owned contact fields and recruiter notes, and is
+rebuilt manually from all interactions for that recruiter.
+_Avoid_: Recruiter profile, AI notes
 
 **Unknown company**:
 A posting whose employer is not named, common in recruiter outreach. The company

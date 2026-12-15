@@ -345,6 +345,54 @@ func TestSettingsProcedure(t *testing.T) {
 	}
 }
 
+func TestRecruiterInteractionProcedures(t *testing.T) {
+	a, _ := testApplication(t)
+	s := cathedral.NewServer()
+	RegisterProcedures(s, procedures{app: a})
+	live := gothicest.NewTestServer(t, s)
+
+	raw, err := live.Call("CreateRecruiter", "Dan Dowd", "AJ Chambers", "dan@example.com", "", "https://aj-chambers.com", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recruiter app.RecruiterCreated
+	if err := json.Unmarshal(raw, &recruiter); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = live.Call("SaveRecruiterInteraction", int64(0), recruiter.ID, "email", "inbound", "2026-12-15T10:30", "Founding Product Engineer", "Hi Sam, role details attached.", "Call follow-up.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail app.RecruiterDetail
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Interactions) != 1 || detail.Interactions[0].KindLabel != "Email" || detail.Interactions[0].Subject != "Founding Product Engineer" {
+		t.Fatalf("recruiter detail = %+v", detail)
+	}
+	interactionID := detail.Interactions[0].ID
+	raw, err = live.Call("GetRecruiter", recruiter.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Interactions) != 1 || detail.InteractionCount != 1 {
+		t.Fatalf("recruiter detail after get = %+v", detail)
+	}
+	raw, err = live.Call("DeleteRecruiterInteraction", interactionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Interactions) != 0 {
+		t.Fatalf("interactions after delete = %+v", detail.Interactions)
+	}
+}
+
 func TestRerateProcedures(t *testing.T) {
 	a, st := testApplication(t)
 	ctx := context.Background()

@@ -19,6 +19,7 @@ import (
 
 	"github.com/metruzanca/get-hired/internal/apply"
 	"github.com/metruzanca/get-hired/internal/ats"
+	briefworker "github.com/metruzanca/get-hired/internal/brief"
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/openrouter"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
@@ -34,6 +35,7 @@ type App struct {
 	Registry *pluginhost.Registry
 	Worker   *rating.Worker
 	ATS      *ats.Worker
+	Brief    *briefworker.Worker
 	Apply    *apply.Manager
 	PDF      *resume.PDFRenderer
 
@@ -56,6 +58,11 @@ func New(st *store.Store, reg *pluginhost.Registry, worker *rating.Worker, envKe
 // deployments without a checker can still run.
 func (a *App) SetATSWorker(worker *ats.Worker) {
 	a.ATS = worker
+}
+
+// SetBriefWorker wires the recruiter brief refresh worker.
+func (a *App) SetBriefWorker(worker *briefworker.Worker) {
+	a.Brief = worker
 }
 
 // CurrentSettings returns stored settings with the environment key applied.
@@ -115,6 +122,7 @@ func (a *App) Snapshot(ctx context.Context) (Snapshot, error) {
 	snap.Companies, snap.CompanyStats = buildCompanies(companies)
 	snap.Recruiters, snap.RecruiterStats = buildRecruiters(recruiters)
 	snap.RerateSources = RerateSourceChoices(snap.Sources)
+	snap.NowInput = time.Now().In(time.Local).Format("2006-01-02T15:04")
 	if status, err := a.ResumePDFStatus(ctx); err != nil {
 		log.Printf("resume pdf status: %v", err)
 	} else {
@@ -775,121 +783,6 @@ func temporaryPostingTitle() string {
 	return fmt.Sprintf("Pasted posting - %s-%s",
 		pasteTitleAdjectives[int(buf[0])%len(pasteTitleAdjectives)],
 		pasteTitleNouns[int(buf[1])%len(pasteTitleNouns)])
-}
-
-// ImportRecruiterMessage reads a pasted LinkedIn or email recruiter message,
-// extracts the sender and role, and creates the recruiter and posting. The
-// same message pasted again returns the existing posting.
-func (a *App) ImportRecruiterMessage(ctx context.Context, text string) (ImportResult, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return ImportResult{}, fmt.Errorf("paste a recruiter message first")
-	}
-	if len(text) > 64<<10 {
-		return ImportResult{}, fmt.Errorf("message is larger than 64 KB")
-	}
-	externalID := "import-" + messageHash(text)
-	if id, ok, err := a.Store.FindManualPostingByExternalID(ctx, externalID); err != nil {
-		return ImportResult{}, err
-	} else if ok {
-		posting, err := a.Store.GetPosting(ctx, id)
-		if err != nil {
-			return ImportResult{}, err
-		}
-		return ImportResult{
-			PostingID:       posting.ID,
-			PostingHref:     fmt.Sprintf("/postings/%d", posting.ID),
-			PostingTitle:    posting.Title,
-			Company:         posting.Company,
-			RecruiterID:     posting.RecruiterID,
-			RecruiterName:   posting.RecruiterName,
-			RecruiterAgency: posting.RecruiterAgency,
-			PostingCreated:  false,
-		}, nil
-	}
-
-	cfg, err := a.CurrentSettings(ctx)
-	if err != nil {
-		return ImportResult{}, err
-	}
-	if strings.TrimSpace(cfg.OpenRouterKey) == "" {
-		return ImportResult{}, fmt.Errorf("add an OpenRouter API key in Settings to import recruiter messages")
-	}
-	client := a.openRouterClient(cfg)
-	extraction, err := client.ExtractMessage(ctx, text)
-	if err != nil {
-		return ImportResult{}, err
-	}
-	if !extraction.IsJobPost {
-		reason := strings.TrimSpace(extraction.Reason)
-		if reason == "" {
-			reason = "the message does not describe a role"
-		}
-		return ImportResult{}, fmt.Errorf("not a job posting: %s", reason)
-	}
-	recruiterName := strings.TrimSpace(extraction.Recruiter.Name)
-	if recruiterName == "" {
-		return ImportResult{}, fmt.Errorf("could not identify the recruiter in this message")
-	}
-	title := firstNonEmpty(extraction.Posting.Title, extraction.Posting.Role)
-	if title == "" {
-		return ImportResult{}, fmt.Errorf("could not identify the role in this message")
-	}
-
-	recruiter, err := a.Store.CreateRecruiter(ctx, domain.RecruiterInput{
-		Name:   recruiterName,
-		Agency: extraction.Recruiter.Agency,
-		Email:  extraction.Recruiter.Email,
-		Phone:  extraction.Recruiter.Phone,
-		URL:    cleanOptionalURL(extraction.Recruiter.URL),
-		Notes:  extraction.Recruiter.Notes,
-	})
-	if err != nil {
-		return ImportResult{}, err
-	}
-
-	company := cleanCompanyName(extraction.Posting.Company)
-	if strings.EqualFold(company, strings.TrimSpace(extraction.Recruiter.Agency)) {
-		company = ""
-	}
-	in := domain.ManualPostingInput{
-		ExternalID:  externalID,
-		Title:       title,
-		Company:     company,
-		Role:        extraction.Posting.Role,
-		Location:    extraction.Posting.Location,
-		Workplace:   extraction.Posting.Workplace,
-		Salary:      extraction.Posting.Salary,
-		URL:         cleanOptionalURL(extraction.Posting.URL),
-		Body:        text,
-		Author:      recruiterName,
-		RecruiterID: recruiter.ID,
-	}
-	in, err = normalizeManualPostingInput(in)
-	if err != nil {
-		return ImportResult{}, err
-	}
-	id, err := a.Store.CreateManualPosting(ctx, in)
-	if err != nil {
-		return ImportResult{}, err
-	}
-	if a.Worker != nil {
-		a.Worker.Wake()
-	}
-	if a.ATS != nil {
-		a.ATS.Wake()
-	}
-	return ImportResult{
-		PostingID:        id,
-		PostingHref:      fmt.Sprintf("/postings/%d", id),
-		PostingTitle:     in.Title,
-		Company:          in.Company,
-		RecruiterID:      recruiter.ID,
-		RecruiterName:    recruiterName,
-		RecruiterAgency:  extraction.Recruiter.Agency,
-		RecruiterCreated: recruiter.Created,
-		PostingCreated:   true,
-	}, nil
 }
 
 // UpdatePosting saves the editable fields of a posting and queues a fresh

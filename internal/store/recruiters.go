@@ -36,7 +36,9 @@ const recruiterSelect = `
 	       COUNT(DISTINCT l.id),
 	       COALESCE(SUM(CASE WHEN a.stage IN ('applied','interviewing','offer') THEN 1 ELSE 0 END), 0),
 	       COALESCE(MIN(NULLIF(l.posted_at, '')), ''),
-	       COALESCE(MAX(NULLIF(l.posted_at, '')), '')
+	       COALESCE(MAX(NULLIF(l.posted_at, '')), ''),
+	       (SELECT COUNT(*) FROM recruiter_interactions i WHERE i.recruiter_id = r.id),
+	       COALESCE((SELECT MAX(i.occurred_at) FROM recruiter_interactions i WHERE i.recruiter_id = r.id), '')
 	FROM recruiters r
 	LEFT JOIN postings l ON l.recruiter_id = r.id
 	LEFT JOIN applications a ON a.posting_id = l.id`
@@ -173,7 +175,18 @@ func (s *Store) GetRecruiter(ctx context.Context, id int64) (domain.RecruiterDet
 	if err != nil {
 		return domain.RecruiterDetail{}, err
 	}
-	return domain.RecruiterDetail{Recruiter: recruiter, Postings: postings}, nil
+	interactions, err := s.ListRecruiterInteractions(ctx, id)
+	if err != nil {
+		return domain.RecruiterDetail{}, err
+	}
+	brief, err := s.GetRecruiterBrief(ctx, id)
+	if err != nil {
+		return domain.RecruiterDetail{}, err
+	}
+	return domain.RecruiterDetail{
+		Recruiter: recruiter, Postings: postings,
+		Interactions: interactions, Brief: brief,
+	}, nil
 }
 
 func (s *Store) recruiterPostings(ctx context.Context, id int64) ([]domain.RecruiterPosting, error) {
@@ -214,10 +227,11 @@ func (s *Store) recruiterPostings(ctx context.Context, id int64) ([]domain.Recru
 
 func scanRecruiter(row scanner) (domain.Recruiter, error) {
 	var r domain.Recruiter
-	var created, updated, firstSeen, lastSeen string
+	var created, updated, firstSeen, lastSeen, lastInteraction string
 	err := row.Scan(
 		&r.ID, &r.Name, &r.Agency, &r.Email, &r.Phone, &r.URL, &r.Notes,
 		&created, &updated, &r.PostingCount, &r.OpenCount, &firstSeen, &lastSeen,
+		&r.InteractionCount, &lastInteraction,
 	)
 	if err != nil {
 		return domain.Recruiter{}, err
@@ -226,6 +240,7 @@ func scanRecruiter(row scanner) (domain.Recruiter, error) {
 	r.UpdatedAt = parseTime(updated)
 	r.FirstSeen = parseTime(firstSeen)
 	r.LastSeen = parseTime(lastSeen)
+	r.LastInteractionAt = parseTime(lastInteraction)
 	return r, nil
 }
 

@@ -559,6 +559,11 @@ func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
 		Scan(&st.SubmissionsThisWeek); err != nil {
 		return domain.Stats{}, err
 	}
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM recruiter_briefs WHERE status IN (?, ?)`,
+		domain.BriefPending, domain.BriefRunning).Scan(&st.BriefPending); err != nil {
+		return domain.Stats{}, err
+	}
 
 	atsRows, err := s.db.QueryContext(ctx,
 		`SELECT ats_status, COUNT(*) FROM postings GROUP BY ats_status`)

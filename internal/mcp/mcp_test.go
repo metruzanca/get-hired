@@ -154,6 +154,9 @@ func TestMCPToolList(t *testing.T) {
 		"close_application", "add_application_note", "schedule_meeting",
 		"set_posting_hidden", "get_matching_notes", "set_matching_notes",
 		"append_matching_notes", "preview_rerate_postings", "rerate_postings",
+		"create_recruiter", "list_recruiter_interactions", "get_recruiter_interaction",
+		"add_recruiter_interaction", "update_recruiter_interaction",
+		"get_recruiter_brief", "refresh_recruiter_brief",
 	} {
 		if !got[name] {
 			t.Errorf("missing tool %s", name)
@@ -444,6 +447,85 @@ func TestMCPAuth(t *testing.T) {
 	disabled.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mcp", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("disabled endpoint status = %d, want 404", rec.Code)
+	}
+}
+
+func TestMCPRecruiterInteractionsAndBrief(t *testing.T) {
+	application, _, _, _ := testApp(t)
+	session := testSession(t, application, "secret-token")
+	ctx := context.Background()
+
+	var created createRecruiterResult
+	callTool(t, session, "create_recruiter", map[string]any{
+		"name": "Dan Dowd", "agency": "AJ Chambers", "email": "dan@example.com",
+	}, &created)
+	if !created.Created || created.RecruiterID == 0 {
+		t.Fatalf("create recruiter = %+v", created)
+	}
+	var again createRecruiterResult
+	callTool(t, session, "create_recruiter", map[string]any{
+		"name": "Dan Dowd", "agency": "AJ Chambers",
+	}, &again)
+	if again.Created || again.RecruiterID != created.RecruiterID {
+		t.Fatalf("duplicate recruiter = %+v", again)
+	}
+
+	occurred := time.Now().UTC().Truncate(time.Second)
+	var added recruiterInteractionDetail
+	callTool(t, session, "add_recruiter_interaction", map[string]any{
+		"recruiter_id": created.RecruiterID, "kind": "email", "direction": "inbound",
+		"occurred_at": occurred.Format(time.RFC3339), "subject": "Founding Product Engineer",
+		"content": "Hi Sam, please find the role attached.", "notes": "Call follow-up.",
+	}, &added)
+	if added.ID == 0 || added.Content == "" || added.RecruiterID != created.RecruiterID {
+		t.Fatalf("added interaction = %+v", added)
+	}
+
+	var list listInteractionsResult
+	callTool(t, session, "list_recruiter_interactions", map[string]any{
+		"recruiter_id": created.RecruiterID,
+	}, &list)
+	if len(list.Interactions) != 1 || list.Interactions[0].Preview == "" || !list.Interactions[0].HasNotes {
+		t.Fatalf("interaction list = %+v", list)
+	}
+	var got recruiterInteractionDetail
+	callTool(t, session, "get_recruiter_interaction", map[string]any{
+		"interaction_id": added.ID,
+	}, &got)
+	if got.Notes != "Call follow-up." {
+		t.Fatalf("interaction = %+v", got)
+	}
+	var updated recruiterInteractionDetail
+	callTool(t, session, "update_recruiter_interaction", map[string]any{
+		"interaction_id": added.ID, "kind": "call", "direction": "outbound",
+		"occurred_at": occurred.Add(time.Hour).Format(time.RFC3339),
+		"content":     "Updated transcript.", "notes": "",
+	}, &updated)
+	if updated.Kind != "call" || updated.Content != "Updated transcript." {
+		t.Fatalf("updated interaction = %+v", updated)
+	}
+
+	var brief recruiterBriefResult
+	callTool(t, session, "get_recruiter_brief", map[string]any{
+		"recruiter_id": created.RecruiterID,
+	}, &brief)
+	if brief.RecruiterID != created.RecruiterID || brief.Status != "" {
+		t.Fatalf("initial brief = %+v", brief)
+	}
+	var refreshed refreshBriefResult
+	callTool(t, session, "refresh_recruiter_brief", map[string]any{
+		"recruiter_id": created.RecruiterID,
+	}, &refreshed)
+	if !refreshed.Queued || refreshed.Brief.Status != domain.BriefPending {
+		t.Fatalf("refresh brief = %+v", refreshed)
+	}
+
+	recruiter, err := application.Store.GetRecruiter(ctx, created.RecruiterID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recruiter.InteractionCount != 1 || !recruiter.Brief.Stale {
+		t.Fatalf("stored recruiter = %+v", recruiter)
 	}
 }
 

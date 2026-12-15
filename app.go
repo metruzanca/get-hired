@@ -133,6 +133,21 @@ type Model struct {
 	RecruiterSaving          bool
 	RecruiterError           string
 	ConfirmDeleteRecruiterID int64
+	NowInput                 string
+
+	ShowInteractionForm        bool
+	InteractionEditingID       int64
+	InteractionKind            string
+	InteractionDirection       string
+	InteractionOccurredAt      string
+	InteractionSubject         string
+	InteractionContent         string
+	InteractionNotes           string
+	InteractionError           string
+	InteractionSaving          bool
+	InteractionDirty           bool
+	ConfirmDeleteInteractionID int64
+	BriefRefreshing            bool
 
 	ShowAddRecruiter   bool
 	AddRecruiterName   string
@@ -151,12 +166,6 @@ type Model struct {
 	PastePostingError       string
 	PastePostingSaving      bool
 	PastePostingDirty       bool
-
-	ShowImportMessage   bool
-	ImportMessageText   string
-	ImportMessageError  string
-	ImportMessageSaving bool
-	ImportMessageDirty  bool
 
 	ShowEditPosting        bool
 	EditPostingID          int64
@@ -431,6 +440,25 @@ type AddRecruiterDone struct {
 }
 type AddRecruiterFailed struct{ Message string }
 
+type InteractionFormToggled struct{}
+type InteractionFormBackdropClicked struct{}
+type InteractionFormCancelled struct{}
+type InteractionEditClicked struct{ ID int64 }
+type InteractionFieldChanged struct {
+	Field string
+	Text  string
+}
+type InteractionSaveClicked struct{}
+type InteractionSaved struct{ Detail app.RecruiterDetail }
+type InteractionFailed struct{ Message string }
+type InteractionDeleteClicked struct{ ID int64 }
+type InteractionDeleteConfirmed struct{ ID int64 }
+type InteractionDeleteCancelled struct{}
+type InteractionDeleted struct{ Detail app.RecruiterDetail }
+type BriefRefreshClicked struct{}
+type BriefRefreshDone struct{ Detail app.RecruiterDetail }
+type BriefRefreshFailed struct{ Message string }
+
 type PastePostingToggled struct{ RecruiterID int64 }
 type PastePostingBackdropClicked struct{}
 type PastePostingCancelled struct{}
@@ -439,15 +467,6 @@ type PastePostingSubmitted struct{}
 type PastePostingDone struct{ Result app.PasteResult }
 type PastePostingNavigated struct{}
 type PastePostingFailed struct{ Message string }
-
-type ImportMessageToggled struct{}
-type ImportMessageBackdropClicked struct{}
-type ImportMessageCancelled struct{}
-type ImportMessageChanged struct{ Text string }
-type ImportMessageSubmitted struct{}
-type ImportMessageDone struct{ Result app.ImportResult }
-type ImportMessageNavigated struct{}
-type ImportMessageFailed struct{ Message string }
 
 type EditPostingToggled struct{}
 type EditPostingBackdropClicked struct{}
@@ -492,13 +511,15 @@ type Procedures interface {
 	RetryFailed(ctx context.Context) (int, error)
 	DeletePosting(ctx context.Context, id int64) error
 	PastePosting(ctx context.Context, text string, recruiterID int64) (app.PasteResult, error)
-	ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error)
 	UpdatePosting(ctx context.Context, id int64, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string) (app.PostingDetail, error)
 	CreateRecruiter(ctx context.Context, name string, agency string, email string, phone string, url string, notes string) (app.RecruiterCreated, error)
 	SaveRecruiter(ctx context.Context, id int64, name string, agency string, email string, phone string, url string, notes string) error
 	DeleteRecruiter(ctx context.Context, id int64) error
 	GetRecruiter(ctx context.Context, id int64) (app.RecruiterDetail, error)
 	SetPostingRecruiter(ctx context.Context, postingID int64, recruiterID int64) error
+	SaveRecruiterInteraction(ctx context.Context, id int64, recruiterID int64, kind string, direction string, occurredAt string, subject string, content string, notes string) (app.RecruiterDetail, error)
+	DeleteRecruiterInteraction(ctx context.Context, id int64) (app.RecruiterDetail, error)
+	RefreshRecruiterBrief(ctx context.Context, recruiterID int64) (app.RecruiterDetail, error)
 	GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error)
 	CreateCompany(ctx context.Context, name string, website string, notes string) (app.CompanyCreated, error)
 	SaveCompany(ctx context.Context, id int64, website string, notes string) error
@@ -551,6 +572,7 @@ func NewModel(a *app.App, path string) Model {
 	m.Recruiters = snap.Recruiters
 	m.RecruiterStats = snap.RecruiterStats
 	m.Stats = snap.Stats
+	m.NowInput = snap.NowInput
 	m.Sources = snap.Sources
 	m.Plugins = snap.Plugins
 	m.PluginDir = snap.PluginDir
@@ -611,12 +633,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.ShowPastePosting = false
 		m.ShowAddCompany = false
 		m.ShowAddRecruiter = false
-		m.ShowImportMessage = false
 		m.ShowEditPosting = false
 		m.PastePostingDirty = false
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
-		m.ImportMessageDirty = false
 		m.EditPostingDirty = false
 		path := msg.Path
 		loadRoute := func() gothic.Msg {
@@ -706,6 +726,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruitersAll = msg.Data.Recruiters
 		m.RecruiterStats = msg.Data.RecruiterStats
 		m.Stats = msg.Data.Stats
+		m.NowInput = msg.Data.NowInput
 		m.Sources = msg.Data.Sources
 		m.RerateSources = msg.Data.RerateSources
 		m.Plugins = msg.Data.Plugins
@@ -940,6 +961,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterOpen = false
 		m.RecruiterLoading = false
 		m.ConfirmDeleteRecruiterID = 0
+		m.ConfirmDeleteInteractionID = 0
+		m.ShowInteractionForm = false
+		m.BriefRefreshing = false
 		m.RecruiterError = ""
 	case RecruiterLoaded:
 		m.RecruiterOpen = true
@@ -955,6 +979,8 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.RecruiterSaving = false
 		m.RecruiterError = ""
 		m.ConfirmDeleteRecruiterID = 0
+		m.ConfirmDeleteInteractionID = 0
+		m.BriefRefreshing = false
 	case RecruiterFailed:
 		if msg.ID == m.RecruiterDetail.ID {
 			m.RecruiterOpen = false
@@ -1016,6 +1042,149 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case RecruiterSaveFailed:
 		m.RecruiterSaving = false
 		m.RecruiterError = msg.Message
+	case InteractionFormToggled:
+		opening := !m.ShowInteractionForm
+		m.ShowInteractionForm = opening
+		m.InteractionError = ""
+		m.InteractionDirty = false
+		if opening {
+			m.InteractionEditingID = 0
+			m.InteractionKind = "email"
+			m.InteractionDirection = "inbound"
+			m.InteractionOccurredAt = m.NowInput
+			m.InteractionSubject = ""
+			m.InteractionContent = ""
+			m.InteractionNotes = ""
+			m.ShowEditPosting = false
+			m.ShowPastePosting = false
+			m.ShowAddRecruiter = false
+			m.ShowAddCompany = false
+		}
+	case InteractionFormBackdropClicked:
+		if !m.InteractionDirty {
+			m.ShowInteractionForm = false
+			m.InteractionError = ""
+		}
+	case InteractionFormCancelled:
+		m.ShowInteractionForm = false
+		m.InteractionDirty = false
+		m.InteractionError = ""
+	case InteractionEditClicked:
+		for _, item := range m.RecruiterDetail.Interactions {
+			if item.ID != msg.ID {
+				continue
+			}
+			m.InteractionEditingID = item.ID
+			m.InteractionKind = item.Kind
+			m.InteractionDirection = item.Direction
+			m.InteractionOccurredAt = item.OccurredAt
+			m.InteractionSubject = item.Subject
+			m.InteractionContent = item.Content
+			m.InteractionNotes = item.Notes
+		}
+		m.ShowInteractionForm = true
+		m.InteractionDirty = false
+		m.InteractionError = ""
+		m.ShowEditPosting = false
+		m.ShowPastePosting = false
+		m.ShowAddRecruiter = false
+		m.ShowAddCompany = false
+	case InteractionFieldChanged:
+		switch msg.Field {
+		case "kind":
+			m.InteractionKind = msg.Text
+		case "direction":
+			m.InteractionDirection = msg.Text
+		case "occurred_at":
+			m.InteractionOccurredAt = msg.Text
+		case "subject":
+			m.InteractionSubject = msg.Text
+		case "content":
+			m.InteractionContent = msg.Text
+		case "notes":
+			m.InteractionNotes = msg.Text
+		}
+		m.InteractionDirty = true
+		m.InteractionError = ""
+	case InteractionSaveClicked:
+		id := m.InteractionEditingID
+		recruiterID := m.RecruiterDetail.ID
+		kind := m.InteractionKind
+		direction := m.InteractionDirection
+		occurredAt := m.InteractionOccurredAt
+		subject := m.InteractionSubject
+		content := m.InteractionContent
+		notes := m.InteractionNotes
+		m.InteractionSaving = true
+		m.InteractionError = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, saveErr := SaveRecruiterInteraction(id, recruiterID, kind, direction, occurredAt, subject, content, notes)
+				if saveErr != nil {
+					return InteractionFailed{Message: saveErr.Error()}
+				}
+				return InteractionSaved{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case InteractionSaved:
+		m.InteractionSaving = false
+		m.ShowInteractionForm = false
+		m.InteractionDirty = false
+		m.InteractionError = ""
+		m.RecruiterDetail = msg.Detail
+		m.Flash = "Interaction saved."
+		m.ErrorMessage = ""
+	case InteractionFailed:
+		m.InteractionSaving = false
+		m.InteractionError = msg.Message
+	case InteractionDeleteClicked:
+		m.ConfirmDeleteInteractionID = msg.ID
+	case InteractionDeleteCancelled:
+		m.ConfirmDeleteInteractionID = 0
+	case InteractionDeleteConfirmed:
+		id := msg.ID
+		m.ConfirmDeleteInteractionID = 0
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, deleteErr := DeleteRecruiterInteraction(id)
+				if deleteErr != nil {
+					return ActionFailed{Message: deleteErr.Error()}
+				}
+				return InteractionDeleted{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case InteractionDeleted:
+		m.RecruiterDetail = msg.Detail
+		m.Flash = "Interaction deleted."
+		m.ErrorMessage = ""
+	case BriefRefreshClicked:
+		id := m.RecruiterDetail.ID
+		m.BriefRefreshing = true
+		m.ErrorMessage = ""
+		return m, gothic.Sequence(
+			func() gothic.Msg {
+				detail, refreshErr := RefreshRecruiterBrief(id)
+				if refreshErr != nil {
+					return BriefRefreshFailed{Message: refreshErr.Error()}
+				}
+				return BriefRefreshDone{Detail: detail}
+			},
+			loadSnapshot,
+		)
+	case BriefRefreshDone:
+		m.BriefRefreshing = false
+		m.RecruiterDetail = msg.Detail
+		if msg.Detail.Brief.Error != "" {
+			m.ErrorMessage = msg.Detail.Brief.Error
+		} else {
+			m.Flash = "Recruiter brief refreshed."
+			m.ErrorMessage = ""
+		}
+	case BriefRefreshFailed:
+		m.BriefRefreshing = false
+		m.ErrorMessage = msg.Message
 	case RecruiterDeleteClicked:
 		m.ConfirmDeleteRecruiterID = msg.ID
 	case RecruiterDeleteCancelled:
@@ -1052,7 +1221,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddRecruiterPhone = ""
 			m.AddRecruiterURL = ""
 			m.AddRecruiterNotes = ""
-			m.ShowImportMessage = false
 			m.ShowEditPosting = false
 		}
 	case AddRecruiterBackdropClicked:
@@ -1142,7 +1310,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		if opening {
 			m.PastePostingText = ""
 			m.PastePostingRecruiterID = msg.RecruiterID
-			m.ShowImportMessage = false
 			m.ShowEditPosting = false
 			m.RecruiterOpen = false
 			m.RecruiterLoading = false
@@ -1200,65 +1367,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.PastePostingSaving = false
 		m.PastePostingError = msg.Message
 
-	case ImportMessageToggled:
-		opening := !m.ShowImportMessage
-		m.ShowImportMessage = opening
-		m.ImportMessageError = ""
-		m.ImportMessageDirty = false
-		if opening {
-			m.ImportMessageText = ""
-			m.ShowPastePosting = false
-			m.ShowAddCompany = false
-			m.ShowAddRecruiter = false
-			m.ShowEditPosting = false
-		}
-	case ImportMessageBackdropClicked:
-		if !m.ImportMessageDirty {
-			m.ShowImportMessage = false
-			m.ImportMessageError = ""
-		}
-	case ImportMessageCancelled:
-		m.ShowImportMessage = false
-		m.ImportMessageDirty = false
-		m.ImportMessageError = ""
-	case ImportMessageChanged:
-		m.ImportMessageText = msg.Text
-		m.ImportMessageDirty = true
-		m.ImportMessageError = ""
-	case ImportMessageSubmitted:
-		text := m.ImportMessageText
-		m.ImportMessageSaving = true
-		m.ImportMessageError = ""
-		return m, gothic.Sequence(
-			func() gothic.Msg {
-				result, err := ImportRecruiterMessage(text)
-				if err != nil {
-					return ImportMessageFailed{Message: err.Error()}
-				}
-				return ImportMessageDone{Result: result}
-			},
-			loadSnapshot,
-		)
-	case ImportMessageDone:
-		m.ImportMessageSaving = false
-		m.ShowImportMessage = false
-		m.ImportMessageDirty = false
-		m.ImportMessageText = ""
-		if msg.Result.PostingCreated {
-			m.Flash = "Imported " + msg.Result.PostingTitle + " from " + msg.Result.RecruiterName + "."
-		} else {
-			m.Flash = "Already imported: " + msg.Result.PostingTitle + "."
-		}
-		m.ErrorMessage = ""
-		return m, func() gothic.Msg {
-			browser.Navigate(msg.Result.PostingHref)
-			return ImportMessageNavigated{}
-		}
-	case ImportMessageNavigated:
-	case ImportMessageFailed:
-		m.ImportMessageSaving = false
-		m.ImportMessageError = msg.Message
-
 	case EditPostingToggled:
 		opening := !m.ShowEditPosting
 		m.ShowEditPosting = opening
@@ -1278,7 +1386,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.ShowPastePosting = false
 			m.ShowAddCompany = false
 			m.ShowAddRecruiter = false
-			m.ShowImportMessage = false
 		}
 	case EditPostingBackdropClicked:
 		if !m.EditPostingDirty {
@@ -2116,7 +2223,6 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.AddCompanyName = ""
 			m.AddCompanyWebsite = ""
 			m.AddCompanyNotes = ""
-			m.ShowImportMessage = false
 			m.ShowEditPosting = false
 		}
 	case AddCompanyBackdropClicked:
@@ -2333,7 +2439,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 func (m Model) View() gothic.Component { return App(m) }
 
 func App(model Model) gothic.Component {
-	return html.Div(html.Attrs{html.Attr("class", "app"), html.Bind("data-auto-refresh", model.Stats.AutoRefresh && !model.ApplyOpen)}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "refresh-trigger"), html.Attr("data-refresh-trigger", ""), html.On("click", RefreshRequested{}), html.Attr("aria-hidden", "true"), html.Attr("tabindex", "-1")}, html.Static("refresh")), html.Header(html.Attrs{html.Attr("class", "topbar")}, html.Div(html.Attrs{html.Attr("class", "brand")}, html.A(html.Attrs{html.Attr("class", "wordmark"), html.Attr("href", "/"), html.Route()}, html.Static("get hired")), html.Span(html.Attrs{html.Attr("class", "tagline")}, html.Static("a personal job board"))), html.Nav(html.Attrs{html.Attr("class", "nav")}, html.A(html.Attrs{html.Attr("href", "/"), html.Route(), html.ClassIf(model.Tab == "board", "active")}, html.Static("Board")), html.A(html.Attrs{html.Attr("href", "/postings"), html.Route(), html.ClassIf(model.Tab == "postings" || model.Tab == "posting", "active")}, html.Static("Postings"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.Stats.Postings))), html.A(html.Attrs{html.Attr("href", "/companies"), html.Route(), html.ClassIf(model.Tab == "companies", "active")}, html.Static("Companies"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.CompanyStats.Total))), html.A(html.Attrs{html.Attr("href", "/recruiters"), html.Route(), html.ClassIf(model.Tab == "recruiters", "active")}, html.Static("Recruiters"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.RecruiterStats.Total))), html.A(html.Attrs{html.Attr("href", "/sources"), html.Route(), html.ClassIf(model.Tab == "sources", "active")}, html.Static("Sources")), html.A(html.Attrs{html.Attr("href", "/settings"), html.Route(), html.ClassIf(model.Tab == "settings", "active")}, html.Static("Settings"))), html.Div(html.Attrs{html.Attr("class", "topbar-actions")}, html.Span(html.Attrs{html.Attr("class", "stat")}, html.Text(model.Stats.OpenLabel)), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", SyncAllClicked{}), html.Bind("disabled", model.Syncing)}, html.If(model.Syncing, html.Span(html.Attrs{}, html.Static("Syncing...")), html.Span(html.Attrs{}, html.Static("Sync now")))), html.Form(html.Attrs{html.Attr("method", "post"), html.Attr("action", "/logout"), html.Attr("class", "logout-form")}, html.Button(html.Attrs{html.Attr("type", "submit"), html.Attr("class", "btn ghost")}, html.Static("Sign out"))))), html.If(model.ErrorMessage != "", html.Div(html.Attrs{html.Attr("class", "banner banner-error")}, html.Text(model.ErrorMessage))), html.If(model.Flash != "", html.Div(html.Attrs{html.Attr("class", "banner banner-ok")}, html.Text(model.Flash))), html.If(model.Syncing, html.Div(html.Attrs{html.Attr("class", "banner")}, html.Text(model.SyncMessage))), html.If(!model.Settings.Ready, html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Text(model.Settings.MissingSentence), html.A(html.Attrs{html.Attr("href", "/settings"), html.Route()}, html.Static("Open settings")), html.Static("."))), html.If(model.Settings.RatingLastError != "", html.Div(html.Attrs{html.Attr("class", "banner banner-error")}, html.Static("Rating worker:"), html.Text(model.Settings.RatingLastError))), html.If(model.Stats.Failed > 0, html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Span(html.Attrs{}, html.Text(model.Stats.FailedLabel)), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", RetryFailedClicked{})}, html.Static("Retry failed")))), html.If(model.Stats.Running > 0, html.Div(html.Attrs{html.Attr("class", "banner banner-ok")}, html.Text(model.Stats.ProgressLabel))), html.If(model.ShowPastePosting, Modal(ModalProps{Title: "Paste job", Description: "Paste a job post from a job board, company site, or recruiter email. AI reads it, fills in the posting fields, and rates the match. You can edit everything afterwards.", OnClose: PastePostingCancelled{}, OnBackdrop: PastePostingBackdropClicked{}}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Job post")), html.Textarea(html.Attrs{html.Attr("rows", "14"), html.Value(model.PastePostingText), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return PastePostingChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Paste the whole job post, including the title, description, location, pay, and a link if it includes one.")})), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Paste the text itself. Links are not fetched. The posting is created right away with a temporary title while AI reads it.")), html.If(model.PastePostingError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.PastePostingError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingSubmitted{}), html.Bind("disabled", model.PastePostingSaving || len(model.PastePostingText) == 0)}, html.If(model.PastePostingSaving, html.Span(html.Attrs{}, html.Static("Creating...")), html.Span(html.Attrs{}, html.Static("Create posting")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", PastePostingCancelled{})}, html.Static("Cancel"))))), html.If(model.ShowImportMessage, Modal(ModalProps{Title: "Import from a message", Description: "Paste a recruiter message from LinkedIn or email. AI reads the sender and the role, then creates the recruiter and posting. The company may stay unknown.", OnClose: ImportMessageCancelled{}, OnBackdrop: ImportMessageBackdropClicked{}}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Recruiter message")), html.Textarea(html.Attrs{html.Attr("rows", "10"), html.Value(model.ImportMessageText), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return ImportMessageChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Paste the whole message, including the signature.")})), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("The original message is stored as the posting description, so a rating can use it. Pasting the same message again opens the existing posting.")), html.If(model.ImportMessageError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.ImportMessageError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", ImportMessageSubmitted{}), html.Bind("disabled", model.ImportMessageSaving || len(model.ImportMessageText) == 0)}, html.If(model.ImportMessageSaving, html.Span(html.Attrs{}, html.Static("Reading message...")), html.Span(html.Attrs{}, html.Static("Import message")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ImportMessageCancelled{})}, html.Static("Cancel"))))), html.If(model.ShowEditPosting, Modal(ModalProps{Title: "Edit posting", Description: "Fix the posting details. Saving a content change queues a fresh rating, and a changed URL re-checks the linked job.", OnClose: EditPostingCancelled{}, OnBackdrop: EditPostingBackdropClicked{}}, html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Title")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingTitle), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return EditPostingFieldChanged{Field: "title", Text: e.TargetValue()} }), html.Attr("placeholder", "Staff Backend Engineer")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Company")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingCompany), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
+	return html.Div(html.Attrs{html.Attr("class", "app"), html.Bind("data-auto-refresh", model.Stats.AutoRefresh && !model.ApplyOpen)}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "refresh-trigger"), html.Attr("data-refresh-trigger", ""), html.On("click", RefreshRequested{}), html.Attr("aria-hidden", "true"), html.Attr("tabindex", "-1")}, html.Static("refresh")), html.Header(html.Attrs{html.Attr("class", "topbar")}, html.Div(html.Attrs{html.Attr("class", "brand")}, html.A(html.Attrs{html.Attr("class", "wordmark"), html.Attr("href", "/"), html.Route()}, html.Static("get hired")), html.Span(html.Attrs{html.Attr("class", "tagline")}, html.Static("a personal job board"))), html.Nav(html.Attrs{html.Attr("class", "nav")}, html.A(html.Attrs{html.Attr("href", "/"), html.Route(), html.ClassIf(model.Tab == "board", "active")}, html.Static("Board")), html.A(html.Attrs{html.Attr("href", "/postings"), html.Route(), html.ClassIf(model.Tab == "postings" || model.Tab == "posting", "active")}, html.Static("Postings"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.Stats.Postings))), html.A(html.Attrs{html.Attr("href", "/companies"), html.Route(), html.ClassIf(model.Tab == "companies", "active")}, html.Static("Companies"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.CompanyStats.Total))), html.A(html.Attrs{html.Attr("href", "/recruiters"), html.Route(), html.ClassIf(model.Tab == "recruiters", "active")}, html.Static("Recruiters"), html.Span(html.Attrs{html.Attr("class", "nav-count")}, html.Text(model.RecruiterStats.Total))), html.A(html.Attrs{html.Attr("href", "/sources"), html.Route(), html.ClassIf(model.Tab == "sources", "active")}, html.Static("Sources")), html.A(html.Attrs{html.Attr("href", "/settings"), html.Route(), html.ClassIf(model.Tab == "settings", "active")}, html.Static("Settings"))), html.Div(html.Attrs{html.Attr("class", "topbar-actions")}, html.Span(html.Attrs{html.Attr("class", "stat")}, html.Text(model.Stats.OpenLabel)), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", SyncAllClicked{}), html.Bind("disabled", model.Syncing)}, html.If(model.Syncing, html.Span(html.Attrs{}, html.Static("Syncing...")), html.Span(html.Attrs{}, html.Static("Sync now")))), html.Form(html.Attrs{html.Attr("method", "post"), html.Attr("action", "/logout"), html.Attr("class", "logout-form")}, html.Button(html.Attrs{html.Attr("type", "submit"), html.Attr("class", "btn ghost")}, html.Static("Sign out"))))), html.If(model.ErrorMessage != "", html.Div(html.Attrs{html.Attr("class", "banner banner-error")}, html.Text(model.ErrorMessage))), html.If(model.Flash != "", html.Div(html.Attrs{html.Attr("class", "banner banner-ok")}, html.Text(model.Flash))), html.If(model.Syncing, html.Div(html.Attrs{html.Attr("class", "banner")}, html.Text(model.SyncMessage))), html.If(!model.Settings.Ready, html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Text(model.Settings.MissingSentence), html.A(html.Attrs{html.Attr("href", "/settings"), html.Route()}, html.Static("Open settings")), html.Static("."))), html.If(model.Settings.RatingLastError != "", html.Div(html.Attrs{html.Attr("class", "banner banner-error")}, html.Static("Rating worker:"), html.Text(model.Settings.RatingLastError))), html.If(model.Stats.Failed > 0, html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Span(html.Attrs{}, html.Text(model.Stats.FailedLabel)), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", RetryFailedClicked{})}, html.Static("Retry failed")))), html.If(model.Stats.Running > 0, html.Div(html.Attrs{html.Attr("class", "banner banner-ok")}, html.Text(model.Stats.ProgressLabel))), html.If(model.ShowPastePosting, Modal(ModalProps{Title: "Paste job", Description: "Paste a job post from a job board, company site, or recruiter email. AI reads it, fills in the posting fields, and rates the match. You can edit everything afterwards.", OnClose: PastePostingCancelled{}, OnBackdrop: PastePostingBackdropClicked{}}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Job post")), html.Textarea(html.Attrs{html.Attr("rows", "14"), html.Value(model.PastePostingText), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return PastePostingChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Paste the whole job post, including the title, description, location, pay, and a link if it includes one.")})), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Paste the text itself. Links are not fetched. The posting is created right away with a temporary title while AI reads it.")), html.If(model.PastePostingError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.PastePostingError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingSubmitted{}), html.Bind("disabled", model.PastePostingSaving || len(model.PastePostingText) == 0)}, html.If(model.PastePostingSaving, html.Span(html.Attrs{}, html.Static("Creating...")), html.Span(html.Attrs{}, html.Static("Create posting")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", PastePostingCancelled{})}, html.Static("Cancel"))))), html.If(model.ShowEditPosting, Modal(ModalProps{Title: "Edit posting", Description: "Fix the posting details. Saving a content change queues a fresh rating, and a changed URL re-checks the linked job.", OnClose: EditPostingCancelled{}, OnBackdrop: EditPostingBackdropClicked{}}, html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Title")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingTitle), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return EditPostingFieldChanged{Field: "title", Text: e.TargetValue()} }), html.Attr("placeholder", "Staff Backend Engineer")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Company")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingCompany), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
 		return EditPostingFieldChanged{Field: "company", Text: e.TargetValue()}
 	}), html.Attr("placeholder", "Leave empty when the company is unknown")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Role")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingRole), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return EditPostingFieldChanged{Field: "role", Text: e.TargetValue()} }), html.Attr("placeholder", "Backend Engineer")}))), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Location")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.EditPostingLocation), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
 		return EditPostingFieldChanged{Field: "location", Text: e.TargetValue()}
@@ -2350,7 +2456,35 @@ func App(model Model) gothic.Component {
 			}),
 		),
 	),
-		html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Description or notes")), html.Textarea(html.Attrs{html.Attr("rows", "6"), html.Value(model.EditPostingBody), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return EditPostingFieldChanged{Field: "body", Text: e.TargetValue()} }), html.Attr("placeholder", "Paste the job description or add notes.")})), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("A plugin sync can overwrite title, URL, and description for ingested postings. Verified ATS details take precedence for display.")), html.If(model.EditPostingError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.EditPostingError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", EditPostingSubmitted{}), html.Bind("disabled", model.EditPostingSaving)}, html.If(model.EditPostingSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save posting")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", EditPostingCancelled{})}, html.Static("Cancel"))))), html.If(model.Tab == "board", html.Section(html.Attrs{html.Attr("class", "page board-page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Board")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Stats.FunnelLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Filter applications"), html.Value(model.BoardQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return BoardSearchChanged{Text: e.TargetValue()} })}), html.If(model.Stats.HasProgress, html.Span(html.Attrs{html.Attr("class", "pill")}, html.Text(model.Stats.ProgressLabel))), html.If(model.Stats.CostLabel != "", html.Span(html.Attrs{html.Attr("class", "pill")}, html.Text(model.Stats.CostLabel))))), html.If(len(model.Board) == 5, html.Div(html.Attrs{html.Attr("class", "board")}, BoardColumn(BoardColumnProps{Column: model.Board[0]}), BoardColumn(BoardColumnProps{Column: model.Board[1]}), BoardColumn(BoardColumnProps{Column: model.Board[2]}), BoardColumn(BoardColumnProps{Column: model.Board[3]}), BoardColumn(BoardColumnProps{Column: model.Board[4]})), html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No board data yet.")))), html.If(model.Tab == "postings", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Postings")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Stats.SummaryLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ImportMessageToggled{})}, html.Static("Paste message")), html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Filter postings"), html.Value(model.PostingsQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return PostingsSearchChanged{Text: e.TargetValue()} })}))), html.Div(html.Attrs{html.Attr("class", "filter-chips")}, html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "jobs", "active"), html.On("click", PostingsFilterChanged{Filter: "jobs"})}, html.Static("Jobs")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "all", "active"), html.On("click", PostingsFilterChanged{Filter: "all"})}, html.Static("All")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "hidden", "active"), html.On("click", PostingsFilterChanged{Filter: "hidden"})}, html.Static("Hidden"))), html.If(len(model.Postings) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No postings here yet. Sync a source to fetch some."))), html.Div(html.Attrs{html.Attr("class", "backlog")}, html.For(model.Postings, func(posting app.PostingCard, _ int) gothic.Component {
+		html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Description or notes")), html.Textarea(html.Attrs{html.Attr("rows", "6"), html.Value(model.EditPostingBody), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return EditPostingFieldChanged{Field: "body", Text: e.TargetValue()} }), html.Attr("placeholder", "Paste the job description or add notes.")})), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("A plugin sync can overwrite title, URL, and description for ingested postings. Verified ATS details take precedence for display.")), html.If(model.EditPostingError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.EditPostingError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", EditPostingSubmitted{}), html.Bind("disabled", model.EditPostingSaving)}, html.If(model.EditPostingSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save posting")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", EditPostingCancelled{})}, html.Static("Cancel"))))), html.If(model.ShowInteractionForm, Modal(ModalProps{Title: "Interaction", Description: "Paste an email, message, or call transcript. The original content stays separate from your notes.", OnClose: InteractionFormCancelled{}, OnBackdrop: InteractionFormBackdropClicked{}},
+		html.Div(html.Attrs{html.Attr("class", "form-row")},
+			html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Kind")), html.Select(html.Attrs{html.OnFunc("change", func(e gothic.Event) gothic.Msg { return InteractionFieldChanged{Field: "kind", Text: e.TargetValue()} })},
+				html.Option(html.Attrs{html.Attr("value", "email"), html.Bind("selected", model.InteractionKind == "email")}, html.Static("Email")),
+				html.Option(html.Attrs{html.Attr("value", "linkedin"), html.Bind("selected", model.InteractionKind == "linkedin")}, html.Static("LinkedIn")),
+				html.Option(html.Attrs{html.Attr("value", "call"), html.Bind("selected", model.InteractionKind == "call")}, html.Static("Call")),
+				html.Option(html.Attrs{html.Attr("value", "meeting"), html.Bind("selected", model.InteractionKind == "meeting")}, html.Static("Meeting")),
+				html.Option(html.Attrs{html.Attr("value", "other"), html.Bind("selected", model.InteractionKind == "other")}, html.Static("Other")),
+			)),
+			html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Direction")), html.Select(html.Attrs{html.OnFunc("change", func(e gothic.Event) gothic.Msg {
+				return InteractionFieldChanged{Field: "direction", Text: e.TargetValue()}
+			})},
+				html.Option(html.Attrs{html.Attr("value", "inbound"), html.Bind("selected", model.InteractionDirection == "inbound")}, html.Static("Inbound")),
+				html.Option(html.Attrs{html.Attr("value", "outbound"), html.Bind("selected", model.InteractionDirection == "outbound")}, html.Static("Outbound")),
+			)),
+			html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Occurred at")), html.Input(html.Attrs{html.Attr("type", "datetime-local"), html.Value(model.InteractionOccurredAt), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
+				return InteractionFieldChanged{Field: "occurred_at", Text: e.TargetValue()}
+			})}))),
+		html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Subject")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.InteractionSubject), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
+			return InteractionFieldChanged{Field: "subject", Text: e.TargetValue()}
+		}), html.Attr("placeholder", "Optional subject")})),
+		html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Content")), html.Textarea(html.Attrs{html.Attr("rows", "12"), html.Value(model.InteractionContent), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
+			return InteractionFieldChanged{Field: "content", Text: e.TargetValue()}
+		}), html.Attr("placeholder", "Paste the email, message, or transcript here.")})),
+		html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Notes")), html.Textarea(html.Attrs{html.Attr("rows", "4"), html.Value(model.InteractionNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return InteractionFieldChanged{Field: "notes", Text: e.TargetValue()} }), html.Attr("placeholder", "Your own notes about this interaction, separate from the source content.")})),
+		html.If(model.InteractionError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.InteractionError))),
+		html.Div(html.Attrs{html.Attr("class", "row-actions")},
+			html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", InteractionSaveClicked{}), html.Bind("disabled", model.InteractionSaving)}, html.If(model.InteractionSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save interaction")))),
+			html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", InteractionFormCancelled{})}, html.Static("Cancel"))))), html.If(model.Tab == "board", html.Section(html.Attrs{html.Attr("class", "page board-page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Board")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Stats.FunnelLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Filter applications"), html.Value(model.BoardQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return BoardSearchChanged{Text: e.TargetValue()} })}), html.If(model.Stats.HasProgress, html.Span(html.Attrs{html.Attr("class", "pill")}, html.Text(model.Stats.ProgressLabel))), html.If(model.Stats.CostLabel != "", html.Span(html.Attrs{html.Attr("class", "pill")}, html.Text(model.Stats.CostLabel))))), html.If(len(model.Board) == 5, html.Div(html.Attrs{html.Attr("class", "board")}, BoardColumn(BoardColumnProps{Column: model.Board[0]}), BoardColumn(BoardColumnProps{Column: model.Board[1]}), BoardColumn(BoardColumnProps{Column: model.Board[2]}), BoardColumn(BoardColumnProps{Column: model.Board[3]}), BoardColumn(BoardColumnProps{Column: model.Board[4]})), html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No board data yet.")))), html.If(model.Tab == "postings", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Postings")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Stats.SummaryLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job")), html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Filter postings"), html.Value(model.PostingsQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return PostingsSearchChanged{Text: e.TargetValue()} })}))), html.Div(html.Attrs{html.Attr("class", "filter-chips")}, html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "jobs", "active"), html.On("click", PostingsFilterChanged{Filter: "jobs"})}, html.Static("Jobs")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "all", "active"), html.On("click", PostingsFilterChanged{Filter: "all"})}, html.Static("All")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.PostingsFilter == "hidden", "active"), html.On("click", PostingsFilterChanged{Filter: "hidden"})}, html.Static("Hidden"))), html.If(len(model.Postings) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No postings here yet. Sync a source to fetch some."))), html.Div(html.Attrs{html.Attr("class", "backlog")}, html.For(model.Postings, func(posting app.PostingCard, _ int) gothic.Component {
 		return html.Keyed(posting.Key, PostingRow(PostingRowProps{Posting: posting, Hidden: posting.Hidden}))
 	}))), html.If(model.Tab == "posting", html.Section(html.Attrs{html.Attr("class", "page")}, html.If(model.PostingDetailErr != "", html.Group(html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.PostingDetailErr)), html.A(html.Attrs{html.Attr("class", "btn"), html.Attr("href", "/postings"), html.Route()}, html.Static("Back to postings"))), html.Group(html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.A(html.Attrs{html.Attr("class", "meta"), html.Attr("href", "/postings"), html.Route()}, html.Static("← Postings")), html.H1(html.Attrs{}, html.Text(model.PostingDetail.DisplayTitle)), html.If(model.PostingDetail.Company != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.PostingDetail.Company)), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Unknown company"))), html.If(model.PostingDetail.TitlePlaceholder, html.If(model.PostingDetail.RatingStatus == "error", html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("AI could not fill the posting fields. Edit them manually or re-rate.")), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("AI is reading the pasted job post. The title and fields will fill in when the rating finishes."))))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, ScoreBadge(ScoreBadgeProps{Score: model.PostingDetail.Score, Has: model.PostingDetail.HasScore, Class: model.PostingDetail.ScoreClass}), html.If(model.PostingDetail.HasApplication, html.A(html.Attrs{html.Attr("class", "btn primary"), html.Bind("href", model.PostingDetail.ApplicationHref), html.Route()}, html.Static("Open application ·"), html.Text(model.PostingDetail.ApplicationStageLabel)), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", ApplyStartClicked{ID: model.PostingDetail.ID})}, html.Static("Start application"))), html.If(model.PostingDetail.ATSHas && model.PostingDetail.ATSApplyURL != "", html.A(html.Attrs{html.Attr("class", "btn"), html.Bind("href", model.PostingDetail.ATSApplyURL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Static("Open application page ↗"))), html.If(model.PostingDetail.URL != "", html.A(html.Attrs{html.Attr("class", "btn"), html.Bind("href", model.PostingDetail.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.If(model.PostingDetail.Source == "hn-whoishiring", html.Static("Original HN comment ↗"), html.Static("Original post ↗")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", EditPostingToggled{})}, html.Static("Edit")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", RatePostingClicked{ID: model.PostingDetail.ID})}, html.Static("Re-rate")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SetHiddenClicked{ID: model.PostingDetail.ID, Hidden: !model.PostingDetail.Hidden})}, html.If(model.PostingDetail.Hidden, html.Span(html.Attrs{}, html.Static("Unhide posting")), html.Span(html.Attrs{}, html.Static("Hide posting")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", DeletePostingClicked{ID: model.PostingDetail.ID})}, html.Static("Delete")))), html.If(model.ConfirmHidePostingID == model.PostingDetail.ID, html.Div(html.Attrs{html.Attr("class", "confirm")}, html.Span(html.Attrs{}, html.If(model.ConfirmHidePostingHidden, html.Static("Hide this posting? You can restore it later."), html.Static("Restore this posting?"))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", SetHiddenConfirmed{ID: model.PostingDetail.ID, Hidden: model.ConfirmHidePostingHidden})}, html.If(model.ConfirmHidePostingHidden, html.Static("Hide posting"), html.Static("Unhide posting"))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SetHiddenCancelled{})}, html.Static("Cancel")))), html.If(model.ConfirmDeletePostingID == model.PostingDetail.ID, html.Div(html.Attrs{html.Attr("class", "confirm")}, html.Span(html.Attrs{}, html.Static("Delete this posting and its applications? This cannot be undone.")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", DeletePostingConfirmed{ID: model.PostingDetail.ID})}, html.Static("Delete")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", DeletePostingCancelled{})}, html.Static("Cancel")))), html.Div(html.Attrs{html.Attr("class", "chips")}, html.If(model.PostingDetail.Verdict != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.Verdict))), html.If(model.PostingDetail.WorkplaceLabel != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.WorkplaceLabel))), html.If(model.PostingDetail.Location != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.Location))), html.If(model.PostingDetail.Salary != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.Salary))), html.If(model.PostingDetail.Seniority != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.Seniority))), html.If(model.PostingDetail.VisaLabel != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.PostingDetail.VisaLabel))), html.If(model.PostingDetail.ATSHas, html.Span(html.Attrs{html.Bind("class", "chip "+model.PostingDetail.ATSStatusClass)}, html.Text(model.PostingDetail.ATSLabel), html.Static("·"), html.Text(model.PostingDetail.ATSStatusLabel))), html.If(model.PostingDetail.HasRecruiter, html.Span(html.Attrs{html.Attr("class", "chip")}, html.Static("Recruiter:"), html.Text(model.PostingDetail.RecruiterLabel)))), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.PostingDetail.MetaLabel)), html.If(model.PostingDetail.Summary != "", html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("What the role wants")), html.P(html.Attrs{}, html.Text(model.PostingDetail.Summary)), html.If(len(model.PostingDetail.Strengths) > 0, html.Group(html.H4(html.Attrs{}, html.Static("Strengths in the posting")), html.Ul(html.Attrs{}, html.For(model.PostingDetail.Strengths, func(item string, _ int) gothic.Component { return html.Li(html.Attrs{}, html.Text(item)) })))), html.If(len(model.PostingDetail.Gaps) > 0, html.Group(html.H4(html.Attrs{}, html.Static("Gaps in the posting")), html.Ul(html.Attrs{}, html.For(model.PostingDetail.Gaps, func(item string, _ int) gothic.Component { return html.Li(html.Attrs{}, html.Text(item)) })))), html.If(len(model.PostingDetail.RedFlags) > 0, html.Group(html.H4(html.Attrs{}, html.Static("Red flags")), html.Ul(html.Attrs{}, html.For(model.PostingDetail.RedFlags, func(item string, _ int) gothic.Component { return html.Li(html.Attrs{}, html.Text(item)) })))))), html.If(model.PostingDetail.ATSDescription != "", html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Verified job description")), html.If(model.PostingDetail.ATSURL != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.A(html.Attrs{html.Bind("href", model.PostingDetail.ATSURL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Static("View original job posting ↗")))), html.Div(html.Attrs{html.Attr("class", "post-body")}, html.Text(model.PostingDetail.ATSDescription)))), html.If(model.PostingDetail.Body != "", html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Post")), html.Div(html.Attrs{html.Attr("class", "post-body")}, html.Text(model.PostingDetail.Body)))), html.If(len(model.PostingDetail.Links) > 0, html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Links")), html.Ul(html.Attrs{}, html.For(model.PostingDetail.Links, func(link app.DetailLink, _ int) gothic.Component {
 		return html.Li(html.Attrs{}, html.A(html.Attrs{html.Bind("href", link.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(link.Label)))
@@ -2372,7 +2506,7 @@ func App(model Model) gothic.Component {
 		return html.Article(html.Attrs{html.Attr("class", "meeting")}, html.Div(html.Attrs{html.Attr("class", "meeting-head")}, html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(submission.ProviderLabel)), html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(submission.StatusLabel)), html.If(submission.SubmittedLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(submission.SubmittedLabel)))), html.If(submission.HasConfirmation, html.P(html.Attrs{}, html.Text(submission.Confirmation))), html.If(submission.HasError, html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(submission.Error))), html.If(submission.URL != "", html.A(html.Attrs{html.Bind("href", submission.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Static("Open submission ↗"))))
 	})))))), html.If(model.Tab == "companies", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Companies")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.CompanyStats.SummaryLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", AddCompanyToggled{})}, html.Static("Add company")))), html.If(model.ShowAddCompany, Modal(ModalProps{Title: "Add a company", Description: "Use this for applications that started before the app, or for a company with no ingested posting yet.", OnClose: AddCompanyToggled{}, OnBackdrop: AddCompanyBackdropClicked{}}, html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Name")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.AddCompanyName), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return AddCompanyNameChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Acme")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Website")), html.Input(html.Attrs{html.Attr("type", "url"), html.Value(model.AddCompanyWebsite), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return AddCompanyWebsiteChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "https://acme.example")}))), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Notes")), html.Textarea(html.Attrs{html.Attr("rows", "4"), html.Value(model.AddCompanyNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return AddCompanyNotesChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Why you applied, who you spoke with, anything to remember.")})), html.If(model.AddCompanyError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.AddCompanyError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", AddCompanySubmitted{}), html.Bind("disabled", model.AddCompanySaving)}, html.If(model.AddCompanySaving, html.Span(html.Attrs{}, html.Static("Adding...")), html.Span(html.Attrs{}, html.Static("Add company")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", AddCompanyToggled{})}, html.Static("Cancel"))))), html.Div(html.Attrs{html.Attr("class", "company-tools")}, html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Search companies, notes, aliases"), html.Value(model.CompanyQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return CompanySearchChanged{Text: e.TargetValue()} })}), html.Div(html.Attrs{html.Attr("class", "filter-chips")}, html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.CompanyFilter == "all", "active"), html.On("click", CompanyFilterChanged{Filter: "all"})}, html.Static("All")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.CompanyFilter == "applied", "active"), html.On("click", CompanyFilterChanged{Filter: "applied"})}, html.Static("Applied")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.CompanyFilter == "not_applied", "active"), html.On("click", CompanyFilterChanged{Filter: "not_applied"})}, html.Static("Not applied")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.CompanyFilter == "open", "active"), html.On("click", CompanyFilterChanged{Filter: "open"})}, html.Static("Open postings")))), html.If(len(model.Companies) == 0, html.If(model.CompanyStats.Total == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No companies yet. Add one manually, or rate some postings and they will appear here.")), html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No companies match this search or filter.")))), html.Div(html.Attrs{html.Attr("class", "company-list")}, html.For(model.Companies, func(company app.CompanyRow, _ int) gothic.Component {
 		return html.Keyed(company.Key, CompanyRowView(CompanyRowProps{Company: company}))
-	}))), html.If(model.Tab == "recruiters", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Recruiters")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterStats.SummaryLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ImportMessageToggled{})}, html.Static("Paste message")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", AddRecruiterToggled{})}, html.Static("Add recruiter")))), html.If(model.ShowAddRecruiter, Modal(ModalProps{Title: "Add a recruiter", Description: "Track the person or agency that supplied a posting. Postings can be linked to them without changing their company.", OnClose: AddRecruiterToggled{}, OnBackdrop: AddRecruiterBackdropClicked{}}, html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Name")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.AddRecruiterName), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return AddRecruiterFieldChanged{Field: "name", Text: e.TargetValue()} }), html.Attr("placeholder", "Jane Doe")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Agency")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.AddRecruiterAgency), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
+	}))), html.If(model.Tab == "recruiters", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Recruiters")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterStats.SummaryLabel))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", AddRecruiterToggled{})}, html.Static("Add recruiter")))), html.If(model.ShowAddRecruiter, Modal(ModalProps{Title: "Add a recruiter", Description: "Track the person or agency that supplied a posting. Postings can be linked to them without changing their company.", OnClose: AddRecruiterToggled{}, OnBackdrop: AddRecruiterBackdropClicked{}}, html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Name")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.AddRecruiterName), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return AddRecruiterFieldChanged{Field: "name", Text: e.TargetValue()} }), html.Attr("placeholder", "Jane Doe")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Agency")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.AddRecruiterAgency), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
 		return AddRecruiterFieldChanged{Field: "agency", Text: e.TargetValue()}
 	}), html.Attr("placeholder", "Acme Staffing")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Email")), html.Input(html.Attrs{html.Attr("type", "email"), html.Value(model.AddRecruiterEmail), html.OnFunc("input", func(e gothic.Event) gothic.Msg {
 		return AddRecruiterFieldChanged{Field: "email", Text: e.TargetValue()}
@@ -2383,7 +2517,7 @@ func App(model Model) gothic.Component {
 	}), html.Attr("placeholder", "How you met, what they recruit for, anything to remember.")})), html.If(model.AddRecruiterError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.AddRecruiterError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", AddRecruiterSubmitted{}), html.Bind("disabled", model.AddRecruiterSaving)}, html.If(model.AddRecruiterSaving, html.Span(html.Attrs{}, html.Static("Adding...")), html.Span(html.Attrs{}, html.Static("Add recruiter")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", AddRecruiterToggled{})}, html.Static("Cancel"))))), html.Div(html.Attrs{html.Attr("class", "company-tools")}, html.Input(html.Attrs{html.Attr("class", "search"), html.Attr("type", "search"), html.Attr("placeholder", "Search recruiters, agencies, notes"), html.Value(model.RecruiterQuery), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterSearchChanged{Text: e.TargetValue()} })}), html.Div(html.Attrs{html.Attr("class", "filter-chips")}, html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.RecruiterFilter == "all", "active"), html.On("click", RecruiterFilterChanged{Filter: "all"})}, html.Static("All")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.RecruiterFilter == "with_postings", "active"), html.On("click", RecruiterFilterChanged{Filter: "with_postings"})}, html.Static("With postings")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.RecruiterFilter == "without_postings", "active"), html.On("click", RecruiterFilterChanged{Filter: "without_postings"})}, html.Static("Without postings")), html.Button(html.Attrs{html.Attr("type", "button"), html.ClassIf(model.RecruiterFilter == "open", "active"), html.On("click", RecruiterFilterChanged{Filter: "open"})}, html.Static("Open postings")))), html.If(len(model.Recruiters) == 0, html.If(model.RecruiterStats.Total == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No recruiters yet. Add one to track who supplied your postings.")), html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No recruiters match this search or filter.")))), html.Div(html.Attrs{html.Attr("class", "company-list")}, html.For(model.Recruiters, func(recruiter app.RecruiterRow, _ int) gothic.Component {
 		return html.Keyed(recruiter.Key, RecruiterRowView(RecruiterRowProps{Recruiter: recruiter}))
 	}))), html.If(model.Tab == "sources", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Sources")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Plugin sources and the built-in Manual source. Sync is manual unless you add your own scheduler."))), html.Div(html.Attrs{html.Attr("class", "page-tools")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ATSRecheckAllClicked{})}, html.Static("Check linked jobs")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", SyncAllClicked{}), html.Bind("disabled", model.Syncing)}, html.Static("Sync all")))), html.If(model.PluginDirErr != "", html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Text(model.PluginDirErr), html.Static(". Build the bundled plugin with"), html.Code(html.Attrs{}, html.Static("make plugins")), html.Static("."))), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Sources")), html.If(len(model.Sources) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No sources yet. A loaded plugin declares its sources; build one with"), html.Code(html.Attrs{}, html.Static("make plugins")), html.Static("and restart."))), html.For(model.Sources, func(source app.SourceRow, _ int) gothic.Component {
-		return html.Keyed(source.Key, html.Div(html.Attrs{html.Attr("class", "source-row")}, html.Div(html.Attrs{html.Attr("class", "source-main")}, html.Div(html.Attrs{html.Attr("class", "source-title")}, html.Span(html.Attrs{html.Attr("class", "source-label")}, html.Text(source.Label)), html.If(source.Manual, html.Span(html.Attrs{html.Attr("class", "chip chip-ok")}, html.Static("hand entered")), html.Group(html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(source.Plugin)), html.If(!source.PluginLoaded, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Static("plugin not loaded")))))), html.If(source.Manual, html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Postings you add by hand appear here.")), html.Group(html.A(html.Attrs{html.Attr("class", "source-url"), html.Bind("href", source.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(source.URL), html.Static("↗")), html.If(source.LastTitle != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(source.LastTitle))))), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(source.SyncLabel)), html.If(source.HasError, html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(source.LastError)))), html.Div(html.Attrs{html.Attr("class", "source-actions")}, html.If(source.Manual, html.Group(html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ImportMessageToggled{})}, html.Static("Paste message"))), html.Group(html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SyncOneClicked{ID: source.ID}), html.Bind("disabled", model.Syncing)}, html.Static("Sync")), html.If(source.Enabled, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SourceToggleClicked{ID: source.ID, Enabled: false})}, html.Static("Disable")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SourceToggleClicked{ID: source.ID, Enabled: true})}, html.Static("Enable"))))))))
+		return html.Keyed(source.Key, html.Div(html.Attrs{html.Attr("class", "source-row")}, html.Div(html.Attrs{html.Attr("class", "source-main")}, html.Div(html.Attrs{html.Attr("class", "source-title")}, html.Span(html.Attrs{html.Attr("class", "source-label")}, html.Text(source.Label)), html.If(source.Manual, html.Span(html.Attrs{html.Attr("class", "chip chip-ok")}, html.Static("hand entered")), html.Group(html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(source.Plugin)), html.If(!source.PluginLoaded, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Static("plugin not loaded")))))), html.If(source.Manual, html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Postings you add by hand appear here.")), html.Group(html.A(html.Attrs{html.Attr("class", "source-url"), html.Bind("href", source.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(source.URL), html.Static("↗")), html.If(source.LastTitle != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(source.LastTitle))))), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(source.SyncLabel)), html.If(source.HasError, html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(source.LastError)))), html.Div(html.Attrs{html.Attr("class", "source-actions")}, html.If(source.Manual, html.Group(html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: 0})}, html.Static("Paste job"))), html.Group(html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SyncOneClicked{ID: source.ID}), html.Bind("disabled", model.Syncing)}, html.Static("Sync")), html.If(source.Enabled, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SourceToggleClicked{ID: source.ID, Enabled: false})}, html.Static("Disable")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SourceToggleClicked{ID: source.ID, Enabled: true})}, html.Static("Enable"))))))))
 	})), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Plugins")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Loaded from"), html.Text(model.PluginDir), html.Static(". Restart the app after adding a binary.")), html.If(len(model.Plugins) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No plugins found."))), html.For(model.Plugins, func(p app.PluginRow, _ int) gothic.Component {
 		return html.Div(html.Attrs{html.Attr("class", "plugin-row"), html.ClassIf(!p.Loaded, "plugin-error")}, html.If(p.Loaded, html.Group(html.Div(html.Attrs{}, html.Span(html.Attrs{html.Attr("class", "source-label")}, html.Text(p.Name)), html.If(p.Title != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(p.Title))), html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(p.Version)), html.If(p.Summary != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(p.Summary))), html.Code(html.Attrs{html.Attr("class", "path")}, html.Text(p.Path))), html.Span(html.Attrs{html.Attr("class", "chip chip-ok")}, html.Static("loaded"))), html.Div(html.Attrs{}, html.Span(html.Attrs{html.Attr("class", "source-label")}, html.Static("Failed to load")), html.Code(html.Attrs{html.Attr("class", "path")}, html.Text(p.Path)), html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(p.LoadError)))))
 	}))), html.If(model.Tab == "settings", html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.Div(html.Attrs{}, html.H1(html.Attrs{}, html.Static("Settings")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("The master resume, OpenRouter key, and Reddit session stay in the local SQLite database."))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", SettingsSaveClicked{}), html.Bind("disabled", model.SettingsSaving)}, html.If(model.SettingsSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save settings"))))), html.If(model.SettingsError != "", html.Div(html.Attrs{html.Attr("class", "banner banner-error")}, html.Text(model.SettingsError))), html.If(model.SettingsDirty, html.Div(html.Attrs{html.Attr("class", "banner banner-warn")}, html.Static("Unsaved changes."))), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("OpenRouter")), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("API key")), html.Input(html.Attrs{html.Attr("class", "token"), html.Attr("type", "text"), html.Attr("autocomplete", "off"), html.Attr("spellcheck", "false"), html.Attr("data-1p-ignore", "true"), html.Attr("data-lpignore", "true"), html.Attr("data-bwignore", "true"), html.Attr("data-form-type", "other"), html.Value(model.SettingsKeyInput), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsKeyChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "sk-or-...")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Model")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.SettingsModel), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsModelChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "deepseek/deepseek-v4.1-flash")}))), html.If(model.Settings.KeyFromEnv, html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("OPENROUTER_API_KEY is set in the environment and overrides the stored key.")), html.If(model.Settings.KeySet, html.Group(html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("A key is stored. Leave the field empty to keep it.")), html.Label(html.Attrs{html.Attr("class", "check")}, html.Input(html.Attrs{html.Attr("type", "checkbox"), html.Checked(model.SettingsClearKey), html.OnFunc("change", func(e gothic.Event) gothic.Msg { return SettingsClearKeyChanged{Checked: e.TargetChecked()} })}), html.Span(html.Attrs{}, html.Static("Clear the stored key")))))), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Match threshold")), html.Input(html.Attrs{html.Attr("type", "number"), html.Attr("min", "0"), html.Attr("max", "100"), html.Value(model.SettingsThreshold), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsThresholdChanged{Text: e.TargetValue()} })})), html.Label(html.Attrs{html.Attr("class", "check inline-check")}, html.Input(html.Attrs{html.Attr("type", "checkbox"), html.Checked(model.SettingsAutoAdd), html.OnFunc("change", func(e gothic.Event) gothic.Msg { return SettingsAutoAddChanged{Checked: e.TargetChecked()} })}), html.Span(html.Attrs{}, html.Static("Auto-add matches above the threshold as To apply applications")))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", SettingsTestClicked{}), html.Bind("disabled", model.TestRunning)}, html.If(model.TestRunning, html.Span(html.Attrs{}, html.Static("Checking...")), html.Span(html.Attrs{}, html.Static("Test key")))), html.If(model.TestResult.Message != "", html.Span(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.TestResult.Message)), html.If(model.TestResult.OK, html.Span(html.Attrs{html.Attr("class", "ok-text")}, html.Text(model.TestResult.SummaryLabel)))))), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Reddit")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("The Reddit plugin is loaded, but its sources cannot sync until a session cookie is added.")), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Session cookie")), html.Input(html.Attrs{html.Attr("class", "token"), html.Attr("type", "text"), html.Attr("autocomplete", "off"), html.Attr("spellcheck", "false"), html.Attr("data-1p-ignore", "true"), html.Attr("data-lpignore", "true"), html.Attr("data-bwignore", "true"), html.Attr("data-form-type", "other"), html.Value(model.SettingsRedditSession), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsRedditSessionChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "reddit_session value")})), html.If(model.Settings.RedditSessionSet, html.Group(html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("A session is stored. Leave the field empty to keep it.")), html.Label(html.Attrs{html.Attr("class", "check")}, html.Input(html.Attrs{html.Attr("type", "checkbox"), html.Checked(model.SettingsClearRedditSession), html.OnFunc("change", func(e gothic.Event) gothic.Msg { return SettingsClearRedditSessionChanged{Checked: e.TargetChecked()} })}), html.Span(html.Attrs{}, html.Static("Clear the stored session")))), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Copy the reddit_session cookie value from a logged-in old.reddit.com browser.")))), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Master resume")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Paste a JSON Resume document. The app stores a copy in SQLite and sends it with every rating call.")), html.If(model.Settings.HasResume, html.P(html.Attrs{html.Attr("class", "hint")}, html.Text(model.Settings.ResumeSummaryLabel))), html.Textarea(html.Attrs{html.Attr("class", "code"), html.Attr("rows", "18"), html.Value(model.SettingsResumeJSON), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsResumeChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Paste a JSON Resume document here.")}), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", ResumePDFGenerateClicked{}), html.Bind("disabled", model.ResumePDFRunning || !model.Settings.HasResume)}, html.If(model.ResumePDFRunning, html.Span(html.Attrs{}, html.Static("Generating...")), html.Span(html.Attrs{}, html.Static("Generate application PDF")))), html.If(model.Settings.ResumePDFLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Settings.ResumePDFLabel))), html.If(model.Settings.ResumePDFReady, html.Span(html.Attrs{html.Attr("class", "chip chip-ok")}, html.Static("ready")))), html.If(model.Settings.ResumePDFError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.Settings.ResumePDFError))), html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Applications upload this PDF. Run"), html.Code(html.Attrs{}, html.Static("make resume-tools")), html.Static("once to install the renderer.")), html.If(model.Settings.ResumePDFPath != "", html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Local copy:"), html.Code(html.Attrs{}, html.Text(model.Settings.ResumePDFPath))))), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Matching notes")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Optional. Freeform context used alongside the resume when rating jobs. Add side projects, skills, experience, or other evidence the resume does not cover. Changes apply to future ratings; use Re-rate matching or Re-rate all to apply them to existing postings.")), html.Textarea(html.Attrs{html.Attr("rows", "6"), html.Value(model.SettingsMatchingNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsMatchingNotesChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Side projects: built a Rust job queue, ran a homelab with Kubernetes, contributed to an open-source SQLite tool.")})), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Matching preferences")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Optional. Use this for constraints and preferences such as location limits, compensation floor, work authorization, schedule, or things to avoid.")), html.Textarea(html.Attrs{html.Attr("rows", "5"), html.Value(model.SettingsPreferences), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return SettingsPreferencesChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "Remote US, base at least $130k, no on-call rotations.")})), html.Div(html.Attrs{html.Attr("class", "panel")}, html.H2(html.Attrs{}, html.Static("Rating data")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Settings.RatingSummaryLabel)), html.If(model.Settings.UsageLabel != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.Settings.UsageLabel))), html.H3(html.Attrs{}, html.Static("Re-rate matching postings")), html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Filter by source and posting date. Defaults to Hacker News postings from the first of the current month. Only done, failed, or skipped postings are queued; pending and running postings are left alone.")), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Source")), html.Select(html.Attrs{html.OnFunc("change", func(e gothic.Event) gothic.Msg { return RerateSourceChanged{Source: e.TargetValue()} })}, html.For(model.RerateSources, func(source app.SourceChoice, _ int) gothic.Component {
@@ -2396,7 +2530,51 @@ func App(model Model) gothic.Component {
 		return html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(alias))
 	})))), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Posting history")), html.If(len(model.CompanyDetail.Postings) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No linked postings yet."))), html.For(model.CompanyDetail.Postings, func(posting app.CompanyPostingRow, _ int) gothic.Component {
 		return html.Keyed(posting.PostingID, CompanyPostingRowView(CompanyPostingRowProps{Posting: posting}))
-	}))))))), html.If(model.RecruiterOpen, html.Group(html.Div(html.Attrs{html.Attr("class", "drawer-backdrop"), html.On("click", RecruiterClosed{})}), html.Aside(html.Attrs{html.Attr("class", "drawer")}, html.Div(html.Attrs{html.Attr("class", "drawer-head")}, html.Span(html.Attrs{html.Attr("class", "drawer-kicker")}, html.Static("Recruiter detail")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn ghost"), html.On("click", RecruiterClosed{})}, html.Static("Close"))), html.If(model.RecruiterLoading, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("Loading the recruiter...")), html.Group(html.Div(html.Attrs{html.Attr("class", "drawer-title-row")}, html.Div(html.Attrs{}, html.H2(html.Attrs{}, html.Text(model.RecruiterDetail.Name)), html.If(model.RecruiterDetail.Agency != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.RecruiterDetail.Agency))), html.If(model.RecruiterDetail.HasOpen, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Text(model.RecruiterDetail.OpenLabel))))), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterDetail.PostingLabel)), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterDetail.SeenLabel)), html.If(model.RecruiterDetail.HasURL, html.A(html.Attrs{html.Bind("href", model.RecruiterDetail.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(model.RecruiterDetail.URL), html.Span(html.Attrs{html.Attr("class", "external-mark")}, html.Static("↗")))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", PastePostingToggled{RecruiterID: model.RecruiterDetail.ID})}, html.Static("Paste job for this recruiter"))), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Contact")), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Name")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterName), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "name", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Agency")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterAgency), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "agency", Text: e.TargetValue()} })}))), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Email")), html.Input(html.Attrs{html.Attr("type", "email"), html.Value(model.RecruiterEmail), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "email", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Phone")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterPhone), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "phone", Text: e.TargetValue()} })}))), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Profile URL")), html.Input(html.Attrs{html.Attr("type", "url"), html.Value(model.RecruiterURL), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "url", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Notes")), html.Textarea(html.Attrs{html.Attr("rows", "4"), html.Value(model.RecruiterNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "notes", Text: e.TargetValue()} })})), html.If(model.RecruiterError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.RecruiterError))), html.If(model.RecruiterDirty, html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Unsaved changes."))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", RecruiterSaveClicked{}), html.Bind("disabled", model.RecruiterSaving)}, html.If(model.RecruiterSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save recruiter")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", RecruiterDeleteClicked{ID: model.RecruiterDetail.ID})}, html.Static("Delete"))), html.If(model.ConfirmDeleteRecruiterID == model.RecruiterDetail.ID, html.Div(html.Attrs{html.Attr("class", "confirm")}, html.Span(html.Attrs{}, html.Static("Delete this recruiter? Their postings stay in the board and lose the recruiter link.")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", RecruiterDeleteConfirmed{ID: model.RecruiterDetail.ID})}, html.Static("Delete")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", RecruiterDeleteCancelled{})}, html.Static("Cancel"))))), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Postings from this recruiter")), html.If(len(model.RecruiterDetail.Postings) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No postings linked yet."))), html.For(model.RecruiterDetail.Postings, func(posting app.RecruiterPostingRow, _ int) gothic.Component {
-		return html.Keyed(posting.Key, RecruiterPostingRowView(RecruiterPostingRowProps{Posting: posting}))
-	}))))))))
+	}))))))), html.If(model.RecruiterOpen, html.Group(html.Div(html.Attrs{html.Attr("class", "drawer-backdrop"), html.On("click", RecruiterClosed{})}), html.Aside(html.Attrs{html.Attr("class", "drawer")}, html.Div(html.Attrs{html.Attr("class", "drawer-head")}, html.Span(html.Attrs{html.Attr("class", "drawer-kicker")}, html.Static("Recruiter detail")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn ghost"), html.On("click", RecruiterClosed{})}, html.Static("Close"))), html.If(model.RecruiterLoading, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("Loading the recruiter...")), html.Group(html.Div(html.Attrs{html.Attr("class", "drawer-title-row")}, html.Div(html.Attrs{}, html.H2(html.Attrs{}, html.Text(model.RecruiterDetail.Name)), html.If(model.RecruiterDetail.Agency != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(model.RecruiterDetail.Agency))), html.If(model.RecruiterDetail.HasOpen, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Text(model.RecruiterDetail.OpenLabel))))), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterDetail.PostingLabel)), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(model.RecruiterDetail.SeenLabel)), html.If(model.RecruiterDetail.HasURL, html.A(html.Attrs{html.Bind("href", model.RecruiterDetail.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(model.RecruiterDetail.URL), html.Span(html.Attrs{html.Attr("class", "external-mark")}, html.Static("↗")))), html.Div(html.Attrs{html.Attr("class", "row-actions")},
+		html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", InteractionFormToggled{})}, html.Static("Add interaction")),
+		html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", PastePostingToggled{RecruiterID: model.RecruiterDetail.ID})}, html.Static("Paste job for this recruiter"))),
+		html.Div(html.Attrs{html.Attr("class", "section")},
+			html.Div(html.Attrs{html.Attr("class", "section-head")},
+				html.H3(html.Attrs{}, html.Static("Recruiter brief")),
+				html.If(model.RecruiterDetail.Brief.Stale, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Static("stale")))),
+			html.If(model.RecruiterDetail.Brief.Running, html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Refreshing the recruiter brief..."))),
+			html.If(model.RecruiterDetail.Brief.HasBrief,
+				html.Group(
+					html.If(model.RecruiterDetail.Brief.Summary != "", html.P(html.Attrs{}, html.Text(model.RecruiterDetail.Brief.Summary))),
+					html.For(model.RecruiterDetail.Brief.Groups, func(group app.RecruiterBriefGroupView, _ int) gothic.Component {
+						return html.Div(html.Attrs{},
+							html.H4(html.Attrs{}, html.Text(group.Title)),
+							html.Ul(html.Attrs{}, html.For(group.Facts, func(fact app.RecruiterBriefFactView, _ int) gothic.Component {
+								return html.Li(html.Attrs{}, html.Text(fact.Text), html.If(fact.SourcesLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Static(" · "), html.Text(fact.SourcesLabel))))
+							})))
+					}),
+					html.If(model.RecruiterDetail.Brief.GeneratedLabel != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Generated "), html.Text(model.RecruiterDetail.Brief.GeneratedLabel), html.If(model.RecruiterDetail.Brief.Model != "", html.Group(html.Static(" with "), html.Text(model.RecruiterDetail.Brief.Model)))))),
+				html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("No recruiter brief yet. Add interactions, then refresh the brief."))),
+			html.If(model.RecruiterDetail.Brief.Error != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.RecruiterDetail.Brief.Error))),
+			html.Div(html.Attrs{html.Attr("class", "row-actions")},
+				html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", BriefRefreshClicked{}), html.Bind("disabled", model.BriefRefreshing || len(model.RecruiterDetail.Interactions) == 0)}, html.If(model.BriefRefreshing, html.Span(html.Attrs{}, html.Static("Refreshing...")), html.Span(html.Attrs{}, html.Static("Refresh profile")))),
+				html.Span(html.Attrs{html.Attr("class", "hint")}, html.Static("Uses OpenRouter and sends all interactions for this recruiter.")))),
+		html.Div(html.Attrs{html.Attr("class", "section")},
+			html.H3(html.Attrs{}, html.Static("Interactions")),
+			html.If(len(model.RecruiterDetail.Interactions) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No interactions yet."))),
+			html.For(model.RecruiterDetail.Interactions, func(item app.RecruiterInteractionView, _ int) gothic.Component {
+				return html.Div(html.Attrs{html.Attr("class", "section"), html.Attr("id", item.Anchor)},
+					html.Div(html.Attrs{html.Attr("class", "chips")},
+						html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(item.KindLabel)),
+						html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(item.DirectionLabel)),
+						html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(item.OccurredLabel))),
+					html.If(item.Subject != "", html.H4(html.Attrs{}, html.Text(item.Subject))),
+					html.Div(html.Attrs{html.Attr("class", "post-body")}, html.Text(item.Content)),
+					html.If(item.Notes != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Static("Notes: "), html.Text(item.Notes))),
+					html.Div(html.Attrs{html.Attr("class", "row-actions")},
+						html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", InteractionEditClicked{ID: item.ID})}, html.Static("Edit")),
+						html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", InteractionDeleteClicked{ID: item.ID})}, html.Static("Delete"))),
+					html.If(model.ConfirmDeleteInteractionID == item.ID, html.Div(html.Attrs{html.Attr("class", "confirm")},
+						html.Span(html.Attrs{}, html.Static("Delete this interaction? This cannot be undone.")),
+						html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", InteractionDeleteConfirmed{ID: item.ID})}, html.Static("Delete")),
+						html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", InteractionDeleteCancelled{})}, html.Static("Cancel")))))
+			})),
+		html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Contact")), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Name")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterName), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "name", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Agency")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterAgency), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "agency", Text: e.TargetValue()} })}))), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Email")), html.Input(html.Attrs{html.Attr("type", "email"), html.Value(model.RecruiterEmail), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "email", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Phone")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.RecruiterPhone), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "phone", Text: e.TargetValue()} })}))), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Profile URL")), html.Input(html.Attrs{html.Attr("type", "url"), html.Value(model.RecruiterURL), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "url", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Notes")), html.Textarea(html.Attrs{html.Attr("rows", "4"), html.Value(model.RecruiterNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return RecruiterFieldChanged{Field: "notes", Text: e.TargetValue()} })})), html.If(model.RecruiterError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.RecruiterError))), html.If(model.RecruiterDirty, html.P(html.Attrs{html.Attr("class", "hint")}, html.Static("Unsaved changes."))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", RecruiterSaveClicked{}), html.Bind("disabled", model.RecruiterSaving)}, html.If(model.RecruiterSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.Span(html.Attrs{}, html.Static("Save recruiter")))), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", RecruiterDeleteClicked{ID: model.RecruiterDetail.ID})}, html.Static("Delete"))), html.If(model.ConfirmDeleteRecruiterID == model.RecruiterDetail.ID, html.Div(html.Attrs{html.Attr("class", "confirm")}, html.Span(html.Attrs{}, html.Static("Delete this recruiter? Their interactions and recruiter brief are deleted. Their postings stay in the board and lose the recruiter link.")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", RecruiterDeleteConfirmed{ID: model.RecruiterDetail.ID})}, html.Static("Delete")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", RecruiterDeleteCancelled{})}, html.Static("Cancel"))))), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Postings from this recruiter")), html.If(len(model.RecruiterDetail.Postings) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No postings linked yet."))), html.For(model.RecruiterDetail.Postings, func(posting app.RecruiterPostingRow, _ int) gothic.Component {
+			return html.Keyed(posting.Key, RecruiterPostingRowView(RecruiterPostingRowProps{Posting: posting}))
+		}))))))))
 }

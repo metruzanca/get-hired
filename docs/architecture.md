@@ -43,6 +43,7 @@ secrets, or browser actions.
 | `plugins/hn-whoishiring` | Hacker News profile and thread parser |
 | `plugins/reddit` | Reddit subreddit listing parser |
 | `internal/rating` | Background claim, rate, save loop |
+| `internal/brief` | Background recruiter brief refresh worker |
 | `internal/openrouter` | Chat request, schema, response parsing |
 | `internal/resume` | JSON Resume validation, summary, and PDF rendering |
 
@@ -87,7 +88,7 @@ The company applied date is derived from the earliest application, not stored.
 unique. `postings.company_id` links a rated job posting to a company. A manual posting
 with a company creates or links that company immediately.
 
-`recruiters` holds one person or agency that supplies postings:
+`recruiters` holds one person or agency in the hiring relationship:
 
 - Identity: `name`, `normalized_name`, `normalized_agency`, `agency`, unique
   together on the two normalized values
@@ -95,7 +96,18 @@ with a company creates or links that company immediately.
 - Timestamps
 
 `postings.recruiter_id` is nullable and uses `ON DELETE SET NULL`. One posting has at
-most one recruiter. Deleting a recruiter never deletes a posting.
+most one recruiter. Deleting a recruiter never deletes a posting, but it
+cascades to the recruiter's interactions and brief.
+
+`recruiter_interactions` holds one dated email, message, call, meeting, or other
+exchange with a recruiter: kind, direction, occurred time, optional subject,
+untouched content, separate notes, and timestamps. Editing or deleting an
+interaction marks the recruiter brief stale.
+
+`recruiter_briefs` holds one AI-maintained brief per recruiter: structured cited
+facts, status, stale flag, error, model, and timestamps. A refresh rebuilds the
+brief from all of that recruiter's interactions only. Failed refreshes keep the
+previous facts.
 
 `settings` holds key/value pairs: OpenRouter key and model, match threshold,
 auto-add, resume JSON, matching notes, matching preferences, the last worker
@@ -127,7 +139,9 @@ columns. Version 4 adds application files, answers, and browser attempt records.
 Version 5 adds recruiters and `postings.recruiter_id`. Version 6 renames
 `leads` to `postings`. Version 7 adds applications, events, meetings, and
 submissions, backfills pursued postings into applications, and removes the
-posting stage, priority, and manual company applied date. When the schema
+posting stage, priority, and manual company applied date. Version 8 adds
+posting edit ownership fields. Version 9 adds recruiter interactions and
+recruiter briefs. When the schema
 changes, add a new numbered migration. Never edit an earlier version after a
 database exists.
 
@@ -255,17 +269,7 @@ the linked-job checker runs again. Any content change resets `rating_status` to
 pending, so the rating worker refreshes the score without overwriting user-owned
 fields. `app.UpdatePosting` wakes the workers.
 
-`app.ImportRecruiterMessage` is the separate recruiter outreach flow. It reads a
-pasted LinkedIn or email message with `openrouter.ExtractMessage`. The
-extraction returns the sender, the agency, the role, and an optional employer.
-The app creates or finds the recruiter by name and agency, then creates a manual
-posting whose body is the original message and whose author is the sender. The
-company may be empty for recruiter outreach that withholds the employer. The
-import uses a hash of the normalized message as the posting's external ID, so
-the same paste returns the existing posting without a second AI call. A message
-that is not a job post creates nothing.
-
-`store.CreateManualPosting` is the shared insert behind both flows. A manual
+`store.CreateManualPosting` is the manual posting insert. A manual
 posting with a company creates or links that company in the same transaction. If
 the posting has a URL, the ATS worker checks it like any other linked job.
 

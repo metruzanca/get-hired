@@ -417,19 +417,6 @@ func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
 		},
 	})
 	reg.RegisterProcedure(gothic.Procedure{
-		Name: "ImportRecruiterMessage",
-		Bind: func(body []byte) (any, error) {
-			var arg0 string
-			if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
-				return nil, err
-			}
-			return []any{arg0}, nil
-		},
-		Run: func(ctx context.Context, args any) (any, error) {
-			return impl.ImportRecruiterMessage(ctx, args.([]any)[0].(string))
-		},
-	})
-	reg.RegisterProcedure(gothic.Procedure{
 		Name: "UpdatePosting",
 		Bind: func(body []byte) (any, error) {
 			var arg0 int64
@@ -534,6 +521,52 @@ func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
 				return nil, err
 			}
 			return nil, nil
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "SaveRecruiterInteraction",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			var arg1 int64
+			var arg2 string
+			var arg3 string
+			var arg4 string
+			var arg5 string
+			var arg6 string
+			var arg7 string
+			if err := gothic.UnmarshalArgs(body, &arg0, &arg1, &arg2, &arg3, &arg4, &arg5, &arg6, &arg7); err != nil {
+				return nil, err
+			}
+			return []any{arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.SaveRecruiterInteraction(ctx, args.([]any)[0].(int64), args.([]any)[1].(int64), args.([]any)[2].(string), args.([]any)[3].(string), args.([]any)[4].(string), args.([]any)[5].(string), args.([]any)[6].(string), args.([]any)[7].(string))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "DeleteRecruiterInteraction",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
+				return nil, err
+			}
+			return []any{arg0}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.DeleteRecruiterInteraction(ctx, args.([]any)[0].(int64))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "RefreshRecruiterBrief",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
+				return nil, err
+			}
+			return []any{arg0}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.RefreshRecruiterBrief(ctx, args.([]any)[0].(int64))
 		},
 	})
 	reg.RegisterProcedure(gothic.Procedure{
@@ -805,11 +838,6 @@ func PastePosting(arg0 string, arg1 int64) (app.PasteResult, error) {
 	panic("gothic: PastePosting is a client-only procedure")
 }
 
-// ImportRecruiterMessage is the client-side stub for the ImportRecruiterMessage procedure.
-func ImportRecruiterMessage(arg0 string) (app.ImportResult, error) {
-	panic("gothic: ImportRecruiterMessage is a client-only procedure")
-}
-
 // UpdatePosting is the client-side stub for the UpdatePosting procedure.
 func UpdatePosting(arg0 int64, arg1 string, arg2 string, arg3 string, arg4 string, arg5 string, arg6 string, arg7 string, arg8 string) (app.PostingDetail, error) {
 	panic("gothic: UpdatePosting is a client-only procedure")
@@ -838,6 +866,21 @@ func GetRecruiter(arg0 int64) (app.RecruiterDetail, error) {
 // SetPostingRecruiter is the client-side stub for the SetPostingRecruiter procedure.
 func SetPostingRecruiter(arg0 int64, arg1 int64) error {
 	panic("gothic: SetPostingRecruiter is a client-only procedure")
+}
+
+// SaveRecruiterInteraction is the client-side stub for the SaveRecruiterInteraction procedure.
+func SaveRecruiterInteraction(arg0 int64, arg1 int64, arg2 string, arg3 string, arg4 string, arg5 string, arg6 string, arg7 string) (app.RecruiterDetail, error) {
+	panic("gothic: SaveRecruiterInteraction is a client-only procedure")
+}
+
+// DeleteRecruiterInteraction is the client-side stub for the DeleteRecruiterInteraction procedure.
+func DeleteRecruiterInteraction(arg0 int64) (app.RecruiterDetail, error) {
+	panic("gothic: DeleteRecruiterInteraction is a client-only procedure")
+}
+
+// RefreshRecruiterBrief is the client-side stub for the RefreshRecruiterBrief procedure.
+func RefreshRecruiterBrief(arg0 int64) (app.RecruiterDetail, error) {
+	panic("gothic: RefreshRecruiterBrief is a client-only procedure")
 }
 
 // GetCompany is the client-side stub for the GetCompany procedure.

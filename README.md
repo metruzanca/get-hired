@@ -129,11 +129,14 @@ The server uses stateless Streamable HTTP. Tools:
 
 - Read: `overview`, `search_postings`, `get_posting`, `list_applications`,
   `get_application`, `list_companies`, `get_company`, `list_recruiters`,
-  `get_recruiter`, `get_matching_notes`, `preview_rerate_postings`.
+  `get_recruiter`, `get_matching_notes`, `preview_rerate_postings`,
+  `list_recruiter_interactions`, `get_recruiter_interaction`,
+  `get_recruiter_brief`.
 - Write: `add_posting`, `create_application`, `move_application`,
   `close_application`, `add_application_note`, `schedule_meeting`,
   `set_posting_hidden`, `set_matching_notes`, `append_matching_notes`,
-  `rerate_postings`.
+  `rerate_postings`, `create_recruiter`, `add_recruiter_interaction`,
+  `update_recruiter_interaction`, `refresh_recruiter_brief`.
 
 Matching notes are the one settings field exposed to agents. Agents can read
 them, replace them, or append a paragraph without touching the resume,
@@ -147,6 +150,10 @@ first day of the current month, excluding hidden postings. Pending and running
 postings are left alone. `rerate_postings` queues the selection for the
 background worker, which calls OpenRouter, can cost money, overwrites scores,
 and can create new To apply applications when auto-add is enabled.
+
+`refresh_recruiter_brief` sends all interactions for that recruiter to
+OpenRouter and can cost money. Interaction deletes are UI-only; MCP has no
+delete tools.
 
 There are no tools for deletes, other settings, resume or key access, syncing,
 or browser application submission. `add_posting` saves the fields the agent
@@ -310,24 +317,31 @@ also discards the linked-job check so it runs again. Pasting a job requires an
 OpenRouter API key and a master resume in Settings.
 
 The Manual source is a real row on the Sources page. It is disabled, has no sync
-action, and only exists to group pasted postings and offer the Paste job and
-Paste message actions.
-
-**Paste message** is the secondary flow for recruiter outreach from LinkedIn or
-email. AI reads the sender and the role, creates or reuses the recruiter, and
-creates the posting. The original message becomes the posting description, so
-the rating sees the real text. Recruiters often withhold the employer at first,
-so the company is allowed to be empty and shows as **Unknown company** until it
-is filled in. Pasting the same message again opens the existing posting instead
-of creating a duplicate.
+action, and only exists to group pasted postings and offer the Paste job
+action.
 
 **Recruiters** are tracked separately from companies. A recruiter has a name,
-agency, email, phone, profile URL, and notes. One posting can be linked to one
-recruiter. Recruiters are matched by normalized name and agency, so the same
-name at two agencies stays separate. Use the Recruiters tab to search, add,
-edit, delete, and see every posting a recruiter supplied. Assign or clear a
-posting's recruiter in the posting's Edit dialog. Deleting a recruiter keeps the
-postings and clears their recruiter link.
+agency, email, phone, profile URL, and notes. Create the recruiter first, then
+add interactions, paste a job for that recruiter, or do both. One posting can be
+linked to one recruiter. Recruiters are matched by normalized name and agency,
+so the same name at two agencies stays separate. Use the Recruiters tab to
+search, add, edit, delete, and see every posting a recruiter supplied. Assign or
+clear a posting's recruiter in the posting's Edit dialog.
+
+Open a recruiter to see their **interactions** timeline and **recruiter brief**.
+An interaction is one dated email, LinkedIn message, call, meeting, or other
+exchange. It stores kind, direction, occurred date, optional subject, the
+untouched pasted content, and separate user notes. Interactions can be edited or
+deleted with confirmation. Deleting a recruiter deletes their interactions and
+brief; postings stay and lose the recruiter link.
+
+The **recruiter brief** is AI-maintained from that recruiter's interactions only.
+It contains a summary and cited facts about identity, roles and companies,
+compensation context, preferences, promises and follow-ups, and relationship
+context. Adding, editing, or deleting an interaction marks the brief stale.
+**Refresh profile** rebuilds the brief from all interactions using the configured
+OpenRouter key and model. The previous brief stays visible if a refresh fails.
+Interactions are sent to OpenRouter only when you refresh the brief.
 
 ## Linked jobs
 
@@ -511,7 +525,8 @@ the verified data sources, the filter rules, and the open design decision.
 - The SQLite database holds sources, postings, companies, settings, the resume
   copy, and ratings.
 - Company notes, recruiter contacts and notes, and the company applied date stay
-  local. They are not sent to OpenRouter.
+  local. Recruiter interactions are stored locally and are sent to OpenRouter
+  only when you refresh that recruiter's brief.
 - Application answers, application records, the generated resume PDF, and ATS
   browser profiles stay local. The app stores no ATS passwords.
 - The resume, matching notes, matching preferences, and post text are sent to
@@ -522,10 +537,10 @@ the verified data sources, the filter rules, and the open design decision.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` and `GH_MCP_TOKEN` are not passed to them.
 - A client connected to `/mcp` with the bearer token can read postings, job
-  descriptions, notes, meetings, and recruiter contact details, can manage the
-  matching notes, and can make the pipeline edits listed in the MCP section. It
-  cannot read other settings, the resume, API keys, or stored application
-  answers.
+  descriptions, notes, meetings, recruiter contact details, recruiter
+  interactions, and recruiter briefs, can manage the matching notes, and can
+  make the pipeline edits listed in the MCP section. It cannot read other
+  settings, the resume, API keys, or stored application answers.
 - The app does not delete old postings when a new HN thread appears. Everything
   stays available in the postings library.
 

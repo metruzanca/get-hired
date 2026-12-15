@@ -18,6 +18,7 @@ import (
 	"github.com/metruzanca/cathedral"
 	"github.com/metruzanca/get-hired/internal/app"
 	"github.com/metruzanca/get-hired/internal/ats"
+	"github.com/metruzanca/get-hired/internal/brief"
 	"github.com/metruzanca/get-hired/internal/domain"
 	mcpserver "github.com/metruzanca/get-hired/internal/mcp"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
@@ -186,10 +187,6 @@ func (p procedures) PastePosting(ctx context.Context, text string, recruiterID i
 	return p.app.PastePosting(ctx, text, recruiterID)
 }
 
-func (p procedures) ImportRecruiterMessage(ctx context.Context, text string) (app.ImportResult, error) {
-	return p.app.ImportRecruiterMessage(ctx, text)
-}
-
 func (p procedures) UpdatePosting(ctx context.Context, id int64, title string, company string, role string, location string, workplace string, salary string, jobURL string, body string) (app.PostingDetail, error) {
 	return p.app.UpdatePosting(ctx, id, domain.PostingUpdate{
 		Title:     title,
@@ -225,6 +222,25 @@ func (p procedures) GetRecruiter(ctx context.Context, id int64) (app.RecruiterDe
 
 func (p procedures) SetPostingRecruiter(ctx context.Context, postingID int64, recruiterID int64) error {
 	return p.app.SetPostingRecruiter(ctx, postingID, recruiterID)
+}
+
+func (p procedures) SaveRecruiterInteraction(ctx context.Context, id int64, recruiterID int64, kind string, direction string, occurredAt string, subject string, content string, notes string) (app.RecruiterDetail, error) {
+	occurred, err := time.ParseInLocation("2006-01-02T15:04", strings.TrimSpace(occurredAt), time.Local)
+	if err != nil {
+		return app.RecruiterDetail{}, fmt.Errorf("interaction needs a date and time")
+	}
+	return p.app.SaveRecruiterInteraction(ctx, id, recruiterID, domain.RecruiterInteractionInput{
+		Kind: kind, Direction: direction, OccurredAt: occurred,
+		Subject: subject, Content: content, Notes: notes,
+	})
+}
+
+func (p procedures) DeleteRecruiterInteraction(ctx context.Context, id int64) (app.RecruiterDetail, error) {
+	return p.app.DeleteRecruiterInteractionAndReload(ctx, id)
+}
+
+func (p procedures) RefreshRecruiterBrief(ctx context.Context, recruiterID int64) (app.RecruiterDetail, error) {
+	return p.app.RefreshRecruiterBriefAndWait(ctx, recruiterID)
 }
 
 func (p procedures) GetCompany(ctx context.Context, id int64) (app.CompanyDetail, error) {
@@ -329,13 +345,19 @@ func main() {
 		return application.CurrentSettings(ctx)
 	}, envInt("GH_RATING_CONCURRENCY", 3))
 	atsWorker := ats.New(st, ats.NewChecker(httpClient))
+	briefWorker := brief.New(st, func(ctx context.Context) (store.Settings, error) {
+		return application.CurrentSettings(ctx)
+	})
 	application = app.New(st, registry, worker, os.Getenv("OPENROUTER_API_KEY"))
 	application.SetATSWorker(atsWorker)
+	application.SetBriefWorker(briefWorker)
 	defer application.CloseApplications()
 	worker.Start(ctx)
 	defer worker.Stop()
 	atsWorker.Start(ctx)
 	defer atsWorker.Stop()
+	briefWorker.Start(ctx)
+	defer briefWorker.Stop()
 
 	if err := application.EnsurePluginSources(ctx); err != nil {
 		log.Printf("ensure plugin sources: %v", err)

@@ -27,6 +27,7 @@ type Snapshot struct {
 	RecruiterStats RecruiterStatsView
 	RerateSources  []SourceChoice
 	Settings       SettingsView
+	NowInput       string
 	PluginDir      string
 	PluginDirErr   string
 }
@@ -419,24 +420,78 @@ type RecruiterPostingRow struct {
 
 // RecruiterDetail is the recruiter drawer payload.
 type RecruiterDetail struct {
+	ID               int64
+	Name             string
+	Agency           string
+	Email            string
+	Phone            string
+	URL              string
+	HasURL           bool
+	Notes            string
+	CreatedLabel     string
+	FirstSeenLabel   string
+	LastSeenLabel    string
+	PostingCount     int
+	OpenCount        int
+	HasOpen          bool
+	PostingLabel     string
+	SeenLabel        string
+	OpenLabel        string
+	Postings         []RecruiterPostingRow
+	Interactions     []RecruiterInteractionView
+	Brief            RecruiterBriefView
+	InteractionCount int
+}
+
+// RecruiterInteractionView is one timeline entry in the recruiter drawer.
+type RecruiterInteractionView struct {
 	ID             int64
-	Name           string
-	Agency         string
-	Email          string
-	Phone          string
-	URL            string
-	HasURL         bool
+	Anchor         string
+	Kind           string
+	KindLabel      string
+	Direction      string
+	DirectionLabel string
+	OccurredAt     string
+	OccurredLabel  string
+	Subject        string
+	Content        string
 	Notes          string
 	CreatedLabel   string
-	FirstSeenLabel string
-	LastSeenLabel  string
-	PostingCount   int
-	OpenCount      int
-	HasOpen        bool
-	PostingLabel   string
-	SeenLabel      string
-	OpenLabel      string
-	Postings       []RecruiterPostingRow
+	UpdatedLabel   string
+}
+
+// RecruiterBriefSource links a brief fact to one interaction.
+type RecruiterBriefSource struct {
+	ID    int64
+	Label string
+	Href  string
+}
+
+// RecruiterBriefFactView is one cited recruiter brief fact.
+type RecruiterBriefFactView struct {
+	Text         string
+	Sources      []RecruiterBriefSource
+	SourcesLabel string
+}
+
+// RecruiterBriefGroupView is one titled group of cited brief facts.
+type RecruiterBriefGroupView struct {
+	Title string
+	Facts []RecruiterBriefFactView
+}
+
+// RecruiterBriefView is the AI-maintained recruiter brief shown in the drawer.
+type RecruiterBriefView struct {
+	HasBrief       bool
+	Summary        string
+	Groups         []RecruiterBriefGroupView
+	Status         string
+	Stale          bool
+	Error          string
+	Model          string
+	GeneratedLabel string
+	UpdatedLabel   string
+	Running        bool
 }
 
 // RecruiterCreated reports whether a recruiter was new.
@@ -451,19 +506,6 @@ type PasteResult struct {
 	PostingHref  string
 	PostingTitle string
 	Created      bool
-}
-
-// ImportResult reports what one pasted recruiter message created.
-type ImportResult struct {
-	PostingID        int64
-	PostingHref      string
-	PostingTitle     string
-	Company          string
-	RecruiterID      int64
-	RecruiterName    string
-	RecruiterAgency  string
-	RecruiterCreated bool
-	PostingCreated   bool
 }
 
 // SettingsInput is the settings form payload.
@@ -678,7 +720,7 @@ func buildStats(stats domain.Stats) StatsView {
 		ATSError:     stats.ATSError,
 	}
 	inFlight := stats.PendingRatings + stats.RunningRatings
-	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0
+	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0 || stats.BriefPending > 0
 	if stats.ATSClosed > 0 {
 		v.ATSClosedLabel = fmt.Sprintf("%d verified closed", stats.ATSClosed)
 	}
@@ -1269,24 +1311,44 @@ func buildRecruiterRow(recruiter domain.Recruiter) RecruiterRow {
 func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 	row := buildRecruiterRow(detail.Recruiter)
 	out := RecruiterDetail{
-		ID:             row.ID,
-		Name:           row.Name,
-		Agency:         row.Agency,
-		Email:          row.Email,
-		Phone:          row.Phone,
-		URL:            row.URL,
-		HasURL:         row.HasURL,
-		Notes:          detail.Notes,
-		CreatedLabel:   companySeenLabel(detail.CreatedAt),
-		FirstSeenLabel: row.FirstSeenLabel,
-		LastSeenLabel:  row.LastSeenLabel,
-		PostingCount:   row.PostingCount,
-		OpenCount:      row.OpenCount,
-		HasOpen:        row.HasOpen,
-		PostingLabel:   row.PostingLabel,
-		SeenLabel:      row.SeenLabel,
-		OpenLabel:      row.OpenLabel,
+		ID:               row.ID,
+		Name:             row.Name,
+		Agency:           row.Agency,
+		Email:            row.Email,
+		Phone:            row.Phone,
+		URL:              row.URL,
+		HasURL:           row.HasURL,
+		Notes:            detail.Notes,
+		CreatedLabel:     companySeenLabel(detail.CreatedAt),
+		FirstSeenLabel:   row.FirstSeenLabel,
+		LastSeenLabel:    row.LastSeenLabel,
+		PostingCount:     row.PostingCount,
+		OpenCount:        row.OpenCount,
+		HasOpen:          row.HasOpen,
+		PostingLabel:     row.PostingLabel,
+		SeenLabel:        row.SeenLabel,
+		OpenLabel:        row.OpenLabel,
+		InteractionCount: detail.InteractionCount,
 	}
+	sourceLabels := map[int64]string{}
+	for _, interaction := range detail.Interactions {
+		view := RecruiterInteractionView{
+			ID: interaction.ID, Kind: interaction.Kind,
+			KindLabel:      domain.InteractionKindLabel(interaction.Kind),
+			Direction:      interaction.Direction,
+			DirectionLabel: domain.InteractionDirectionLabel(interaction.Direction),
+			OccurredAt:     interaction.OccurredAt.In(time.Local).Format("2006-01-02T15:04"),
+			OccurredLabel:  meetingLabel(interaction.OccurredAt),
+			Subject:        interaction.Subject, Content: interaction.Content,
+			Notes:        interaction.Notes,
+			CreatedLabel: ageLabel(interaction.CreatedAt),
+			UpdatedLabel: ageLabel(interaction.UpdatedAt),
+		}
+		view.Anchor = fmt.Sprintf("interaction-%d", interaction.ID)
+		out.Interactions = append(out.Interactions, view)
+		sourceLabels[interaction.ID] = fmt.Sprintf("%s · %s", view.KindLabel, view.OccurredLabel)
+	}
+	out.Brief = buildRecruiterBriefView(detail.Brief, sourceLabels)
 	for _, posting := range detail.Postings {
 		card := RecruiterPostingRow{
 			Key:              fmt.Sprintf("%d-%s-%d", posting.PostingID, posting.ApplicationStage, scoreValue(posting.Score)),
@@ -1313,6 +1375,61 @@ func buildRecruiterDetail(detail domain.RecruiterDetail) RecruiterDetail {
 		card.RatingLabel = ratingStatusLabel(posting.RatingStatus)
 		card.MetaLabel = strings.Join(nonEmpty(card.Source, card.PostedLabel, card.RatingLabel), " · ")
 		out.Postings = append(out.Postings, card)
+	}
+	return out
+}
+
+func buildRecruiterBriefView(brief domain.RecruiterBrief, sourceLabels map[int64]string) RecruiterBriefView {
+	out := RecruiterBriefView{
+		Summary: brief.Data.Summary, Status: brief.Status, Stale: brief.Stale,
+		Error: brief.Error, Model: brief.Model,
+		Running: brief.Status == domain.BriefPending || brief.Status == domain.BriefRunning,
+	}
+	out.HasBrief = strings.TrimSpace(brief.Data.Summary) != "" ||
+		len(brief.Data.Identity) > 0 || len(brief.Data.Roles) > 0 ||
+		len(brief.Data.Compensation) > 0 || len(brief.Data.Preferences) > 0 ||
+		len(brief.Data.FollowUps) > 0 || len(brief.Data.Relationship) > 0
+	if !brief.GeneratedAt.IsZero() {
+		out.GeneratedLabel = meetingLabel(brief.GeneratedAt)
+	}
+	if !brief.UpdatedAt.IsZero() {
+		out.UpdatedLabel = meetingLabel(brief.UpdatedAt)
+	}
+	toView := func(facts []domain.RecruiterBriefFact) []RecruiterBriefFactView {
+		out := make([]RecruiterBriefFactView, 0, len(facts))
+		for _, fact := range facts {
+			view := RecruiterBriefFactView{Text: fact.Text}
+			var labels []string
+			for _, id := range fact.InteractionIDs {
+				label := sourceLabels[id]
+				if label == "" {
+					label = fmt.Sprintf("Interaction #%d", id)
+				}
+				view.Sources = append(view.Sources, RecruiterBriefSource{
+					ID: id, Label: label, Href: fmt.Sprintf("#interaction-%d", id),
+				})
+				labels = append(labels, label)
+			}
+			view.SourcesLabel = strings.Join(labels, " · ")
+			out = append(out, view)
+		}
+		return out
+	}
+	for _, group := range []struct {
+		title string
+		facts []domain.RecruiterBriefFact
+	}{
+		{"Identity", brief.Data.Identity},
+		{"Roles and companies", brief.Data.Roles},
+		{"Compensation", brief.Data.Compensation},
+		{"Preferences and constraints", brief.Data.Preferences},
+		{"Promises and follow-ups", brief.Data.FollowUps},
+		{"Relationship context", brief.Data.Relationship},
+	} {
+		facts := toView(group.facts)
+		if len(facts) > 0 {
+			out.Groups = append(out.Groups, RecruiterBriefGroupView{Title: group.title, Facts: facts})
+		}
 	}
 	return out
 }
