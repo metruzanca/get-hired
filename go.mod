@@ -7,7 +7,7 @@ require (
 	github.com/hashicorp/go-plugin v1.6.3
 	github.com/metruzanca/cathedral v0.0.0-20261215060027-202f307ba108
 	github.com/metruzanca/get-hired/pluginapi v0.0.0
-	github.com/metruzanca/gothic v0.6.0
+	github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084
 	github.com/metruzanca/gothic/browser v0.1.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mxschmitt/playwright-go v0.6201.1

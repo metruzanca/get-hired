@@ -600,7 +600,7 @@ The generated `app_gothic.go` and `app_gothic.js` files are committed. Edit
 Project layout:
 
 ```
-app.go                   model, messages, update, App view
+app.go                   model, messages, update, View method
 components.go            pure components
 main.go                  wiring, plugins, server, procedures
 internal/mcp             remote MCP server, bearer auth, tool handlers
