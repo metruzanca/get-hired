@@ -23,6 +23,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 	"github.com/metruzanca/get-hired/internal/openrouter"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
+	questionworker "github.com/metruzanca/get-hired/internal/questions"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/resume"
 	"github.com/metruzanca/get-hired/internal/store"
@@ -31,13 +32,14 @@ import (
 
 // App owns the dependencies behind the procedures.
 type App struct {
-	Store    *store.Store
-	Registry *pluginhost.Registry
-	Worker   *rating.Worker
-	ATS      *ats.Worker
-	Brief    *briefworker.Worker
-	Apply    *apply.Manager
-	PDF      *resume.PDFRenderer
+	Store     *store.Store
+	Registry  *pluginhost.Registry
+	Worker    *rating.Worker
+	ATS       *ats.Worker
+	Brief     *briefworker.Worker
+	Questions *questionworker.Worker
+	Apply     *apply.Manager
+	PDF       *resume.PDFRenderer
 
 	envKey     string
 	syncMu     sync.Mutex
@@ -63,6 +65,11 @@ func (a *App) SetATSWorker(worker *ats.Worker) {
 // SetBriefWorker wires the recruiter brief refresh worker.
 func (a *App) SetBriefWorker(worker *briefworker.Worker) {
 	a.Brief = worker
+}
+
+// SetQuestionWorker wires the interview question worker.
+func (a *App) SetQuestionWorker(worker *questionworker.Worker) {
+	a.Questions = worker
 }
 
 // CurrentSettings returns stored settings with the environment key applied.

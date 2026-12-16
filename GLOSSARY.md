@@ -174,6 +174,18 @@ _Avoid_: Interview slot, event, calendar entry
 
 ## Companies
 
+**Interview question**:
+A question the user can ask a recruiter or interviewer about one application.
+It has suggested audience and conversation kinds, a short rationale and origin,
+a status of planned, asked, dismissed, or superseded, and an optional saved
+answer.
+_Avoid_: Additional question, question list, talking point
+
+**Interview question run**:
+One background attempt to add interview questions to an application, and
+possibly supersede unasked ones, from the application's current context.
+_Avoid_: Question batch, generation job
+
 **Company**:
 A normalized employer that groups postings from every source. It carries
 aliases, a website, and notes.

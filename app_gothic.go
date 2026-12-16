@@ -234,6 +234,77 @@ func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
 		},
 	})
 	reg.RegisterProcedure(gothic.Procedure{
+		Name: "GenerateInterviewQuestions",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
+				return nil, err
+			}
+			return []any{arg0}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.GenerateInterviewQuestions(ctx, args.([]any)[0].(int64))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "UpdateInterviewQuestionText",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			var arg1 int64
+			var arg2 string
+			if err := gothic.UnmarshalArgs(body, &arg0, &arg1, &arg2); err != nil {
+				return nil, err
+			}
+			return []any{arg0, arg1, arg2}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.UpdateInterviewQuestionText(ctx, args.([]any)[0].(int64), args.([]any)[1].(int64), args.([]any)[2].(string))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "AskInterviewQuestion",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			var arg1 int64
+			var arg2 string
+			if err := gothic.UnmarshalArgs(body, &arg0, &arg1, &arg2); err != nil {
+				return nil, err
+			}
+			return []any{arg0, arg1, arg2}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.AskInterviewQuestion(ctx, args.([]any)[0].(int64), args.([]any)[1].(int64), args.([]any)[2].(string))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "DismissInterviewQuestion",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			var arg1 int64
+			if err := gothic.UnmarshalArgs(body, &arg0, &arg1); err != nil {
+				return nil, err
+			}
+			return []any{arg0, arg1}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.DismissInterviewQuestion(ctx, args.([]any)[0].(int64), args.([]any)[1].(int64))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name: "RestoreInterviewQuestion",
+		Bind: func(body []byte) (any, error) {
+			var arg0 int64
+			var arg1 int64
+			if err := gothic.UnmarshalArgs(body, &arg0, &arg1); err != nil {
+				return nil, err
+			}
+			return []any{arg0, arg1}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.RestoreInterviewQuestion(ctx, args.([]any)[0].(int64), args.([]any)[1].(int64))
+		},
+	})
+	reg.RegisterProcedure(gothic.Procedure{
 		Name: "StartApplication",
 		Bind: func(body []byte) (any, error) {
 			var arg0 int64
@@ -766,6 +837,31 @@ func UpdateMeeting(arg0 int64, arg1 int64, arg2 string, arg3 string, arg4 string
 // DeleteMeeting is the client-side stub for the DeleteMeeting procedure.
 func DeleteMeeting(arg0 int64, arg1 int64) (app.ApplicationDetail, error) {
 	panic("gothic: DeleteMeeting is a client-only procedure")
+}
+
+// GenerateInterviewQuestions is the client-side stub for the GenerateInterviewQuestions procedure.
+func GenerateInterviewQuestions(arg0 int64) (app.ApplicationDetail, error) {
+	panic("gothic: GenerateInterviewQuestions is a client-only procedure")
+}
+
+// UpdateInterviewQuestionText is the client-side stub for the UpdateInterviewQuestionText procedure.
+func UpdateInterviewQuestionText(arg0 int64, arg1 int64, arg2 string) (app.ApplicationDetail, error) {
+	panic("gothic: UpdateInterviewQuestionText is a client-only procedure")
+}
+
+// AskInterviewQuestion is the client-side stub for the AskInterviewQuestion procedure.
+func AskInterviewQuestion(arg0 int64, arg1 int64, arg2 string) (app.ApplicationDetail, error) {
+	panic("gothic: AskInterviewQuestion is a client-only procedure")
+}
+
+// DismissInterviewQuestion is the client-side stub for the DismissInterviewQuestion procedure.
+func DismissInterviewQuestion(arg0 int64, arg1 int64) (app.ApplicationDetail, error) {
+	panic("gothic: DismissInterviewQuestion is a client-only procedure")
+}
+
+// RestoreInterviewQuestion is the client-side stub for the RestoreInterviewQuestion procedure.
+func RestoreInterviewQuestion(arg0 int64, arg1 int64) (app.ApplicationDetail, error) {
+	panic("gothic: RestoreInterviewQuestion is a client-only procedure")
 }
 
 // StartApplication is the client-side stub for the StartApplication procedure.

@@ -49,6 +49,17 @@ type RecruiterPostingRowProps struct {
 	Posting app.RecruiterPostingRow
 }
 
+type InterviewQuestionsPanelProps struct {
+	Application app.ApplicationDetail
+	Generating  bool
+	Saving      bool
+	Error       string
+	EditingID   int64
+	EditText    string
+	AnsweringID int64
+	AnswerText  string
+}
+
 type ModalProps struct {
 	gothic.Children
 	Title       string
@@ -201,6 +212,14 @@ type Model struct {
 	MeetingError     string
 	MeetingSaving    bool
 
+	QuestionGenerating  bool
+	QuestionSaving      bool
+	QuestionError       string
+	QuestionEditingID   int64
+	QuestionEditText    string
+	QuestionAnsweringID int64
+	QuestionAnswerText  string
+
 	OutcomeSaving bool
 
 	Syncing     bool
@@ -305,6 +324,26 @@ type MeetingSaveClicked struct{}
 type MeetingDeleteClicked struct{ ID int64 }
 type MeetingSaved struct{ Detail app.ApplicationDetail }
 type MeetingFailed struct{ Message string }
+
+type QuestionGenerateClicked struct{}
+type QuestionEditClicked struct{ ID int64 }
+type QuestionEditChanged struct{ Text string }
+type QuestionEditCancelled struct{}
+type QuestionEditSaveClicked struct{}
+type QuestionAnswerClicked struct {
+	ID     int64
+	Answer string
+}
+type QuestionAnswerChanged struct{ Text string }
+type QuestionAnswerCancelled struct{}
+type QuestionAnswerSaveClicked struct{}
+type QuestionDismissClicked struct{ ID int64 }
+type QuestionRestoreClicked struct{ ID int64 }
+type QuestionSaved struct{ Detail app.ApplicationDetail }
+type QuestionFailed struct {
+	Message    string
+	Generating bool
+}
 
 type ApplyStartClicked struct{ ID int64 }
 type ApplyFieldChanged struct {
@@ -497,6 +536,11 @@ type Procedures interface {
 	AddMeeting(ctx context.Context, applicationID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string) (app.ApplicationDetail, error)
 	UpdateMeeting(ctx context.Context, applicationID int64, meetingID int64, kind string, startsAt string, duration string, attendees string, location string, link string, notes string, status string) (app.ApplicationDetail, error)
 	DeleteMeeting(ctx context.Context, applicationID int64, meetingID int64) (app.ApplicationDetail, error)
+	GenerateInterviewQuestions(ctx context.Context, applicationID int64) (app.ApplicationDetail, error)
+	UpdateInterviewQuestionText(ctx context.Context, applicationID int64, questionID int64, text string) (app.ApplicationDetail, error)
+	AskInterviewQuestion(ctx context.Context, applicationID int64, questionID int64, answer string) (app.ApplicationDetail, error)
+	DismissInterviewQuestion(ctx context.Context, applicationID int64, questionID int64) (app.ApplicationDetail, error)
+	RestoreInterviewQuestion(ctx context.Context, applicationID int64, questionID int64) (app.ApplicationDetail, error)
 	StartApplication(ctx context.Context, postingID int64) (app.ApplyView, error)
 	AnswerApplication(ctx context.Context, sessionID string, fields []app.ApplyField) (app.ApplyView, error)
 	SubmitApplication(ctx context.Context, sessionID string) (app.ApplyView, error)
@@ -638,6 +682,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.AddCompanyDirty = false
 		m.AddRecruiterDirty = false
 		m.EditPostingDirty = false
+		m.QuestionGenerating = false
+		m.QuestionSaving = false
+		m.QuestionError = ""
+		m.QuestionEditingID = 0
+		m.QuestionEditText = ""
+		m.QuestionAnsweringID = 0
+		m.QuestionAnswerText = ""
 		path := msg.Path
 		loadRoute := func() gothic.Msg {
 			view, err := Route(path)
@@ -1647,6 +1698,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.NoteEditingID = 0
 		m.NoteEditText = ""
 		m.Application = msg.Detail
+		return m, loadSnapshot
 	case NoteFailed:
 		m.NoteSaving = false
 		m.NoteError = msg.Message
@@ -1767,6 +1819,115 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	case MeetingFailed:
 		m.MeetingSaving = false
 		m.MeetingError = msg.Message
+	case QuestionGenerateClicked:
+		id := m.Application.ID
+		m.QuestionGenerating = true
+		m.QuestionError = ""
+		return m, func() gothic.Msg {
+			detail, generateErr := GenerateInterviewQuestions(id)
+			if generateErr != nil {
+				return QuestionFailed{Message: generateErr.Error(), Generating: true}
+			}
+			return QuestionSaved{Detail: detail}
+		}
+	case QuestionEditClicked:
+		m.QuestionEditingID = msg.ID
+		m.QuestionEditText = ""
+		m.QuestionError = ""
+		for _, question := range m.Application.Questions {
+			if question.ID == msg.ID {
+				m.QuestionEditText = question.Text
+			}
+		}
+	case QuestionEditChanged:
+		m.QuestionEditText = msg.Text
+		m.QuestionError = ""
+	case QuestionEditCancelled:
+		m.QuestionEditingID = 0
+		m.QuestionEditText = ""
+		m.QuestionError = ""
+	case QuestionEditSaveClicked:
+		id := m.Application.ID
+		questionID := m.QuestionEditingID
+		text := m.QuestionEditText
+		m.QuestionSaving = true
+		m.QuestionError = ""
+		return m, func() gothic.Msg {
+			detail, saveErr := UpdateInterviewQuestionText(id, questionID, text)
+			if saveErr != nil {
+				return QuestionFailed{Message: saveErr.Error()}
+			}
+			return QuestionSaved{Detail: detail}
+		}
+	case QuestionAnswerClicked:
+		m.QuestionAnsweringID = msg.ID
+		m.QuestionAnswerText = msg.Answer
+		m.QuestionError = ""
+	case QuestionAnswerChanged:
+		m.QuestionAnswerText = msg.Text
+		m.QuestionError = ""
+	case QuestionAnswerCancelled:
+		m.QuestionAnsweringID = 0
+		m.QuestionAnswerText = ""
+		m.QuestionError = ""
+	case QuestionAnswerSaveClicked:
+		id := m.Application.ID
+		questionID := m.QuestionAnsweringID
+		answer := m.QuestionAnswerText
+		m.QuestionSaving = true
+		m.QuestionError = ""
+		return m, func() gothic.Msg {
+			detail, saveErr := AskInterviewQuestion(id, questionID, answer)
+			if saveErr != nil {
+				return QuestionFailed{Message: saveErr.Error()}
+			}
+			return QuestionSaved{Detail: detail}
+		}
+	case QuestionDismissClicked:
+		id := m.Application.ID
+		questionID := msg.ID
+		m.QuestionSaving = true
+		m.QuestionError = ""
+		return m, func() gothic.Msg {
+			detail, saveErr := DismissInterviewQuestion(id, questionID)
+			if saveErr != nil {
+				return QuestionFailed{Message: saveErr.Error()}
+			}
+			return QuestionSaved{Detail: detail}
+		}
+	case QuestionRestoreClicked:
+		id := m.Application.ID
+		questionID := msg.ID
+		m.QuestionSaving = true
+		m.QuestionError = ""
+		return m, func() gothic.Msg {
+			detail, saveErr := RestoreInterviewQuestion(id, questionID)
+			if saveErr != nil {
+				return QuestionFailed{Message: saveErr.Error()}
+			}
+			return QuestionSaved{Detail: detail}
+		}
+	case QuestionSaved:
+		m.QuestionGenerating = false
+		m.QuestionSaving = false
+		m.QuestionError = ""
+		m.QuestionEditingID = 0
+		m.QuestionEditText = ""
+		m.QuestionAnsweringID = 0
+		m.QuestionAnswerText = ""
+		m.Application = msg.Detail
+		if msg.Detail.QuestionHasError {
+			m.ErrorMessage = msg.Detail.QuestionError
+		} else {
+			m.ErrorMessage = ""
+			m.Flash = "Interview questions updated."
+		}
+		return m, loadSnapshot
+	case QuestionFailed:
+		m.QuestionGenerating = false
+		m.QuestionSaving = false
+		m.QuestionError = msg.Message
+		m.ErrorMessage = msg.Message
 	case ApplyStartClicked:
 		id := msg.ID
 		m.ApplyOpen = true
@@ -2497,10 +2658,12 @@ func App(model Model) gothic.Component {
 	}))), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Starts")), html.Input(html.Attrs{html.Attr("type", "datetime-local"), html.Value(model.MeetingStarts), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "starts", Text: e.TargetValue()} })})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Minutes")), html.Input(html.Attrs{html.Attr("type", "number"), html.Attr("min", "0"), html.Attr("max", "1440"), html.Value(model.MeetingDuration), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "duration", Text: e.TargetValue()} })}))), html.Div(html.Attrs{html.Attr("class", "form-row")}, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Attendees")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.MeetingAttendees), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "attendees", Text: e.TargetValue()} }), html.Attr("placeholder", "Jane Doe, Hiring Manager")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Location")), html.Input(html.Attrs{html.Attr("type", "text"), html.Value(model.MeetingLocation), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "location", Text: e.TargetValue()} }), html.Attr("placeholder", "Video call")})), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Link")), html.Input(html.Attrs{html.Attr("type", "url"), html.Value(model.MeetingLink), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "link", Text: e.TargetValue()} }), html.Attr("placeholder", "https://meet.example/...")}))), html.If(model.MeetingEditingID != 0, html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Status")), html.Select(html.Attrs{html.OnFunc("change", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "status", Text: e.TargetValue()} })}, html.For(model.Application.MeetingStatuses, func(option app.Option, _ int) gothic.Component {
 		return html.Option(html.Attrs{html.Value(option.ID), html.Bind("selected", model.MeetingStatus == option.ID)}, html.Text(option.Label))
 	})))), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Notes")), html.Textarea(html.Attrs{html.Attr("rows", "3"), html.Value(model.MeetingNotes), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return MeetingFieldChanged{Field: "notes", Text: e.TargetValue()} }), html.Attr("placeholder", "What to prepare, who to ask for, how it went.")})), html.If(model.MeetingError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.MeetingError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", MeetingSaveClicked{}), html.Bind("disabled", model.MeetingSaving)}, html.If(model.MeetingSaving, html.Span(html.Attrs{}, html.Static("Saving...")), html.If(model.MeetingEditingID != 0, html.Span(html.Attrs{}, html.Static("Save meeting")), html.Span(html.Attrs{}, html.Static("Schedule meeting")))))))), html.If(len(model.Application.UpcomingMeetings) > 0, html.Group(html.H4(html.Attrs{}, html.Static("Upcoming")), html.For(model.Application.UpcomingMeetings, func(meeting app.MeetingView, _ int) gothic.Component {
-		return html.Article(html.Attrs{html.Attr("class", "meeting")}, html.Div(html.Attrs{html.Attr("class", "meeting-head")}, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Text(meeting.KindLabel)), html.Span(html.Attrs{}, html.Text(meeting.StartsLabel)), html.If(meeting.DurationLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.DurationLabel))), html.Span(html.Attrs{html.Bind("class", "chip "+meeting.StatusClass)}, html.Text(meeting.StatusLabel))), html.If(meeting.Attendees != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.Attendees))), html.If(meeting.Location != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.Location))), html.If(meeting.HasLink, html.A(html.Attrs{html.Bind("href", meeting.Link), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(meeting.Link))), html.If(meeting.Notes != "", html.P(html.Attrs{}, html.Text(meeting.Notes))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", MeetingEditClicked{ID: meeting.ID})}, html.Static("Edit")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", MeetingDeleteClicked{ID: meeting.ID})}, html.Static("Delete"))))
+		return html.Article(html.Attrs{html.Attr("class", "meeting")}, html.Div(html.Attrs{html.Attr("class", "meeting-head")}, html.Span(html.Attrs{html.Attr("class", "chip chip-warn")}, html.Text(meeting.KindLabel)), html.Span(html.Attrs{}, html.Text(meeting.StartsLabel)), html.If(meeting.DurationLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.DurationLabel))), html.Span(html.Attrs{html.Bind("class", "chip "+meeting.StatusClass)}, html.Text(meeting.StatusLabel))), html.If(meeting.Attendees != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.Attendees))), html.If(meeting.Location != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.Location))), html.If(meeting.HasLink, html.A(html.Attrs{html.Bind("href", meeting.Link), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Text(meeting.Link))), html.If(meeting.Notes != "", html.P(html.Attrs{}, html.Text(meeting.Notes))), html.If(meeting.HasQuestions, html.Div(html.Attrs{html.Attr("class", "meeting-questions")}, html.P(html.Attrs{html.Attr("class", "meeting-questions-title")}, html.Static("Questions for this meeting")), html.For(meeting.Questions, func(question app.InterviewQuestionView, _ int) gothic.Component {
+			return html.Div(html.Attrs{html.Attr("class", "meeting-question")}, html.P(html.Attrs{html.Attr("class", "question-text")}, html.Text(question.Text)), html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(question.AudienceLabel), html.Static(" · "), html.Text(question.Why)))
+		}))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", MeetingEditClicked{ID: meeting.ID})}, html.Static("Edit")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", MeetingDeleteClicked{ID: meeting.ID})}, html.Static("Delete"))))
 	}))), html.If(len(model.Application.PastMeetings) > 0, html.Group(html.H4(html.Attrs{}, html.Static("Past")), html.For(model.Application.PastMeetings, func(meeting app.MeetingView, _ int) gothic.Component {
 		return html.Article(html.Attrs{html.Attr("class", "meeting")}, html.Div(html.Attrs{html.Attr("class", "meeting-head")}, html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(meeting.KindLabel)), html.Span(html.Attrs{}, html.Text(meeting.StartsLabel)), html.If(meeting.DurationLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.DurationLabel))), html.Span(html.Attrs{html.Bind("class", "chip "+meeting.StatusClass)}, html.Text(meeting.StatusLabel))), html.If(meeting.Attendees != "", html.P(html.Attrs{html.Attr("class", "meta")}, html.Text(meeting.Attendees))), html.If(meeting.Notes != "", html.P(html.Attrs{}, html.Text(meeting.Notes))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", MeetingEditClicked{ID: meeting.ID})}, html.Static("Edit")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", MeetingDeleteClicked{ID: meeting.ID})}, html.Static("Delete"))))
-	}))), html.If(!model.Application.HasMeetings, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No meetings yet.")))), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Notes and timeline")), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Add a note")), html.Textarea(html.Attrs{html.Attr("rows", "3"), html.Value(model.NoteDraft), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return NoteDraftChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "What happened, what to prepare, what they said.")})), html.If(model.NoteError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.NoteError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", NoteSubmitClicked{}), html.Bind("disabled", model.NoteSaving)}, html.Static("Add note"))), html.If(len(model.Application.Timeline) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("Nothing on the timeline yet."))), html.Div(html.Attrs{html.Attr("class", "timeline")}, html.For(model.Application.Timeline, func(entry app.TimelineEntry, _ int) gothic.Component {
+	}))), html.If(!model.Application.HasMeetings, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("No meetings yet.")))), InterviewQuestionsPanel(InterviewQuestionsPanelProps{Application: model.Application, Generating: model.QuestionGenerating, Saving: model.QuestionSaving, Error: model.QuestionError, EditingID: model.QuestionEditingID, EditText: model.QuestionEditText, AnsweringID: model.QuestionAnsweringID, AnswerText: model.QuestionAnswerText}), html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Notes and timeline")), html.Label(html.Attrs{}, html.Span(html.Attrs{}, html.Static("Add a note")), html.Textarea(html.Attrs{html.Attr("rows", "3"), html.Value(model.NoteDraft), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return NoteDraftChanged{Text: e.TargetValue()} }), html.Attr("placeholder", "What happened, what to prepare, what they said.")})), html.If(model.NoteError != "", html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(model.NoteError))), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", NoteSubmitClicked{}), html.Bind("disabled", model.NoteSaving)}, html.Static("Add note"))), html.If(len(model.Application.Timeline) == 0, html.P(html.Attrs{html.Attr("class", "empty")}, html.Static("Nothing on the timeline yet."))), html.Div(html.Attrs{html.Attr("class", "timeline")}, html.For(model.Application.Timeline, func(entry app.TimelineEntry, _ int) gothic.Component {
 		return html.Article(html.Attrs{html.Attr("class", "timeline-entry")}, html.Div(html.Attrs{html.Attr("class", "timeline-head")}, html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(entry.KindLabel)), html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(entry.AtLabel)), html.If(entry.IsMeeting && entry.MeetingStatus != "", html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(entry.MeetingStatus)))), html.H4(html.Attrs{}, html.Text(entry.Title)), html.If(entry.Body != "", html.If(entry.IsNote && model.NoteEditingID == entry.NoteID, html.Group(html.Textarea(html.Attrs{html.Attr("rows", "3"), html.Value(model.NoteEditText), html.OnFunc("input", func(e gothic.Event) gothic.Msg { return NoteEditChanged{Text: e.TargetValue()} })}), html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn primary"), html.On("click", NoteSaveClicked{}), html.Bind("disabled", model.NoteSaving)}, html.Static("Save note")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", NoteEditCancelled{})}, html.Static("Cancel")))), html.P(html.Attrs{html.Attr("class", "post-body")}, html.Text(entry.Body)))), html.If(entry.IsNote && model.NoteEditingID != entry.NoteID, html.Div(html.Attrs{html.Attr("class", "row-actions")}, html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn"), html.On("click", NoteEditClicked{ID: entry.NoteID})}, html.Static("Edit")), html.Button(html.Attrs{html.Attr("type", "button"), html.Attr("class", "btn danger"), html.On("click", NoteDeleteClicked{ID: entry.NoteID})}, html.Static("Delete")))))
 	}))), html.If(model.Application.HasSubmissions, html.Div(html.Attrs{html.Attr("class", "section")}, html.H3(html.Attrs{}, html.Static("Submissions")), html.For(model.Application.Submissions, func(submission app.SubmissionView, _ int) gothic.Component {
 		return html.Article(html.Attrs{html.Attr("class", "meeting")}, html.Div(html.Attrs{html.Attr("class", "meeting-head")}, html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(submission.ProviderLabel)), html.Span(html.Attrs{html.Attr("class", "chip")}, html.Text(submission.StatusLabel)), html.If(submission.SubmittedLabel != "", html.Span(html.Attrs{html.Attr("class", "meta")}, html.Text(submission.SubmittedLabel)))), html.If(submission.HasConfirmation, html.P(html.Attrs{}, html.Text(submission.Confirmation))), html.If(submission.HasError, html.P(html.Attrs{html.Attr("class", "error-text")}, html.Text(submission.Error))), html.If(submission.URL != "", html.A(html.Attrs{html.Bind("href", submission.URL), html.Attr("target", "_blank"), html.Attr("rel", "noreferrer")}, html.Static("Open submission ↗"))))

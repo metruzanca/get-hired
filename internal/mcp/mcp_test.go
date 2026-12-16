@@ -157,6 +157,9 @@ func TestMCPToolList(t *testing.T) {
 		"create_recruiter", "list_recruiter_interactions", "get_recruiter_interaction",
 		"add_recruiter_interaction", "update_recruiter_interaction",
 		"get_recruiter_brief", "refresh_recruiter_brief",
+		"generate_interview_questions", "update_interview_question_text",
+		"ask_interview_question", "dismiss_interview_question",
+		"restore_interview_question",
 	} {
 		if !got[name] {
 			t.Errorf("missing tool %s", name)

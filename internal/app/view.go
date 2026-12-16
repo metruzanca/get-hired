@@ -720,7 +720,7 @@ func buildStats(stats domain.Stats) StatsView {
 		ATSError:     stats.ATSError,
 	}
 	inFlight := stats.PendingRatings + stats.RunningRatings
-	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0 || stats.BriefPending > 0
+	v.AutoRefresh = inFlight > 0 || stats.ATSPending > 0 || stats.BriefPending > 0 || stats.QuestionPending > 0
 	if stats.ATSClosed > 0 {
 		v.ATSClosedLabel = fmt.Sprintf("%d verified closed", stats.ATSClosed)
 	}
@@ -1560,6 +1560,8 @@ type RouteView struct {
 // MeetingView is one meeting on the application page.
 type MeetingView struct {
 	ID            int64
+	Questions     []InterviewQuestionView
+	HasQuestions  bool
 	Kind          string
 	KindLabel     string
 	StartsAt      time.Time
@@ -1580,6 +1582,29 @@ type MeetingView struct {
 	Cancelled     bool
 }
 
+// InterviewQuestionView is one question card on the application page.
+type InterviewQuestionView struct {
+	Key               string
+	ID                int64
+	Text              string
+	Why               string
+	Audience          string
+	AudienceLabel     string
+	MeetingKinds      []string
+	MeetingKindsLabel string
+	Origin            string
+	Status            string
+	StatusLabel       string
+	StatusClass       string
+	Answer            string
+	HasAnswer         bool
+	SupersedeReason   string
+	IsPlanned         bool
+	IsAsked           bool
+	IsDismissed       bool
+	IsSuperseded      bool
+}
+
 // SubmissionView is one browser submission attempt.
 type SubmissionView struct {
 	ID              int64
@@ -1597,38 +1622,54 @@ type SubmissionView struct {
 
 // ApplicationDetail is the application page payload.
 type ApplicationDetail struct {
-	ID               int64
-	PostingID        int64
-	PostingHref      string
-	Title            string
-	DisplayTitle     string
-	Company          string
-	Role             string
-	Location         string
-	WorkplaceLabel   string
-	Salary           string
-	Score            int
-	HasScore         bool
-	ScoreClass       string
-	Verdict          string
-	Summary          string
-	Stage            string
-	StageLabel       string
-	StageOptions     []Option
-	Outcome          string
-	OutcomeLabel     string
-	OutcomeOptions   []Option
-	AppliedLabel     string
-	CreatedLabel     string
-	Posting          PostingDetail
-	Timeline         []TimelineEntry
-	MeetingKinds     []Option
-	MeetingStatuses  []Option
-	UpcomingMeetings []MeetingView
-	PastMeetings     []MeetingView
-	HasMeetings      bool
-	Submissions      []SubmissionView
-	HasSubmissions   bool
+	ID                     int64
+	PostingID              int64
+	PostingHref            string
+	Title                  string
+	DisplayTitle           string
+	Company                string
+	Role                   string
+	Location               string
+	WorkplaceLabel         string
+	Salary                 string
+	Score                  int
+	HasScore               bool
+	ScoreClass             string
+	Verdict                string
+	Summary                string
+	Stage                  string
+	StageLabel             string
+	StageOptions           []Option
+	Outcome                string
+	OutcomeLabel           string
+	OutcomeOptions         []Option
+	AppliedLabel           string
+	CreatedLabel           string
+	Posting                PostingDetail
+	Timeline               []TimelineEntry
+	MeetingKinds           []Option
+	MeetingStatuses        []Option
+	UpcomingMeetings       []MeetingView
+	PastMeetings           []MeetingView
+	HasMeetings            bool
+	Submissions            []SubmissionView
+	HasSubmissions         bool
+	Questions              []InterviewQuestionView
+	HasQuestions           bool
+	QuestionCount          int
+	QuestionPlanned        int
+	QuestionAsked          int
+	QuestionDismissed      int
+	QuestionSuperseded     int
+	QuestionBusy           bool
+	QuestionHasError       bool
+	QuestionError          string
+	QuestionStale          bool
+	QuestionStateLabel     string
+	QuestionStateClass     string
+	QuestionActionLabel    string
+	QuestionGeneratedLabel string
+	QuestionCanGenerate    bool
 }
 
 func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
@@ -1675,6 +1716,7 @@ func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
 	}
 
 	now := time.Now()
+	out.buildQuestions(detail.Questions.Questions, detail.Questions, now)
 	for _, event := range detail.Events {
 		entry := TimelineEntry{
 			Kind:       event.Kind,
@@ -1715,6 +1757,14 @@ func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
 	}
 	for _, meeting := range detail.Meetings {
 		view := buildMeeting(meeting, now)
+		if view.Upcoming {
+			for _, question := range out.Questions {
+				if question.IsPlanned && questionMatchesMeeting(question, meeting.Kind) {
+					view.Questions = append(view.Questions, question)
+				}
+			}
+			view.HasQuestions = len(view.Questions) > 0
+		}
 		entry := TimelineEntry{
 			Kind:          "meeting",
 			KindLabel:     "Meeting",
@@ -1759,6 +1809,151 @@ func buildApplicationDetail(detail domain.ApplicationDetail) ApplicationDetail {
 		out.HasSubmissions = true
 	}
 	return out
+}
+
+func (out *ApplicationDetail) buildQuestions(questions []domain.InterviewQuestion, state domain.InterviewQuestionState, now time.Time) {
+	ordered := append([]domain.InterviewQuestion(nil), questions...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		ri, rj := questionStatusRank(ordered[i].Status), questionStatusRank(ordered[j].Status)
+		if ri != rj {
+			return ri < rj
+		}
+		return ordered[i].ID < ordered[j].ID
+	})
+	for _, question := range ordered {
+		view := InterviewQuestionView{
+			Key:               fmt.Sprintf("question-%d", question.ID),
+			ID:                question.ID,
+			Text:              question.Text,
+			Why:               question.Why,
+			Audience:          question.Audience,
+			AudienceLabel:     domain.QuestionAudienceLabel(question.Audience),
+			MeetingKinds:      question.MeetingKinds,
+			MeetingKindsLabel: questionMeetingKindsLabel(question.MeetingKinds),
+			Origin:            question.Origin,
+			Status:            question.Status,
+			StatusLabel:       questionStatusLabel(question.Status),
+			StatusClass:       questionStatusClass(question.Status),
+			Answer:            question.Answer,
+			HasAnswer:         strings.TrimSpace(question.Answer) != "",
+			SupersedeReason:   question.SupersedeReason,
+			IsPlanned:         question.Status == domain.QuestionPlanned,
+			IsAsked:           question.Status == domain.QuestionAsked,
+			IsDismissed:       question.Status == domain.QuestionDismissed,
+			IsSuperseded:      question.Status == domain.QuestionSuperseded,
+		}
+		out.Questions = append(out.Questions, view)
+		switch question.Status {
+		case domain.QuestionPlanned:
+			out.QuestionPlanned++
+		case domain.QuestionAsked:
+			out.QuestionAsked++
+		case domain.QuestionDismissed:
+			out.QuestionDismissed++
+		case domain.QuestionSuperseded:
+			out.QuestionSuperseded++
+		}
+	}
+	out.QuestionCount = len(out.Questions)
+	out.HasQuestions = out.QuestionCount > 0
+	out.QuestionBusy = state.Busy
+	out.QuestionStale = state.Stale
+	out.QuestionCanGenerate = !state.Busy
+	latest := state.LatestRun
+	if latest.Status == domain.QuestionRunError {
+		out.QuestionHasError = true
+		out.QuestionError = latest.Error
+	}
+	switch {
+	case state.Busy && latest.Status == domain.QuestionRunRunning:
+		out.QuestionStateLabel = "Generating questions..."
+		out.QuestionStateClass = "chip-warn"
+	case state.Busy:
+		out.QuestionStateLabel = "Queued to generate"
+		out.QuestionStateClass = "chip-warn"
+	case latest.Status == domain.QuestionRunError:
+		out.QuestionStateLabel = "Generation failed"
+		out.QuestionStateClass = "chip-error"
+	case state.HasGenerated && state.Stale:
+		out.QuestionStateLabel = "New context since last generation"
+		out.QuestionStateClass = "chip-warn"
+	case state.HasGenerated:
+		out.QuestionStateLabel = "Up to date"
+		out.QuestionStateClass = "chip-ok"
+	default:
+		out.QuestionStateLabel = "No questions yet"
+		out.QuestionStateClass = ""
+	}
+	switch {
+	case latest.Status == domain.QuestionRunError:
+		out.QuestionActionLabel = "Retry generation"
+	case state.HasGenerated:
+		out.QuestionActionLabel = "Generate new questions"
+	default:
+		out.QuestionActionLabel = "Generate questions"
+	}
+	if !state.LastGeneratedAt.IsZero() {
+		out.QuestionGeneratedLabel = "Generated " + meetingLabel(state.LastGeneratedAt)
+	}
+}
+
+func questionStatusRank(status string) int {
+	switch status {
+	case domain.QuestionPlanned:
+		return 0
+	case domain.QuestionAsked:
+		return 1
+	case domain.QuestionDismissed:
+		return 2
+	default:
+		return 3
+	}
+}
+
+func questionStatusLabel(status string) string {
+	switch status {
+	case domain.QuestionPlanned:
+		return "Planned"
+	case domain.QuestionAsked:
+		return "Asked"
+	case domain.QuestionDismissed:
+		return "Dismissed"
+	case domain.QuestionSuperseded:
+		return "Superseded"
+	default:
+		return status
+	}
+}
+
+func questionStatusClass(status string) string {
+	switch status {
+	case domain.QuestionAsked:
+		return "chip-ok"
+	case domain.QuestionDismissed, domain.QuestionSuperseded:
+		return "chip-muted"
+	default:
+		return "chip"
+	}
+}
+
+func questionMeetingKindsLabel(kinds []string) string {
+	if len(kinds) >= len(domain.MeetingKinds) {
+		return "Any conversation"
+	}
+	labels := make([]string, 0, len(kinds))
+	for _, kind := range kinds {
+		labels = append(labels, domain.MeetingKindLabel(kind))
+	}
+	return strings.Join(labels, ", ")
+}
+
+func questionMatchesMeeting(question InterviewQuestionView, kind string) bool {
+	for _, candidate := range question.MeetingKinds {
+		if candidate == kind {
+			return true
+		}
+	}
+	return false
 }
 
 func buildMeeting(meeting domain.Meeting, now time.Time) MeetingView {

@@ -219,6 +219,9 @@ func (s *Store) GetApplicationDetail(ctx context.Context, id int64) (domain.Appl
 	if detail.Submissions, err = s.ListSubmissions(ctx, id); err != nil {
 		return domain.ApplicationDetail{}, err
 	}
+	if detail.Questions, err = s.getInterviewQuestionState(ctx, id); err != nil {
+		return domain.ApplicationDetail{}, err
+	}
 	return detail, nil
 }
 
@@ -247,14 +250,20 @@ func (s *Store) ListApplicationEvents(ctx context.Context, applicationID int64) 
 	return out, rows.Err()
 }
 
-// AddNote appends a timestamped note to an application.
+// AddNote appends a timestamped note to an application and queues an automatic
+// question refresh.
 func (s *Store) AddNote(ctx context.Context, applicationID int64, body string) (domain.ApplicationEvent, error) {
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return domain.ApplicationEvent{}, fmt.Errorf("note is empty")
 	}
 	now := dbTime(time.Now())
-	res, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.ApplicationEvent{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO application_events(application_id, kind, body, occurred_at)
 		 VALUES(?, ?, ?, ?)`, applicationID, domain.EventNote, body, now)
 	if err != nil {
@@ -264,43 +273,76 @@ func (s *Store) AddNote(ctx context.Context, applicationID int64, body string) (
 	if err != nil {
 		return domain.ApplicationEvent{}, err
 	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, true, now); err != nil {
+		return domain.ApplicationEvent{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.ApplicationEvent{}, err
+	}
 	return domain.ApplicationEvent{
 		ID: id, ApplicationID: applicationID, Kind: domain.EventNote,
 		Body: body, OccurredAt: parseTime(now),
 	}, nil
 }
 
-// UpdateNote rewrites the body of a note.
+func noteApplicationIDTx(ctx context.Context, tx *sql.Tx, id int64) (int64, error) {
+	var applicationID int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT application_id FROM application_events WHERE id = ? AND kind = ?`,
+		id, domain.EventNote).Scan(&applicationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, sql.ErrNoRows
+	}
+	return applicationID, err
+}
+
+// UpdateNote rewrites the body of a note and marks the question context stale.
 func (s *Store) UpdateNote(ctx context.Context, id int64, body string) error {
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return fmt.Errorf("note is empty")
 	}
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE application_events SET body = ?, edited_at = ?
-		 WHERE id = ? AND kind = ?`, body, dbTime(time.Now()), id, domain.EventNote)
+	now := dbTime(time.Now())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
+	defer tx.Rollback()
+	applicationID, err := noteApplicationIDTx(ctx, tx, id)
+	if err != nil {
+		return err
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE application_events SET body = ?, edited_at = ?
+		 WHERE id = ? AND kind = ?`, body, now, id, domain.EventNote); err != nil {
+		return err
+	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, false, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-// DeleteNote removes a note from the timeline.
+// DeleteNote removes a note from the timeline and marks the question context stale.
 func (s *Store) DeleteNote(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM application_events WHERE id = ? AND kind = ?`, id, domain.EventNote)
+	now := dbTime(time.Now())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
+	defer tx.Rollback()
+	applicationID, err := noteApplicationIDTx(ctx, tx, id)
+	if err != nil {
+		return err
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM application_events WHERE id = ? AND kind = ?`, id, domain.EventNote); err != nil {
+		return err
+	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, false, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func insertEventTx(ctx context.Context, tx *sql.Tx, applicationID int64, kind, from, to, body, at string) error {
@@ -392,45 +434,89 @@ func (s *Store) AddMeeting(ctx context.Context, applicationID int64, in domain.M
 	if err := advanceForMeetingTx(ctx, tx, applicationID, now); err != nil {
 		return domain.Meeting{}, err
 	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, true, now); err != nil {
+		return domain.Meeting{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return domain.Meeting{}, err
 	}
 	return s.getMeeting(ctx, id)
 }
 
-// UpdateMeeting rewrites a scheduled meeting.
+// UpdateMeeting rewrites a meeting. Content changes queue an automatic refresh;
+// cancelling or changing status alone only marks the question context stale.
 func (s *Store) UpdateMeeting(ctx context.Context, id int64, in domain.MeetingInput) error {
 	kind, status, err := normalizeMeeting(in)
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx,
+	now := dbTime(time.Now())
+	starts := dbTime(in.StartsAt)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var applicationID int64
+	var oldKind, oldStarts, oldAttendees, oldLocation, oldLink, oldNotes, oldStatus string
+	var oldDuration int
+	err = tx.QueryRowContext(ctx,
+		`SELECT application_id, kind, starts_at, duration_minutes, attendees,
+		        location, link, notes, status
+		 FROM application_meetings WHERE id = ?`, id,
+	).Scan(&applicationID, &oldKind, &oldStarts, &oldDuration, &oldAttendees,
+		&oldLocation, &oldLink, &oldNotes, &oldStatus)
+	if errors.Is(err, sql.ErrNoRows) {
+		return sql.ErrNoRows
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE application_meetings SET kind = ?, starts_at = ?, duration_minutes = ?,
 		   attendees = ?, location = ?, link = ?, notes = ?, status = ?, updated_at = ?
 		 WHERE id = ?`,
-		kind, dbTime(in.StartsAt), in.DurationMinutes, in.Attendees, in.Location,
-		in.Link, in.Notes, status, dbTime(time.Now()), id)
-	if err != nil {
+		kind, starts, in.DurationMinutes, in.Attendees, in.Location,
+		in.Link, in.Notes, status, now, id); err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return sql.ErrNoRows
+	contentChanged := kind != oldKind || starts != oldStarts ||
+		in.DurationMinutes != oldDuration || in.Attendees != oldAttendees ||
+		in.Location != oldLocation || in.Link != oldLink || in.Notes != oldNotes
+	if contentChanged || status != oldStatus {
+		auto := status != domain.MeetingCancelled &&
+			(contentChanged || (status == domain.MeetingDone && strings.TrimSpace(in.Notes) != ""))
+		if err := markQuestionContextTx(ctx, tx, applicationID, auto, now); err != nil {
+			return err
+		}
 	}
-	return nil
+	return tx.Commit()
 }
 
-// DeleteMeeting removes a meeting from the timeline.
+// DeleteMeeting removes a meeting and marks the question context stale.
 func (s *Store) DeleteMeeting(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM application_meetings WHERE id = ?`, id)
+	now := dbTime(time.Now())
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	defer tx.Rollback()
+	var applicationID int64
+	err = tx.QueryRowContext(ctx,
+		`SELECT application_id FROM application_meetings WHERE id = ?`, id).Scan(&applicationID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return sql.ErrNoRows
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM application_meetings WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, false, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) getMeeting(ctx context.Context, id int64) (domain.Meeting, error) {
@@ -562,6 +648,11 @@ func (s *Store) Stats(ctx context.Context) (domain.Stats, error) {
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM recruiter_briefs WHERE status IN (?, ?)`,
 		domain.BriefPending, domain.BriefRunning).Scan(&st.BriefPending); err != nil {
+		return domain.Stats{}, err
+	}
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM interview_question_runs WHERE status IN (?, ?)`,
+		domain.QuestionRunQueued, domain.QuestionRunRunning).Scan(&st.QuestionPending); err != nil {
 		return domain.Stats{}, err
 	}
 

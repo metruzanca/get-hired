@@ -592,6 +592,132 @@ type Meeting struct {
 	UpdatedAt       time.Time
 }
 
+// Interview question statuses.
+const (
+	QuestionPlanned    = "planned"
+	QuestionAsked      = "asked"
+	QuestionDismissed  = "dismissed"
+	QuestionSuperseded = "superseded"
+)
+
+// Interview question audiences.
+const (
+	QuestionRecruiter     = "recruiter"
+	QuestionHiringManager = "hiring_manager"
+	QuestionTechnical     = "technical"
+	QuestionPanel         = "panel"
+	QuestionExecutive     = "executive"
+)
+
+// Interview question run statuses.
+const (
+	QuestionRunQueued  = "queued"
+	QuestionRunRunning = "running"
+	QuestionRunDone    = "done"
+	QuestionRunError   = "error"
+)
+
+// Interview question run triggers.
+const (
+	QuestionTriggerAuto   = "auto"
+	QuestionTriggerManual = "manual"
+)
+
+var QuestionAudiences = []StageInfo{
+	{ID: QuestionRecruiter, Label: "Recruiter"},
+	{ID: QuestionHiringManager, Label: "Hiring manager"},
+	{ID: QuestionTechnical, Label: "Technical interviewer"},
+	{ID: QuestionPanel, Label: "Panel"},
+	{ID: QuestionExecutive, Label: "Executive"},
+}
+
+func ValidQuestionAudience(id string) bool { return validIn(QuestionAudiences, id) }
+
+func QuestionAudienceLabel(id string) string { return labelFor(QuestionAudiences, id) }
+
+func ValidQuestionStatus(id string) bool {
+	return id == QuestionPlanned || id == QuestionAsked ||
+		id == QuestionDismissed || id == QuestionSuperseded
+}
+
+// InterviewQuestion is one question to ask about an application.
+type InterviewQuestion struct {
+	ID              int64
+	ApplicationID   int64
+	RunID           int64
+	Text            string
+	Why             string
+	Audience        string
+	MeetingKinds    []string
+	Origin          string
+	Status          string
+	Answer          string
+	SupersedeReason string
+	AskedAt         time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// InterviewQuestionRun is one background generation attempt.
+type InterviewQuestionRun struct {
+	ID               int64
+	ApplicationID    int64
+	Trigger          string
+	Status           string
+	Error            string
+	Model            string
+	ContextVersion   int
+	PromptTokens     int
+	CompletionTokens int
+	CostUSD          float64
+	CreatedAt        time.Time
+	StartedAt        time.Time
+	FinishedAt       time.Time
+}
+
+// InterviewQuestionState is the stored question set and generation status.
+type InterviewQuestionState struct {
+	Questions       []InterviewQuestion
+	LatestRun       InterviewQuestionRun
+	LastDoneVersion int
+	ContextVersion  int
+	Stale           bool
+	HasGenerated    bool
+	LastGeneratedAt time.Time
+	Busy            bool
+}
+
+// InterviewQuestionDossier is the application-scoped data given to the model.
+type InterviewQuestionDossier struct {
+	Application     ApplicationDetail
+	CompanyNotes    string
+	RecruiterName   string
+	RecruiterAgency string
+	RecruiterNotes  string
+	Questions       []InterviewQuestion
+}
+
+// InterviewQuestionCandidate is one new question from the model.
+type InterviewQuestionCandidate struct {
+	Text         string   `json:"text"`
+	Why          string   `json:"why"`
+	Audience     string   `json:"audience"`
+	MeetingKinds []string `json:"meeting_kinds"`
+	Origin       string   `json:"origin"`
+}
+
+// InterviewQuestionSupersede asks to retire one unasked question.
+type InterviewQuestionSupersede struct {
+	ID     int64  `json:"id"`
+	Reason string `json:"reason"`
+}
+
+// InterviewQuestionResult is the structured output from one generation run.
+type InterviewQuestionResult struct {
+	NewQuestions []InterviewQuestionCandidate `json:"new_questions"`
+	Superseded   []InterviewQuestionSupersede `json:"superseded"`
+}
+
 // Submission is one stored browser submission attempt.
 type Submission struct {
 	ID            int64
@@ -612,6 +738,7 @@ type ApplicationDetail struct {
 	Events      []ApplicationEvent
 	Meetings    []Meeting
 	Submissions []Submission
+	Questions   InterviewQuestionState
 }
 
 // ScheduledMeeting is an upcoming meeting with the application it belongs to.
@@ -659,4 +786,5 @@ type Stats struct {
 	ATSClosed           int
 	ATSError            int
 	BriefPending        int
+	QuestionPending     int
 }

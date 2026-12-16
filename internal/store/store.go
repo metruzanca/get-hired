@@ -88,7 +88,7 @@ func migrate(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 9 {
+	if version > 10 {
 		return fmt.Errorf("database schema version %d is newer than this app supports", version)
 	}
 	if version < 1 {
@@ -133,6 +133,11 @@ func migrate(db *sql.DB) error {
 	}
 	if version < 9 {
 		if err := migrateV9(db); err != nil {
+			return err
+		}
+	}
+	if version < 10 {
+		if err := migrateV10(db); err != nil {
 			return err
 		}
 	}
@@ -615,6 +620,61 @@ func migrateV9(db *sql.DB) error {
 		}
 	}
 	if _, err := tx.Exec("PRAGMA user_version = 9"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrateV10(db *sql.DB) error {
+	statements := []string{
+		`ALTER TABLE applications ADD COLUMN question_context_version INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE interview_question_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+			trigger_kind TEXT NOT NULL,
+			status TEXT NOT NULL,
+			error TEXT NOT NULL DEFAULT '',
+			model TEXT NOT NULL DEFAULT '',
+			context_version INTEGER NOT NULL DEFAULT 0,
+			prompt_tokens INTEGER NOT NULL DEFAULT 0,
+			completion_tokens INTEGER NOT NULL DEFAULT 0,
+			cost_usd REAL NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			started_at TEXT NOT NULL DEFAULT '',
+			finished_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX idx_interview_question_runs_application
+		 ON interview_question_runs(application_id, id)`,
+		`CREATE TABLE interview_questions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+			run_id INTEGER REFERENCES interview_question_runs(id) ON DELETE SET NULL,
+			text TEXT NOT NULL,
+			why TEXT NOT NULL,
+			audience TEXT NOT NULL,
+			meeting_kinds TEXT NOT NULL DEFAULT '[]',
+			origin TEXT NOT NULL,
+			status TEXT NOT NULL,
+			answer TEXT NOT NULL DEFAULT '',
+			supersede_reason TEXT NOT NULL DEFAULT '',
+			asked_at TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX idx_interview_questions_application
+		 ON interview_questions(application_id, id)`,
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate v10: %w\n%s", err, stmt)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 10"); err != nil {
 		return err
 	}
 	return tx.Commit()

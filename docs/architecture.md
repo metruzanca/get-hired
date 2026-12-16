@@ -126,6 +126,18 @@ Applications live in four tables:
   attendees, location, link, notes, and status.
 - `submissions`: one browser submission attempt per application, with
   provider, status, answers, confirmation, and timestamps.
+- `interview_question_runs`: queued, running, done, and error generation runs
+  with trigger, model, captured context version, token cost, error, and
+  timestamps.
+- `interview_questions`: one application's questions with wording, rationale,
+  audience, meeting kinds, origin, status, saved answer, supersede reason, and
+  timestamps. Questions are created by runs and are never deleted by them.
+
+`applications.question_context_version` increments when application context
+changes. A run captures the version when claimed. The question set is stale
+when a successful run's version is behind the application's current version.
+Automatic triggers also ensure one queued run exists, so rapid changes coalesce
+into a single follow-up.
 
 Reusable application state lives in two more tables:
 
@@ -141,7 +153,8 @@ Version 5 adds recruiters and `postings.recruiter_id`. Version 6 renames
 submissions, backfills pursued postings into applications, and removes the
 posting stage, priority, and manual company applied date. Version 8 adds
 posting edit ownership fields. Version 9 adds recruiter interactions and
-recruiter briefs. When the schema
+recruiter briefs. Version 10 adds interview question runs, interview questions,
+and the question context version. When the schema
 changes, add a new numbered migration. Never edit an earlier version after a
 database exists.
 
@@ -312,6 +325,35 @@ The application page reads `application_events` and `application_meetings`,
 merges them by time, and renders the timeline newest first. Notes are events and
 can be edited or deleted. Meetings are structured rows and can be rescheduled,
 marked done, or cancelled; rescheduling does not create an event.
+
+## Interview questions
+
+`internal/questions.Worker` drains queued question runs. Each application owns
+one reusable question set. Questions have statuses `planned`, `asked`,
+`dismissed`, and `superseded`; generating also never deletes history.
+
+Store mutations bump the application's question context version. Submission,
+new note, meeting add or content change, a completed meeting with notes, a
+material posting edit, or a changed verified ATS description also ensure a
+queued automatic run unless the application is closed. Stage moves,
+cancellations, note edits, answer edits, and similar changes only bump the
+version so the UI shows the set as stale. Manual generation queues the same
+kind of run with trigger `manual`.
+
+Claiming captures the current context version. The worker loads the dossier:
+posting and verified role data, rating, timeline, meetings, submission answers,
+company and recruiter context, plus the application's existing questions and
+answers. Settings supply the resume, matching notes, preferences, and OpenRouter
+configuration. The model returns up to five new questions and optional
+supersedes. Response parsing validates audiences and meeting kinds; the store
+rejects duplicate wording, protects every non-planned question from superseding,
+and commits new questions, supersedes, usage, and run completion in one
+transaction. A failed run records its error and leaves questions untouched.
+
+The application page renders the full set with edit, ask with answer, dismiss,
+and restore actions. Planned questions carry meeting-kind tags, and the upcoming
+meeting card filters those tags by the meeting kind. A question is not owned by
+one meeting. MCP exposes the same read and write actions.
 
 ## Rating worker
 

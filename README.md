@@ -343,6 +343,37 @@ context. Adding, editing, or deleting an interaction marks the brief stale.
 OpenRouter key and model. The previous brief stays visible if a refresh fails.
 Interactions are sent to OpenRouter only when you refresh the brief.
 
+## Interview questions
+
+Each application has an **Interview questions** section with questions to ask a
+recruiter or interviewer. Questions belong to the application and stay reusable
+across conversations. Each one carries its wording, a short explanation of what
+it uncovers and why it signals interest, a suggested audience, the meeting kinds
+it fits, and the context that prompted it. The upcoming meeting card shows the
+planned questions tagged for that meeting kind.
+
+New questions are added automatically after a submission, an application note,
+a scheduled or changed meeting, a completed meeting with notes, or a changed
+role description. Stage moves, cancellations, answer edits, and other smaller
+changes only mark the set stale for a manual **Generate new questions** run. A
+manual run is always available. Generation runs in the background with the
+configured OpenRouter key and model. Consecutive changes coalesce into at most
+one queued follow-up, and a failed run keeps existing questions and shows the
+error with a retry action.
+
+Questions move through Planned, Asked, Dismissed, and Superseded. Marking a
+question asked lets you save what you learned, and later runs use saved answers
+for follow-ups. Editing changes only the wording. Dismissing hides a question
+without deleting its history. A later run may supersede a planned question with
+a visible reason when new information makes it pointless; asked questions are
+never superseded. Closed applications do not start automatic runs.
+
+Generation reads this application's posting, verified role data, rating, master
+resume, matching notes and preferences, company and recruiter notes, timeline,
+meetings, submission answers, and existing questions with their answers. It
+does not read other applications. Those inputs are sent to OpenRouter only when
+a run executes.
+
 ## Linked jobs
 
 A posting often links to an Ashby, Greenhouse, or Workday posting. The app detects
@@ -527,20 +558,23 @@ the verified data sources, the filter rules, and the open design decision.
 - Company notes, recruiter contacts and notes, and the company applied date stay
   local. Recruiter interactions are stored locally and are sent to OpenRouter
   only when you refresh that recruiter's brief.
-- Application answers, application records, the generated resume PDF, and ATS
-  browser profiles stay local. The app stores no ATS passwords.
+- Application records, the generated resume PDF, and ATS browser profiles stay
+  local. The app stores no ATS passwords. Submission answers and saved interview
+  question answers are sent to OpenRouter only when interview questions are
+  generated for that application.
 - The resume, matching notes, matching preferences, and post text are sent to
-  OpenRouter for rating. The app does not send anything else, and application
-  answers are never sent to OpenRouter.
+  OpenRouter for rating. Generating interview questions also sends the selected
+  application dossier described above. Nothing from other applications is sent.
 - The API key and the Reddit session are stored in SQLite. `OPENROUTER_API_KEY`
   takes precedence over the stored OpenRouter key.
 - Plugin subprocesses receive a minimal environment. Server secrets such as
   `OPENROUTER_API_KEY` and `GH_MCP_TOKEN` are not passed to them.
 - A client connected to `/mcp` with the bearer token can read postings, job
   descriptions, notes, meetings, recruiter contact details, recruiter
-  interactions, and recruiter briefs, can manage the matching notes, and can
-  make the pipeline edits listed in the MCP section. It cannot read other
-  settings, the resume, API keys, or stored application answers.
+  interactions, recruiter briefs, and interview questions, can manage the
+  matching notes, and can make the pipeline edits listed in the MCP section. It
+  cannot read other settings, the resume, API keys, or stored employer form
+  answers.
 - The app does not delete old postings when a new HN thread appears. Everything
   stays available in the postings library.
 

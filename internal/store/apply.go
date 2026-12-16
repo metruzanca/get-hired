@@ -167,6 +167,9 @@ func (s *Store) CompleteSubmission(ctx context.Context, id, applicationID int64,
 	if err := insertEventTx(ctx, tx, applicationID, domain.EventSubmission, "", "", confirmation, now); err != nil {
 		return err
 	}
+	if err := markQuestionContextTx(ctx, tx, applicationID, true, now); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

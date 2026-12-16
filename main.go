@@ -22,6 +22,7 @@ import (
 	"github.com/metruzanca/get-hired/internal/domain"
 	mcpserver "github.com/metruzanca/get-hired/internal/mcp"
 	"github.com/metruzanca/get-hired/internal/pluginhost"
+	"github.com/metruzanca/get-hired/internal/questions"
 	"github.com/metruzanca/get-hired/internal/rating"
 	"github.com/metruzanca/get-hired/internal/store"
 	"github.com/metruzanca/gothic"
@@ -104,6 +105,26 @@ func (p procedures) UpdateMeeting(ctx context.Context, applicationID int64, meet
 
 func (p procedures) DeleteMeeting(ctx context.Context, applicationID int64, meetingID int64) (app.ApplicationDetail, error) {
 	return p.app.DeleteMeeting(ctx, applicationID, meetingID)
+}
+
+func (p procedures) GenerateInterviewQuestions(ctx context.Context, applicationID int64) (app.ApplicationDetail, error) {
+	return p.app.GenerateInterviewQuestionsAndWait(ctx, applicationID)
+}
+
+func (p procedures) UpdateInterviewQuestionText(ctx context.Context, applicationID int64, questionID int64, text string) (app.ApplicationDetail, error) {
+	return p.app.UpdateInterviewQuestionText(ctx, applicationID, questionID, text)
+}
+
+func (p procedures) AskInterviewQuestion(ctx context.Context, applicationID int64, questionID int64, answer string) (app.ApplicationDetail, error) {
+	return p.app.AskInterviewQuestion(ctx, applicationID, questionID, answer)
+}
+
+func (p procedures) DismissInterviewQuestion(ctx context.Context, applicationID int64, questionID int64) (app.ApplicationDetail, error) {
+	return p.app.DismissInterviewQuestion(ctx, applicationID, questionID)
+}
+
+func (p procedures) RestoreInterviewQuestion(ctx context.Context, applicationID int64, questionID int64) (app.ApplicationDetail, error) {
+	return p.app.RestoreInterviewQuestion(ctx, applicationID, questionID)
 }
 
 func meetingInput(kind, startsAt, duration, attendees, location, link, notes string) (domain.MeetingInput, error) {
@@ -348,9 +369,13 @@ func main() {
 	briefWorker := brief.New(st, func(ctx context.Context) (store.Settings, error) {
 		return application.CurrentSettings(ctx)
 	})
+	questionWorker := questions.New(st, func(ctx context.Context) (store.Settings, error) {
+		return application.CurrentSettings(ctx)
+	})
 	application = app.New(st, registry, worker, os.Getenv("OPENROUTER_API_KEY"))
 	application.SetATSWorker(atsWorker)
 	application.SetBriefWorker(briefWorker)
+	application.SetQuestionWorker(questionWorker)
 	defer application.CloseApplications()
 	worker.Start(ctx)
 	defer worker.Stop()
@@ -358,6 +383,8 @@ func main() {
 	defer atsWorker.Stop()
 	briefWorker.Start(ctx)
 	defer briefWorker.Stop()
+	questionWorker.Start(ctx)
+	defer questionWorker.Stop()
 
 	if err := application.EnsurePluginSources(ctx); err != nil {
 		log.Printf("ensure plugin sources: %v", err)

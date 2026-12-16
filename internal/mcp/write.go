@@ -74,6 +74,7 @@ func registerWriteTools(server *sdk.Server, application *app.App) {
 	registerMatchingNotesWriteTools(server, application)
 	registerRerateWriteTool(server, application)
 	registerRecruiterWriteTools(server, application)
+	registerQuestionWriteTools(server, application)
 }
 
 type addPostingInput struct {

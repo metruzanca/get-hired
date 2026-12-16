@@ -677,11 +677,18 @@ type submissionView struct {
 }
 
 type applicationDetailResult struct {
-	Application applicationSummary `json:"application"`
-	Posting     postingSummary     `json:"posting"`
-	Events      []eventView        `json:"events"`
-	Meetings    []meetingView      `json:"meetings"`
-	Submissions []submissionView   `json:"submissions"`
+	Application            applicationSummary      `json:"application"`
+	Posting                postingSummary          `json:"posting"`
+	Events                 []eventView             `json:"events"`
+	Meetings               []meetingView           `json:"meetings"`
+	Submissions            []submissionView        `json:"submissions"`
+	Questions              []interviewQuestionView `json:"interview_questions"`
+	QuestionsStale         bool                    `json:"questions_stale"`
+	QuestionsBusy          bool                    `json:"questions_busy"`
+	QuestionStatus         string                  `json:"question_run_status,omitempty"`
+	QuestionError          string                  `json:"question_run_error,omitempty"`
+	QuestionsGenerated     bool                    `json:"questions_generated"`
+	QuestionsLastGenerated string                  `json:"questions_last_generated_at,omitempty"`
 }
 
 func getApplication(ctx context.Context, application *app.App, id int64) (applicationDetailResult, error) {
@@ -693,11 +700,18 @@ func getApplication(ctx context.Context, application *app.App, id int64) (applic
 		return applicationDetailResult{}, notFound("application", id, err)
 	}
 	out := applicationDetailResult{
-		Application: applicationSummaryFrom(detail.Application),
-		Posting:     postingSummaryFrom(detail.Posting, nil),
-		Events:      make([]eventView, 0, len(detail.Events)),
-		Meetings:    make([]meetingView, 0, len(detail.Meetings)),
-		Submissions: make([]submissionView, 0, len(detail.Submissions)),
+		Application:            applicationSummaryFrom(detail.Application),
+		Posting:                postingSummaryFrom(detail.Posting, nil),
+		Events:                 make([]eventView, 0, len(detail.Events)),
+		Meetings:               make([]meetingView, 0, len(detail.Meetings)),
+		Submissions:            make([]submissionView, 0, len(detail.Submissions)),
+		Questions:              questionViewsFrom(detail.Questions.Questions),
+		QuestionsStale:         detail.Questions.Stale,
+		QuestionsBusy:          detail.Questions.Busy,
+		QuestionStatus:         detail.Questions.LatestRun.Status,
+		QuestionError:          detail.Questions.LatestRun.Error,
+		QuestionsGenerated:     detail.Questions.HasGenerated,
+		QuestionsLastGenerated: timeString(detail.Questions.LastGeneratedAt),
 	}
 	for _, event := range detail.Events {
 		out.Events = append(out.Events, eventView{

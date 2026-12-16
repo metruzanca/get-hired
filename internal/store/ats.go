@@ -76,9 +76,26 @@ func (s *Store) ClaimATSCheck(ctx context.Context, recheck, retry, noneTTL time.
 
 // CompleteATSCheck stores a successful check, including a confirmed closed
 // posting. The ATS fields stay separate from the rating's extracted fields.
+// A changed role description queues an automatic question refresh.
 func (s *Store) CompleteATSCheck(ctx context.Context, id int64, p domain.ATSPosting) error {
 	now := dbTime(time.Now())
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var oldTitle, oldCompany, oldLocation, oldWorkplace, oldSalary, oldDescription string
+	err = tx.QueryRowContext(ctx,
+		`SELECT ats_title, ats_company, ats_location, ats_workplace, ats_salary, ats_description
+		 FROM postings WHERE id = ?`, id,
+	).Scan(&oldTitle, &oldCompany, &oldLocation, &oldWorkplace, &oldSalary, &oldDescription)
+	if errors.Is(err, sql.ErrNoRows) {
+		return sql.ErrNoRows
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE postings SET
 			ats_provider = ?, ats_job_id = ?, ats_url = ?, ats_apply_url = ?,
 			ats_status = ?, ats_title = ?, ats_company = ?, ats_location = ?,
@@ -89,8 +106,18 @@ func (s *Store) CompleteATSCheck(ctx context.Context, id int64, p domain.ATSPost
 		p.Status, p.Title, p.Company, p.Location,
 		p.Workplace, p.Salary, p.Description,
 		now, p.DetailsJSON, now, id,
-	)
-	return err
+	); err != nil {
+		return err
+	}
+	contentChanged := p.Title != oldTitle || p.Company != oldCompany ||
+		p.Location != oldLocation || p.Workplace != oldWorkplace ||
+		p.Salary != oldSalary || p.Description != oldDescription
+	if contentChanged {
+		if err := markPostingQuestionContextTx(ctx, tx, id, true, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // FailATSCheck stores the resolved ATS identity and the failure. The posting

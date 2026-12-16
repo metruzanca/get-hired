@@ -338,6 +338,9 @@ func (s *Store) UpdatePosting(ctx context.Context, id int64, in domain.PostingUp
 		); err != nil {
 			return false, err
 		}
+		if err := markPostingQuestionContextTx(ctx, tx, id, true, now); err != nil {
+			return false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return false, err

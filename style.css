@@ -1506,3 +1506,108 @@ label.check {
 	color: var(--muted);
 	text-decoration: line-through;
 }
+
+
+.chip-muted {
+	color: var(--muted);
+	background: transparent;
+}
+
+.question-summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	margin-top: 0.3rem;
+}
+
+.question-list {
+	display: grid;
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.question-card {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 0.85rem;
+	background: var(--surface-2);
+}
+
+.question-head {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	flex-wrap: wrap;
+	margin-bottom: 0.45rem;
+}
+
+.question-text {
+	margin: 0.35rem 0;
+	font-weight: 550;
+	line-height: 1.45;
+}
+
+.question-why {
+	margin: 0.35rem 0;
+	color: var(--text-soft);
+	font-size: 0.9rem;
+}
+
+.question-superseded {
+	margin: 0.4rem 0;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.question-answer {
+	margin: 0.6rem 0;
+	padding: 0.6rem 0.75rem;
+	border-left: 3px solid var(--accent);
+	background: var(--surface);
+	border-radius: 4px;
+}
+
+.question-answer p {
+	margin: 0.2rem 0;
+	white-space: pre-wrap;
+}
+
+.question-edit,
+.question-answer-form {
+	margin: 0.5rem 0;
+}
+
+.meeting-questions {
+	margin-top: 0.75rem;
+	padding-top: 0.65rem;
+	border-top: 1px solid var(--border);
+}
+
+.meeting-questions-title {
+	margin: 0 0 0.4rem;
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--text-soft);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.meeting-question {
+	padding: 0.5rem 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.meeting-question:last-child {
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.meeting-question .question-text {
+	margin: 0 0 0.2rem;
+	font-size: 0.92rem;
+}
+
+.meeting-question .meta {
+	margin: 0;
+}
